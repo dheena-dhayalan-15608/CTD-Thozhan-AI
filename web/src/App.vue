@@ -101,19 +101,19 @@ function onEsc() { if (dialog.value) return; if (drawer.value) setSide(false); e
               @code="n => openPanel({ kind: 'code', at: i, i: n })" @autocode="n => { if (wide.matches && !panel) panel = { kind: 'code', at: i, i: n }; }" @lesson="l => openPanel({ kind: 'lesson', lesson: l })" @signin="show({ kind: 'account' })" />
           </div>
         </div>
-        <div class="dock"><button v-if="!atEnd" type="button" class="iconbtn toend" :aria-label="t('scrollDown')" @click="toEnd"><Ic n="down" /></button><Composer ref="composer" reply @sent="toEnd" /></div>
+        <div class="dock"><button v-if="!atEnd" type="button" class="iconbtn toend" :aria-label="t('scrollDown')" @click="toEnd"><Ic n="down" /></button><Composer ref="composer" reply :web="!!health?.web" @sent="toEnd" /></div>
       </template>
       <div v-else class="welcome">
         <div class="welcome-in">
           <img src="/logo-mark.webp" alt="" width="72" height="72">
           <h2>{{ account.user?.first ? t("helloName", { name: account.user.first }) : t("hello") }}</h2>
           <p class="lede">{{ t("ask") }}</p>
-          <Composer ref="composer" />
+          <Composer ref="composer" :web="!!health?.web" />
           <div class="modes" role="group" :aria-label="t('mode')"><button v-for="m in MODES.slice(1)" :key="m" type="button" :aria-pressed="chats.mode === m" @click="chats.mode = chats.mode === m ? 'answer' : m; composer.focus()">{{ t("m_" + m) }}</button></div>
           <ul class="starters"><li v-for="s in starters" :key="s[0]"><button type="button" :disabled="!account.ready" @click="start(s)">{{ t(s[0]) }}</button></li></ul>
         </div>
       </div>
-      <p class="sr" role="status">{{ chats.live ? t("thinking") : "" }}</p>
+      <p class="sr" role="status">{{ chats.live ? t(messages[messages.length - 1]?.searching ? "searching" : "thinking") : "" }}</p>
     </main>
     <SidePanel v-if="panel" :panel="panel" :message="panel.kind === 'code' ? messages[panel.at] : null" @close="closePanel" />
 
@@ -121,7 +121,7 @@ function onEsc() { if (dialog.value) return; if (drawer.value) setSide(false); e
     <Modal v-else-if="dialog?.kind === 'about'" :title="t('about')" @close="dialog = null">
       <p>{{ t("aboutWhat") }}</p>
       <p>{{ health?.base ? t("aboutBase", { base: health.base, host: health.host }) : t("aboutBaseUnknown") }}</p>
-      <h3>{{ t("aboutPrivacy") }}</h3><p>{{ t("aboutPrivacyText") }}</p><p>{{ t("aboutFree") }}</p>
+      <h3>{{ t("aboutPrivacy") }}</h3><p>{{ t("aboutPrivacyText") }}</p><p v-if="health?.web">{{ t("aboutPrivacyWeb") }}</p><p>{{ t("aboutFree") }}</p>
     </Modal>
     <Modal v-else-if="dialog?.kind === 'rename'" :title="t('rename')" @close="dialog = null">
       <form class="stack" @submit.prevent="saveName"><label>{{ t("newName") }}<input v-model="nameDraft" maxlength="120" autofocus></label><button class="btn" :disabled="!nameDraft.trim()">{{ t("done") }}</button></form>

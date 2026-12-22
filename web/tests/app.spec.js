@@ -164,8 +164,38 @@ test("Tamil, on a phone, with nothing wider than the screen", async ({ page }) =
   await expect(page.locator(".welcome h2")).toHaveText("வணக்கம்");
   const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(".welcome,.scroller,.side")].every(e => e.scrollWidth <= e.clientWidth + 1));
   expect(await fits()).toBe(true);
+  await page.locator(".modes button").nth(1).click();
+  expect(await page.locator(".cbar button").evaluateAll(all => all.every(b => b.scrollWidth <= b.clientWidth + 1))).toBe(true);
+  await page.getByRole("button", { name: "இணையத்தில் தேடு" }).click();
+  await page.getByRole("button", { name: "இணையத்தில் தேடு" }).click();
   await ask(page, "show a table");
   await page.locator(".sendbtn").click().catch(() => {});
   await idle(page);
   expect(await fits()).toBe(true);
+});
+
+test("a question about today is searched, with sources that can be opened", async ({ page }) => {
+  await page.goto("/");
+  await ask(page, "What is the latest version?");
+  await idle(page);
+  const cites = page.locator(".prose .cite");
+  await expect(cites).toHaveText(["1", "2"]);
+  await expect(cites.first()).toHaveAttribute("href", "https://www.example.com/releases");
+  await expect(page.locator(".prose")).toContainText("no source seven [7]");
+  await expect(page.locator(".sources a")).toHaveText(["1example.com", "2blog.example.org"]);
+  await page.reload();
+  await expect(page.locator(".sources a")).toHaveCount(2);
+});
+
+test("Search the web makes Amen search for any question, and a new chat turns it off", async ({ page }) => {
+  await page.goto("/");
+  await ask(page, "plain words");
+  await idle(page);
+  await expect(page.locator(".sources a")).toHaveCount(0);
+  await page.getByRole("button", { name: "Search the web" }).click();
+  await ask(page, "plain words again");
+  await idle(page);
+  await expect(page.locator(".sources a")).toHaveCount(2);
+  await page.getByRole("button", { name: "New chat" }).first().click();
+  await expect(page.getByRole("button", { name: "Search the web" })).toHaveAttribute("aria-pressed", "false");
 });

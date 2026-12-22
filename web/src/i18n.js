@@ -12,7 +12,7 @@ const EN = {
   mode: "How should Amen help?", m_answer: "Just answer", m_simple: "Explain simply", m_guide: "Guide me with hints", m_quiz: "Quiz me", m_debug: "Fix my code",
   d_answer: "A clear, direct answer", d_simple: "For when the topic is brand new", d_guide: "Small hints, so you solve it yourself", d_quiz: "One question at a time, with a score", d_debug: "Paste your code and the error",
   s1: "What is the difference between RAM and storage?", s2: "How do I ask the user for input in Python?", s3: "Quiz me on files, folders and paths", s4: "Write a number guessing game in Python",
-  you: "You said", amen: "Amen", thinking: "Amen is thinking", writing: "Writing…", copy: "Copy", copied: "Copied", retry: "Try again", edit: "Edit", save: "Send again", cancel: "Cancel",
+  you: "You said", amen: "Amen", thinking: "Amen is thinking", searching: "Amen is searching the web", webSearch: "Search the web", webHint: "Amen also searches by itself when a question needs today's facts", fromWeb: "From the web", writing: "Writing…", copy: "Copy", copied: "Copied", retry: "Try again", edit: "Edit", save: "Send again", cancel: "Cancel",
   stopped: "You stopped this answer.", cut: "This answer is unfinished.", more: "Continue",
   related: "Related CTD lessons", lessonFrom: "From {course}", lessonWhole: "Open the full lesson", lessonSoon: "The full lesson opens with CTD's Niral Stack on 25 June 2027.", lessonNote: "These are the notes Amen was given with your question.",
   lines: "{n} lines", openCode: "Open {name}", closePanel: "Close the panel", download: "Download", kalam: "Run in Code Kalam", code: "Code",
@@ -30,7 +30,7 @@ const EN = {
   storageFull: "This browser has no room left for more chats. Delete some old ones.", loadingChat: "Opening the chat…", loadFailed: "This chat could not be opened. Check your connection, then choose it again.",
   about: "About Amen", aboutWhat: "Amen is the tutor inside CTD Thozhan AI. It answers in plain words, shows what each answer rests on, and says so when it is not sure.",
   aboutBase: "Amen is built on {base}, an open model made by others, with CTD's own teaching rules and lesson notes added. It runs at {host}.", aboutBaseUnknown: "Amen is built on an open model made by others, with CTD's own teaching rules and lesson notes added.",
-  aboutPrivacy: "What happens to what you type", aboutPrivacyText: "Your questions go to CTD's server on Zoho Catalyst and on to the company that runs the model. Do not type passwords, phone numbers or other private details. Without an account, chats stay only in this browser.", aboutFree: "It is free. A daily limit keeps it available to everyone.",
+  aboutPrivacy: "What happens to what you type", aboutPrivacyText: "Your questions go to CTD's server on Zoho Catalyst and on to the company that runs the model. Do not type passwords, phone numbers or other private details. Without an account, chats stay only in this browser.", aboutPrivacyWeb: "When Amen searches the web, your question is also sent to Exa, the search service. The pages it finds are written by others, so open them to check.", aboutFree: "It is free. A daily limit keeps it available to everyone.",
   theme: "Light or dark", language: "தமிழ்", quizAnswer: "Answer {x}", scrollDown: "Go to the latest message"
 };
 
@@ -44,7 +44,7 @@ const TA = {
   mode: "Amen எப்படி உதவ வேண்டும்?", m_answer: "நேரடிப் பதில்", m_simple: "எளிமையாக விளக்கு", m_guide: "குறிப்பு கொடுத்து வழிகாட்டு", m_quiz: "வினாடி வினா", m_debug: "என் குறியீட்டைச் சரிசெய்",
   d_answer: "தெளிவான, நேரடியான பதில்", d_simple: "தலைப்பு முற்றிலும் புதியது என்றால்", d_guide: "நீங்களே தீர்க்கச் சிறு குறிப்புகள்", d_quiz: "ஒரு நேரத்தில் ஒரு கேள்வி, மதிப்பெண்ணுடன்", d_debug: "குறியீட்டையும் பிழைச் செய்தியையும் ஒட்டுங்கள்",
   s1: "RAM-க்கும் storage-க்கும் என்ன வேறுபாடு?", s2: "Python-இல் பயனரிடம் input கேட்பது எப்படி?", s3: "Files, folders, paths பற்றி வினாடி வினா கேள்", s4: "Python-இல் எண் கண்டுபிடிக்கும் விளையாட்டை எழுது",
-  you: "நீங்கள் கேட்டது", amen: "Amen", thinking: "Amen யோசிக்கிறது", writing: "எழுதுகிறது…", copy: "நகலெடு", copied: "நகலெடுத்தது", retry: "மீண்டும் முயல்", edit: "திருத்து", save: "மீண்டும் அனுப்பு", cancel: "வேண்டாம்",
+  you: "நீங்கள் கேட்டது", amen: "Amen", thinking: "Amen யோசிக்கிறது", searching: "Amen இணையத்தில் தேடுகிறது", webSearch: "இணையத்தில் தேடு", webHint: "இன்றைய தகவல் தேவைப்படும் கேள்விகளுக்கு Amen தானாகவே தேடும்", fromWeb: "இணையத்திலிருந்து", writing: "எழுதுகிறது…", copy: "நகலெடு", copied: "நகலெடுத்தது", retry: "மீண்டும் முயல்", edit: "திருத்து", save: "மீண்டும் அனுப்பு", cancel: "வேண்டாம்",
   stopped: "இந்தப் பதிலை நிறுத்திவிட்டீர்கள்.", cut: "இந்தப் பதில் முடியவில்லை.", more: "தொடர்",
   related: "தொடர்புடைய CTD பாடங்கள்", lessonFrom: "பாடநெறி: {course}", lessonWhole: "முழுப் பாடத்தைத் திற", lessonSoon: "முழுப் பாடம் சி.டி.டி-யின் நிரல் ஸ்டாக்கில் 25 ஜூன் 2027 அன்று திறக்கும்.", lessonNote: "உங்கள் கேள்வியுடன் Amen-க்குக் கொடுக்கப்பட்ட குறிப்புகள் இவை.",
   lines: "{n} வரிகள்", openCode: "{name} கோப்பைத் திற", closePanel: "பலகத்தை மூடு", download: "பதிவிறக்கு", kalam: "Code Kalam-இல் இயக்கு", code: "குறியீடு",
@@ -62,7 +62,7 @@ const TA = {
   storageFull: "இந்த உலாவியில் இடம் இல்லை. பழைய உரையாடல்கள் சிலவற்றை நீக்குங்கள்.", loadingChat: "உரையாடல் திறக்கிறது…", loadFailed: "உரையாடலைத் திறக்க முடியவில்லை. இணைப்பைச் சரிபார்த்து மீண்டும் தேர்ந்தெடுங்கள்.",
   about: "Amen பற்றி", aboutWhat: "Amen என்பது சி.டி.டி தோழன் AI-இன் ஆசிரியர். எளிய சொற்களில் பதிலளிக்கும், பதில் எதை அடிப்படையாகக் கொண்டது என்று காட்டும், உறுதியாகத் தெரியாவிட்டால் அதையும் சொல்லும்.",
   aboutBase: "Amen, மற்றவர்கள் உருவாக்கிய {base} என்ற open model மீது கட்டப்பட்டது; அதில் CTD-யின் கற்பித்தல் விதிகளும் பாடக் குறிப்புகளும் சேர்க்கப்பட்டுள்ளன. இது {host}-இல் இயங்குகிறது.", aboutBaseUnknown: "Amen, மற்றவர்கள் உருவாக்கிய ஓர் open model மீது கட்டப்பட்டது; அதில் CTD-யின் கற்பித்தல் விதிகளும் பாடக் குறிப்புகளும் சேர்க்கப்பட்டுள்ளன.",
-  aboutPrivacy: "நீங்கள் எழுதுவது எங்கே செல்கிறது", aboutPrivacyText: "உங்கள் கேள்விகள் Zoho Catalyst-இல் உள்ள CTD-யின் server-க்கும், அங்கிருந்து model-ஐ இயக்கும் நிறுவனத்துக்கும் செல்கின்றன. கடவுச்சொல், தொலைபேசி எண் போன்ற தனிப்பட்ட விவரங்களை எழுத வேண்டாம். கணக்கு இல்லாமல் பேசினால், உரையாடல்கள் இந்த உலாவியில் மட்டுமே இருக்கும்.", aboutFree: "இது இலவசம். எல்லோருக்கும் கிடைக்க, தினசரி வரம்பு உள்ளது.",
+  aboutPrivacy: "நீங்கள் எழுதுவது எங்கே செல்கிறது", aboutPrivacyText: "உங்கள் கேள்விகள் Zoho Catalyst-இல் உள்ள CTD-யின் server-க்கும், அங்கிருந்து model-ஐ இயக்கும் நிறுவனத்துக்கும் செல்கின்றன. கடவுச்சொல், தொலைபேசி எண் போன்ற தனிப்பட்ட விவரங்களை எழுத வேண்டாம். கணக்கு இல்லாமல் பேசினால், உரையாடல்கள் இந்த உலாவியில் மட்டுமே இருக்கும்.", aboutPrivacyWeb: "Amen இணையத்தில் தேடும்போது, உங்கள் கேள்வி Exa என்ற தேடல் சேவைக்கும் செல்கிறது. கிடைக்கும் பக்கங்கள் மற்றவர்கள் எழுதியவை; அவற்றைத் திறந்து சரிபார்க்கவும்.", aboutFree: "இது இலவசம். எல்லோருக்கும் கிடைக்க, தினசரி வரம்பு உள்ளது.",
   theme: "வெளிச்சம் அல்லது இருள்", language: "English", quizAnswer: "விடை {x}", scrollDown: "கடைசிச் செய்திக்குச் செல்"
 };
 

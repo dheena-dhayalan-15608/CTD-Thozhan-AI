@@ -92,7 +92,7 @@ button:disabled{cursor:default;opacity:.45}
 
 .topbar{display:flex;align-items:center;gap:.3rem;border-bottom:1px solid var(--line);min-height:calc(3.5rem + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) .7rem 0}
 .topbar h1{flex:1;min-width:0;font-size:1rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:.3rem .5rem}
-.banner{margin:0 1rem .6rem;padding:.7rem 1rem;border-radius:14px;background:var(--surface);border:1px solid var(--line-strong);font-size:.97rem}
+.banner{margin:.7rem 1rem .6rem;padding:.7rem 1rem;border-radius:14px;background:var(--surface);border:1px solid var(--line-strong);font-size:.97rem}
 
 .scroller{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;outline:none;scrollbar-gutter:stable both-edges}
 .thread{max-width:46rem;margin:0 auto;padding:1rem 1.1rem 2.5rem;display:flex;flex-direction:column;gap:1.6rem}
@@ -111,6 +111,8 @@ button:disabled{cursor:default;opacity:.45}
 .modebtn{display:flex;align-items:center;gap:.25rem;min-height:2.5rem;padding:0 .55rem 0 .8rem;border-radius:999px;font:500 1rem var(--display);color:var(--muted)}
 .modebtn:hover,.modebtn[aria-expanded="true"]{background:var(--accent-soft);color:var(--ink)}
 .modebtn .ic{width:1.05rem;height:1.05rem}
+.webbtn{gap:.4rem;padding:0 .8rem;margin-right:auto;flex:none}
+.webbtn[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
 .modemenu{position:absolute;left:0;bottom:calc(100% + .4rem);z-index:6;width:min(20rem,calc(100vw - 3rem));padding:.4rem;border-radius:18px;background:var(--raised);border:1px solid var(--line);box-shadow:var(--shadow)}
 .modemenu button{display:flex;align-items:center;justify-content:space-between;gap:.6rem;width:100%;padding:.5rem .8rem;border-radius:12px}
 .modemenu button:hover,.modemenu button:focus-visible{background:var(--accent-soft)}
@@ -161,8 +163,9 @@ button:disabled{cursor:default;opacity:.45}
 .notice.bad{background:var(--bad-soft);border-color:var(--bad);color:var(--ink)}
 .notice p{flex:1 1 14rem}
 .sources{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;margin-top:.9rem;font-size:.92rem;color:var(--muted)}
-.sources button{display:inline-flex;align-items:center;gap:.4rem;min-height:2.4rem;padding:.2rem .85rem;border-radius:999px;border:1px solid var(--line-strong);color:var(--ink)}
-.sources button:hover{border-color:var(--accent);background:var(--accent-soft)}
+.sources button,.sources a{display:inline-flex;align-items:center;gap:.4rem;min-height:2.4rem;padding:.2rem .85rem;border-radius:999px;border:1px solid var(--line-strong);color:var(--ink);text-decoration:none}
+.sources b{color:var(--accent)}
+.sources button:hover,.sources a:hover{border-color:var(--accent);background:var(--accent-soft)}
 .sources .ic{width:1.05rem;height:1.05rem;color:var(--accent)}
 .quizrow{display:flex;gap:.6rem;margin-top:1rem}
 .quizrow button{width:3.2rem;height:3rem;border-radius:14px;border:1.5px solid var(--line-strong);text-align:center;font:700 1.15rem var(--display)}
@@ -177,6 +180,8 @@ button:disabled{cursor:default;opacity:.45}
 .prose blockquote{padding-left:1rem;border-left:3px solid var(--line-strong);color:var(--muted)}
 .prose code{font-family:var(--mono);font-size:.9em;background:var(--surface);border:1px solid var(--line);padding:.06em .35em;border-radius:6px;overflow-wrap:anywhere}
 .prose pre code,.panelcode code{background:none;border:0;padding:0;overflow-wrap:normal;font-size:.9rem}
+.prose .cite{display:inline-block;min-width:1.35em;margin:0 .15em;padding:0 .35em;border-radius:999px;background:var(--accent-soft);font-size:.78em;font-weight:700;line-height:1.5;text-align:center;text-decoration:none;vertical-align:.12em}
+.prose .cite:hover{background:var(--accent);color:var(--accent-ink)}
 .prose .why{font-size:.94rem;color:var(--muted);border-top:1px dashed var(--line-strong);padding-top:.7rem}
 .math{overflow-x:auto;overflow-y:hidden;padding:.2rem 0}
 .tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:14px}
@@ -217,6 +222,8 @@ button:disabled{cursor:default;opacity:.45}
   .thread{padding-inline:.3rem}.dock{padding-inline:.7rem}
   .panel{width:100vw;border-left:0}
 }
+/* no room for the words beside a long mode name: the globe alone, with its name still read out */
+@media (max-width:560px){.webbtn{width:2.5rem;padding:0;justify-content:center}.webbtn span{display:none}.webbtn .ic{width:1.25rem;height:1.25rem}}
 @media (max-height:640px){.welcome img{display:none}.lede{margin-bottom:1rem}}
 
 /* dialogs */

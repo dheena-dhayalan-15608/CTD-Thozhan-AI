@@ -32,6 +32,13 @@ function services(req) {
       page: owner => query(`SELECT ROWID FROM ${TABLE} WHERE owner = '${safe(owner)}' LIMIT 0, 100`),
       insert: rows => table().insertRows(rows),
       remove: ids => table().deleteRows(ids)
+    },
+    /* Catalyst's own model. The Java and Python SDKs have a call for this (askLlm); the Node SDK 3.4.0 has only
+       predict(), which reaches the same address. NOT CONFIRMED on a live endpoint: compare { prompt } with the
+       sample request on the endpoint's page in the QuickML console. */
+    askModel(endpointKey, prompt) {
+      const quickml = db().quickML();
+      return typeof quickml.askLlm === "function" ? quickml.askLlm(endpointKey, prompt) : quickml.predict(endpointKey, { prompt });
     }
   };
 }

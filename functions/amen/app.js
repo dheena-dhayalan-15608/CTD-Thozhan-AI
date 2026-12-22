@@ -1,29 +1,36 @@
 "use strict";
-/* The routes. Everything that belongs to Catalyst (who is signed in, the Data Store, the cache) comes in
-   through `services`, so the same app runs on Catalyst, on a laptop and in tests. */
+/* The routes. Everything that belongs to Catalyst (who is signed in, the Data Store, the cache, its own model)
+   comes in through `services`, so the same app runs on Catalyst, on a laptop and in tests. */
 const express = require("express");
 const { systemPrompt } = require("./lib/persona");
 const { chatRequest, chatId, savedChat, Refusal } = require("./lib/validate");
 const { createSearch } = require("./lib/lessons");
 const { createLimits } = require("./lib/limits");
 const { createProvider, ModelError } = require("./lib/provider");
+const { createQuickml } = require("./lib/quickml");
+const { createWeb, needsWeb } = require("./lib/web");
 const { createChats } = require("./lib/chats");
 
-/* Catalyst stops an Advanced I/O function at 30 seconds. Amen stops itself first, keeps what it wrote, and
-   the page asks for the rest. */
-const TIME_LIMIT_MS = 24000;
+/* Catalyst stops an Advanced I/O function at 30 seconds, so Amen stops itself first. A host that sends the
+   answer word by word keeps what it wrote, and the page asks for the rest. Catalyst's own model sends nothing
+   until the whole answer is ready, so it gets a little longer. */
+const STREAM_LIMIT_MS = 24000, WHOLE_LIMIT_MS = 26500;
 
 /**
- * services(req) returns { user(): the signed-in learner's id or "", counter, rows }.
+ * services(req) returns { user(): the signed-in learner's id or "", counter, rows, askModel(endpointKey, prompt) }.
  */
-function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit = TIME_LIMIT_MS }) {
+function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit }) {
   const app = express();
   app.disable("x-powered-by");
   app.use(express.json({ limit: "1mb" }));
 
   const search = createSearch(lessons);
   const limits = createLimits(env, { log });
-  const provider = createProvider(env, { fetchImpl, log });
+  /* Catalyst's own model when its endpoint is set; any other host when only a key is set */
+  const own = !!env.AMEN_QUICKML_ENDPOINT;
+  const provider = own ? createQuickml(env, { log }) : createProvider(env, { fetchImpl, log });
+  const web = createWeb(env, { fetchImpl, log });
+  const limit = timeLimit || (own ? WHOLE_LIMIT_MS : STREAM_LIMIT_MS);
 
   const fail = (res, e) => {
     if (e instanceof Refusal) return res.status(e.status).json({ error: e.code, message: e.message });
@@ -39,7 +46,7 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
   /* the gateway puts the visitor's address first; used only for the guest limit, and only as a hash */
   const address = req => String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "").split(",")[0].trim();
 
-  app.get("/health", (req, res) => res.json({ ok: true, name: "Amen", ready: provider.ready, base: provider.base, host: provider.host, limits: { guest: limits.guest, member: limits.member } }));
+  app.get("/health", (req, res) => res.json({ ok: true, name: "Amen", ready: provider.ready, base: provider.base, host: provider.host, web: web.ready, limits: { guest: limits.guest, member: limits.member } }));
 
   app.post("/chat", route(async (req, res, s) => {
     const started = Date.now();
@@ -51,7 +58,8 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
     const asked = ask.messages.filter(m => m.role === "user").map(m => m.content);
     const last = asked[asked.length - 1] || "";
     /* "and in Java?" says little on its own, so a short follow-up is searched together with the question before it */
-    const hits = search(last.length < 40 && asked.length > 1 ? asked[asked.length - 2].slice(0, 400) + " " + last : last.slice(0, 2000));
+    const topic = last.length < 40 && asked.length > 1 ? asked[asked.length - 2].slice(0, 400) + " " + last : last.slice(0, 2000);
+    const hits = search(topic);
 
     res.status(200).set({ "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no" });
     res.flushHeaders();
@@ -59,11 +67,16 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
     const gone = new AbortController();
     res.on("close", () => { if (!res.writableFinished) gone.abort(); });
 
-    if (!ask.continuing) send("start", { left, sources: hits.map(({ score, ...h }) => h) });
-    const messages = [{ role: "system", content: systemPrompt({ ...ask, hits, base: provider.base }) }, ...ask.messages];
+    /* In hints, quizzes and debugging a search helps little, so there it happens only when the learner asks. */
+    const look = web.ready && !ask.continuing && (ask.web || (["answer", "simple"].includes(ask.mode) && needsWeb(last)));
+    if (look) send("searching", {});
+    const pages = look ? await web.search(topic, { signal: gone.signal }) : undefined;
+
+    if (!ask.continuing) send("start", { left, sources: hits.map(({ score, ...h }) => h), web: (pages || []).map(({ text, ...p }) => p) });
+    const messages = [{ role: "system", content: systemPrompt({ ...ask, hits, web: pages, base: provider.base }) }, ...ask.messages];
     if (ask.continuing) messages.push({ role: "user", content: "Continue." });
     try {
-      for await (const piece of provider.stream({ messages, signal: gone.signal, deadline: started + timeLimit })) {
+      for await (const piece of provider.stream({ messages, signal: gone.signal, deadline: started + limit, ask: s.askModel })) {
         if (piece.text) send("text", { t: piece.text });
         if (piece.finish) send("done", { finish: piece.finish });
       }

@@ -15,7 +15,7 @@ let frame = 0;
 watch(() => props.m.content, v => { cancelAnimationFrame(frame); if (!props.m.busy) shown.value = v; else frame = requestAnimationFrame(() => { shown.value = v; }); });
 watch(() => props.m.busy, () => { cancelAnimationFrame(frame); shown.value = props.m.content; });
 onBeforeUnmount(() => cancelAnimationFrame(frame));
-const out = computed(() => (props.m.role === "assistant" ? (settings.lang, render(shown.value)) : null));
+const out = computed(() => (props.m.role === "assistant" ? (settings.lang, render(shown.value, props.m.web)) : null));
 
 /* the first long piece of code in a new answer opens beside it, on screens with the room */
 let offered = !props.m.busy;
@@ -61,7 +61,7 @@ function saveEdit() { if (!draft.value.trim()) return; editing.value = false; ch
   <article v-else class="msg amen" :aria-busy="!!m.busy">
     <h3 class="sr">{{ t("amen") }}</h3>
     <div v-if="m.content" class="prose" @click="click" v-html="out.html" />
-    <p v-if="m.busy && !m.content" class="thinking"><img src="/logo-mark.webp" alt="" width="28" height="28">{{ t("thinking") }}<span aria-hidden="true"><i /><i /><i /></span></p>
+    <p v-if="m.busy && !m.content" class="thinking"><img src="/logo-mark.webp" alt="" width="28" height="28">{{ t(m.searching ? "searching" : "thinking") }}<span aria-hidden="true"><i /><i /><i /></span></p>
     <template v-if="!m.busy">
       <div v-if="options.length" class="quizrow"><button v-for="o in options" :key="o" type="button" :aria-label="t('quizAnswer', { x: o })" @click="chats.send(o)">{{ o }}</button></div>
       <div v-if="m.error" class="notice bad" role="alert"><p>{{ t("e_" + m.error) }}</p>
@@ -70,6 +70,7 @@ function saveEdit() { if (!draft.value.trim()) return; editing.value = false; ch
         <button v-else-if="last && !/^limit_/.test(m.error)" type="button" class="btn small" @click="chats.retry()">{{ t("retry") }}</button>
       </div>
       <div v-else-if="m.cut || m.stopped" class="notice"><p>{{ m.stopped ? t("stopped") : t("cut") }}</p><button v-if="last" type="button" class="btn quiet small" @click="chats.resume()">{{ t("more") }}</button></div>
+      <div v-if="m.web?.length && m.content" class="sources"><span>{{ t("fromWeb") }}</span><a v-for="w in m.web" :key="w.n" :href="w.url" :title="w.title" target="_blank" rel="noopener noreferrer nofollow"><b>{{ w.n }}</b>{{ w.site }}</a></div>
       <div v-if="m.sources?.length && m.content" class="sources"><span>{{ t("related") }}</span><button v-for="s in m.sources" :key="s.id" type="button" @click="emit('lesson', s)"><Ic n="book" />{{ (settings.lang === "ta" && s.titleTa) || s.title }}</button></div>
       <div v-if="m.content" class="acts"><button type="button" @click="put(m.content, v => (copied = v))"><Ic :n="copied ? 'check' : 'copy'" />{{ copied ? t("copied") : t("copy") }}</button><button v-if="last && !m.error && !m.cut && !m.stopped" type="button" @click="chats.retry()"><Ic n="retry" />{{ t("retry") }}</button></div>
     </template>

@@ -8,3 +8,4 @@ dist/
 .build/
 web/test-results/
 web/playwright-report/
+evaluation/results/

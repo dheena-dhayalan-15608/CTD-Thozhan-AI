@@ -1,12 +1,12 @@
 <script setup>
-/* The message box: the text, how Amen should help, and send or stop. */
+/* The message box: the text, how Amen should help, whether to search the web, and send or stop. */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import Ic from "./Ic.vue";
 import { useChats } from "../stores/chats.js";
 import { account } from "../account.js";
 import { MODES, MAX_QUESTION } from "../config.js";
 import { t } from "../i18n.js";
-const props = defineProps({ reply: Boolean });
+const props = defineProps({ reply: Boolean, web: Boolean });
 const emit = defineEmits(["sent"]);
 const chats = useChats();
 const text = ref(""), area = ref(null), open = ref(false), root = ref(null), modeBtn = ref(null);
@@ -49,6 +49,7 @@ defineExpose({ focus: () => { if (!touch.matches) area.value?.focus({ preventScr
             <button v-for="m in MODES" :key="m" type="button" role="menuitemradio" tabindex="-1" :aria-checked="chats.mode === m" @click="choose(m)"><span><b>{{ t("m_" + m) }}</b><small>{{ t("d_" + m) }}</small></span><Ic v-if="chats.mode === m" n="check" /></button>
           </div>
         </div>
+        <button v-if="web" type="button" class="modebtn webbtn" :aria-pressed="chats.web" :aria-label="t('webSearch')" :title="t('webHint')" @click="chats.web = !chats.web; area.focus()"><Ic n="globe" /><span>{{ t("webSearch") }}</span></button>
         <button v-if="chats.live" type="button" class="sendbtn" :aria-label="t('stop')" :title="t('stop')" @click="chats.stop()"><Ic n="stop" /></button>
         <button v-else type="submit" class="sendbtn" :disabled="!ready" :aria-label="t('send')" :title="t('send')"><Ic n="send" /></button>
       </div>

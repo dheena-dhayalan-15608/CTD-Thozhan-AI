@@ -25,7 +25,8 @@ function chatRequest(body) {
     messages: trimHistory(messages),
     continuing,
     mode: MODES.includes(b.mode) ? b.mode : "answer",
-    lang: b.lang === "ta" ? "ta" : "en"
+    lang: b.lang === "ta" ? "ta" : "en",
+    web: b.web === true
   };
 }
 
@@ -69,6 +70,8 @@ function savedChat(id, body) {
     if (!m || (m.role !== "user" && m.role !== "assistant") || typeof m.content !== "string") throw new Refusal(400, "bad_request", "A message is not in the right form.");
     const out = { role: m.role, content: m.content };
     if (Array.isArray(m.sources)) out.sources = m.sources.slice(0, 4).map(s => ({ id: String(s?.id || "").slice(0, 40), title: String(s?.title || "").slice(0, 200), titleTa: String(s?.titleTa || "").slice(0, 200), courseName: String(s?.courseName || "").slice(0, 100), href: String(s?.href || "").replace(/[^\w-]/g, "").slice(0, 60), text: String(s?.text || "").slice(0, 3000) }));
+    /* these become links on the page, so only real web addresses are kept */
+    if (Array.isArray(m.web)) out.web = m.web.slice(0, 5).filter(w => /^https?:\/\//i.test(String(w?.url))).map(w => ({ n: Number(w.n) || 0, title: String(w.title || "").slice(0, 160), url: String(w.url).slice(0, 1000), site: String(w.site || "").slice(0, 100), date: String(w.date || "").slice(0, 10) }));
     if (m.stopped === true) out.stopped = true;
     return out;
   });

@@ -55,11 +55,25 @@ const inlineMath = {
   renderer: k => math(k.tex, k.wide)
 };
 
+/* [1] or [1, 2] after a fact points at a web page Amen was given. Numbers with no page stay plain text. */
+let pages = [];
+const cite = {
+  name: "cite", level: "inline",
+  start: s => { const i = s.search(/\[\d/); return i < 0 ? undefined : i; },
+  tokenizer(s) {
+    const m = pages.length && /^\[(\d(?:\s*,\s*\d)*)\](?!\()/.exec(s);
+    if (!m) return;
+    const found = m[1].split(",").map(n => pages.find(p => p.n === Number(n))).filter(Boolean);
+    if (found.length) return { type: "cite", raw: m[0], found };
+  },
+  renderer: k => k.found.map(p => `<a class="cite" href="${esc(p.url)}" title="${esc(p.title)}" target="_blank" rel="noopener noreferrer nofollow">${p.n}</a>`).join("")
+};
+
 let codes = [];
 const WHY = /^(?:<(?:strong|em)>)?\s*(How I answered|எப்படி பதிலளித்தேன்)\s*:/i;
 const marked = new Marked({ gfm: true, breaks: true, extensions: [] });
 marked.use({
-  extensions: [blockMath, inlineMath],
+  extensions: [blockMath, inlineMath, cite],
   renderer: {
     code({ text, lang }) {
       const l = language(lang), i = codes.push({ code: text, lang: l }) - 1, n = countLines(text);
@@ -83,9 +97,11 @@ marked.use({
   }
 });
 
-/** Returns { html, codes }: codes holds each code block's text and language, by the number in data-i. */
-export function render(text) {
+/** Returns { html, codes }: codes holds each code block's text and language, by the number in data-i. `web` lists
+    the pages an answer may cite. */
+export function render(text, web) {
   codes = [];
+  pages = web || [];
   const html = DOMPurify.sanitize(marked.parse(text || ""), { ADD_ATTR: ["target"], FORBID_TAGS: ["style", "form", "input", "img", "video", "audio", "iframe"] });
   return { html, codes };
 }

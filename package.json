@@ -8,6 +8,8 @@
     "dev:api": "node dev/server.mjs",
     "dev:web": "npm --prefix web run dev",
     "build": "npm --prefix web ci && npm --prefix web run build && node -e \"require('fs').cpSync('web/public/css','dist/app/css',{recursive:true})\"",
+    "eval": "node evaluation/run.mjs",
+    "eval:report": "node evaluation/report.mjs",
     "test": "npm --prefix functions/amen test",
     "test:web": "npm --prefix web test"
   },

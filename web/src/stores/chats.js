@@ -14,7 +14,7 @@ const titleOf = text => { const line = text.trim().split("\n")[0].trim(); return
 
 export const useChats = defineStore("chats", () => {
   const settings = useSettings();
-  const list = ref([]), gone = ref([]), currentId = ref(""), draftMode = ref("answer");
+  const list = ref([]), gone = ref([]), currentId = ref(""), draftMode = ref("answer"), web = ref(false);   // web: the learner asked for a web search
   const live = ref(null);            // the answer being written: { chatId, stop }
   const left = ref(null), sync = ref(""), full = ref(false), opening = ref(""), openFailed = ref("");
   const owner = computed(() => account.user?.id || "");
@@ -37,7 +37,7 @@ export const useChats = defineStore("chats", () => {
   function load() {
     const d = read(key()) || { chats: [], gone: [] };
     /* an answer that was being written when the page closed stays as it was, marked as unfinished */
-    for (const c of d.chats) for (const m of c.messages || []) if (m.busy) { delete m.busy; m.cut = true; }
+    for (const c of d.chats) for (const m of c.messages || []) if (m.busy) { delete m.busy; delete m.searching; m.cut = true; }
     list.value = d.chats.filter(c => c && c.id);
     gone.value = d.gone || [];
     guestChats.value = owner.value ? (read(KEY)?.chats.length || 0) : 0;
@@ -47,7 +47,7 @@ export const useChats = defineStore("chats", () => {
   /* ---------- the learner's account ---------- */
   let timer = 0, pushing = null;
   function pushSoon() { if (!owner.value) return; clearTimeout(timer); timer = setTimeout(push, 800); }
-  const clean = c => ({ title: c.title, mode: c.mode, updated: c.updated, messages: c.messages.map(({ role, content, sources, stopped }) => ({ role, content, ...(sources?.length ? { sources } : {}), ...(stopped ? { stopped } : {}) })) });
+  const clean = c => ({ title: c.title, mode: c.mode, updated: c.updated, messages: c.messages.map(({ role, content, sources, web, stopped }) => ({ role, content, ...(sources?.length ? { sources } : {}), ...(web?.length ? { web } : {}), ...(stopped ? { stopped } : {}) })) });
 
   function push() {
     if (!owner.value) return Promise.resolve();
@@ -107,7 +107,7 @@ export const useChats = defineStore("chats", () => {
     catch { if (currentId.value === id) openFailed.value = id; }
     finally { if (opening.value === id) opening.value = ""; }
   }
-  function startNew() { currentId.value = ""; draftMode.value = "answer"; openFailed.value = ""; }
+  function startNew() { currentId.value = ""; draftMode.value = "answer"; web.value = false; openFailed.value = ""; }
   function rename(id, title) { const c = list.value.find(x => x.id === id); if (c && c.messages && title.trim()) { c.title = title.trim().slice(0, 120); touch(c); } }
   function remove(id) {
     if (live.value?.chatId === id) stop();
@@ -152,13 +152,14 @@ export const useChats = defineStore("chats", () => {
     save();
     let finish = resume ? "time" : "";
     const on = {
-      start: d => { if (typeof d.left === "number") left.value = d.left; if (d.sources?.length) msg.sources = d.sources; },
+      searching: () => { msg.searching = true; },
+      start: d => { delete msg.searching; if (d.web?.length) msg.web = d.web; if (typeof d.left === "number") left.value = d.left; if (d.sources?.length) msg.sources = d.sources; },
       text: d => { msg.content += d.t; },
       done: d => { finish = d.finish; }
     };
     const body = more => ({ mode: chat.mode, lang: settings.lang, messages: chat.messages.filter(m => m.content.trim()).map(({ role, content }) => ({ role, content })), ...more });
     try {
-      if (!resume) await streamChat(body(), { signal: gate.signal, on });
+      if (!resume) await streamChat(body({ web: web.value }), { signal: gate.signal, on });
       /* Catalyst allows 30 seconds a call, so a long answer comes in parts. Ask for the rest, three times at most. */
       for (let i = 0; i < 3 && (finish === "time" || finish === "length") && msg.content.trim(); i++) {
         const before = msg.content.length;
@@ -170,7 +171,7 @@ export const useChats = defineStore("chats", () => {
       if (gate.signal.aborted) msg.stopped = true;
       else { msg.error = e instanceof ApiError ? e.code : "server"; if (!(e instanceof ApiError)) console.error(e); if (/^limit_/.test(msg.error)) left.value = 0; }
     }
-    delete msg.busy;
+    delete msg.busy; delete msg.searching;
     /* stopped before a word was written: there is nothing to keep */
     if (msg.stopped && !msg.content.trim()) chat.messages.splice(chat.messages.indexOf(msg), 1);
     live.value = null;
@@ -210,5 +211,5 @@ export const useChats = defineStore("chats", () => {
   }
   function resume() { const chat = current.value, m = chat?.messages?.[chat.messages.length - 1]; if (m?.role === "assistant") answer(chat, { resume: m }); }
 
-  return { list, sorted, current, currentId, mode, live, left, sync, full, opening, openFailed, guestChats, load, open, startNew, rename, remove, removeAll, importGuest, leave, stop, send, retry, edit, resume };
+  return { list, sorted, current, currentId, mode, web, live, left, sync, full, opening, openFailed, guestChats, load, open, startNew, rename, remove, removeAll, importGuest, leave, stop, send, retry, edit, resume };
 });
