@@ -1,0 +1,137 @@
+"use strict";
+/* Talks to the open model Amen is built on, through any host with an OpenAI-style /chat/completions
+   endpoint. Changing the host or the model is a settings change, not a code change. */
+
+const DEFAULTS = {
+  AMEN_BASE_URL: "https://api.groq.com/openai/v1",
+  AMEN_MODEL: "openai/gpt-oss-120b",
+  AMEN_FALLBACK_MODEL: "openai/gpt-oss-20b",
+  AMEN_HOST_NAME: "Groq",
+  AMEN_MAX_TOKENS: "1600"
+};
+const setting = (env, k) => (env[k] === undefined || env[k] === "" ? DEFAULTS[k] || "" : String(env[k]));
+
+class ModelError extends Error {
+  constructor(code, message) { super(message); this.code = code; }
+}
+
+/** Yields the JSON payload of each `data:` line. Copes with chunks that split a line or a character. */
+async function* sseData(body) {
+  const dec = new TextDecoder();
+  let buf = "";
+  for await (const chunk of body) {
+    buf += dec.decode(chunk, { stream: true });
+    let i;
+    while ((i = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, i).trimEnd();
+      buf = buf.slice(i + 1);
+      if (!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim();
+      if (data === "[DONE]") return;
+      try { yield JSON.parse(data); } catch { /* a comment or keep-alive */ }
+    }
+  }
+}
+
+/* Some open models print their private reasoning between <think> tags. Learners should not see it. */
+function hideThinking() {
+  let hidden = false, held = "";
+  const partial = (s, tag) => { for (let n = Math.min(tag.length - 1, s.length); n > 0; n--) if (tag.startsWith(s.slice(-n))) return n; return 0; };
+  const step = text => {
+    let s = held + text, out = "";
+    held = "";
+    for (;;) {
+      const tag = hidden ? "</think>" : "<think>", i = s.indexOf(tag);
+      if (i < 0) {
+        const n = partial(s, tag);
+        if (!hidden) out += s.slice(0, s.length - n);
+        held = n ? s.slice(-n) : "";
+        return out;
+      }
+      if (!hidden) out += s.slice(0, i);
+      s = s.slice(i + tag.length);
+      hidden = !hidden;
+    }
+  };
+  step.end = () => { const rest = hidden ? "" : held; held = ""; return rest; };
+  return step;
+}
+
+function createProvider(env, { fetchImpl = fetch, log = console } = {}) {
+  const url = setting(env, "AMEN_BASE_URL").replace(/\/+$/, "") + "/chat/completions";
+  const key = env.AMEN_API_KEY || "";
+  const models = [...new Set([setting(env, "AMEN_MODEL"), env.AMEN_FALLBACK_MODEL === "none" ? "" : setting(env, "AMEN_FALLBACK_MODEL")].filter(Boolean))];
+  /* A different host may not have the default fallback model, so it is used only with the default host. */
+  if (env.AMEN_BASE_URL && !env.AMEN_FALLBACK_MODEL) models.splice(1);
+
+  function extras(model) {
+    if (env.AMEN_EXTRA) { try { return JSON.parse(env.AMEN_EXTRA); } catch { log.error("AMEN_EXTRA is not valid JSON, so it is ignored."); } }
+    return /gpt-oss/.test(model) ? { reasoning_effort: "low" } : {};
+  }
+
+  async function open(model, messages, signal) {
+    const res = await fetchImpl(url, {
+      method: "POST", signal,
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
+      body: JSON.stringify({ model, messages, stream: true, temperature: 0.4, max_tokens: Number(setting(env, "AMEN_MAX_TOKENS")) || 1600, ...extras(model) })
+    });
+    if (res.ok) return res;
+    const detail = (await res.text().catch(() => "")).slice(0, 500);
+    log.error(`Model host answered ${res.status} for ${model}: ${detail}`);
+    if (res.status === 429) throw new ModelError("busy", "The model host's allowance is used up for now.");
+    if (res.status === 401 || res.status === 403) throw new ModelError("not_ready", "The model host refused the key.");
+    throw new ModelError("model_down", "The model host could not answer.");
+  }
+
+  return {
+    ready: !!key,
+    base: models[0],
+    host: setting(env, "AMEN_HOST_NAME"),
+    /**
+     * Streams an answer: yields { text } pieces, then { finish }: "stop", "length" (hit the size limit) or
+     * "time" (ran out of time; what was written so far is kept). Tries the second model only while nothing
+     * has been shown yet, so an answer never changes voice halfway.
+     */
+    async *stream({ messages, signal, deadline }) {
+      let lastError;
+      for (const model of models) {
+        const left = deadline - Date.now();
+        if (left < 1500) break;
+        const timer = AbortSignal.timeout(left);
+        const both = signal ? AbortSignal.any([signal, timer]) : timer;
+        let shown = false;
+        try {
+          const res = await open(model, messages, both);
+          const clean = hideThinking();
+          let finish = "stop";
+          for await (const d of sseData(res.body)) {
+            if (d.error) throw new ModelError(/rate|limit/i.test(JSON.stringify(d.error)) ? "busy" : "model_down", "The model host stopped.");
+            const c = d.choices && d.choices[0];
+            if (!c) continue;
+            const text = c.delta && typeof c.delta.content === "string" ? clean(c.delta.content) : "";
+            if (text) { shown = true; yield { text }; }
+            if (c.finish_reason) finish = c.finish_reason === "length" ? "length" : "stop";
+          }
+          const rest = clean.end();
+          if (rest) { shown = true; yield { text: rest }; }
+          if (!shown) throw new ModelError("empty", "The model gave no answer.");
+          yield { finish };
+          return;
+        } catch (e) {
+          if (signal && signal.aborted) return;
+          if (timer.aborted) {
+            if (shown) { yield { finish: "time" }; return; }
+            throw new ModelError("slow", "The model took too long.");
+          }
+          if (shown) throw e instanceof ModelError ? e : new ModelError("model_down", "The connection to the model broke.");
+          lastError = e;
+          if (!(e instanceof ModelError)) log.error("Could not reach the model host:", e && e.message);
+          if (e.code === "not_ready") break;
+        }
+      }
+      throw lastError instanceof ModelError ? lastError : new ModelError("model_down", "The model host could not be reached.");
+    }
+  };
+}
+
+module.exports = { createProvider, hideThinking, sseData, ModelError };

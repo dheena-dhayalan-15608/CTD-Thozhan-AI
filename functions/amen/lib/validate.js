@@ -1,0 +1,80 @@
+"use strict";
+/* Checks and trims what the browser sends, before any of it reaches the model. */
+const { MODES } = require("./persona");
+
+class Refusal extends Error {
+  constructor(status, code, message) { super(message); this.status = status; this.code = code; }
+}
+
+const MAX_MESSAGE = 8000;   // characters in one question
+const MAX_HISTORY = 14000;  // characters of the chat sent to the model
+const MAX_MESSAGES = 200;
+
+function chatRequest(body) {
+  const b = body && typeof body === "object" ? body : {};
+  if (!Array.isArray(b.messages) || !b.messages.length || b.messages.length > MAX_MESSAGES) throw new Refusal(400, "bad_request", "Send a list of messages.");
+  const messages = b.messages.map(m => {
+    if (!m || (m.role !== "user" && m.role !== "assistant") || typeof m.content !== "string") throw new Refusal(400, "bad_request", "A message is not in the right form.");
+    return { role: m.role, content: m.content };
+  }).filter(m => m.content.trim());
+  const last = messages[messages.length - 1];
+  const continuing = b.continue === true;
+  if (!last || last.role !== (continuing ? "assistant" : "user")) throw new Refusal(400, "bad_request", "The last message is not a question.");
+  if (!continuing && last.content.length > MAX_MESSAGE) throw new Refusal(413, "too_long", "That message is too long.");
+  return {
+    messages: trimHistory(messages),
+    continuing,
+    mode: MODES.includes(b.mode) ? b.mode : "answer",
+    lang: b.lang === "ta" ? "ta" : "en"
+  };
+}
+
+/* Keep the newest messages that fit. The oldest kept message is always the learner's, because many
+   models refuse a chat that starts with the assistant. */
+function trimHistory(messages, budget = MAX_HISTORY) {
+  const out = [];
+  let used = 0;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    let { role, content } = messages[i];
+    if (used + content.length > budget) {
+      if (out.length) break;
+      content = content.slice(-budget);
+    }
+    used += content.length;
+    out.unshift({ role, content });
+  }
+  while (out.length > 1 && out[0].role === "assistant") out.shift();
+  if (out[0].role === "assistant") {
+    const asked = [...messages].reverse().find(m => m.role === "user");
+    if (asked) out.unshift({ role: "user", content: asked.content.slice(0, 2000) });
+  }
+  return out;
+}
+
+const CHAT_ID = /^[0-9a-zA-Z-]{8,40}$/;
+const MAX_CHAT = 200000;    // characters in one saved chat
+
+function chatId(v) {
+  if (!CHAT_ID.test(String(v))) throw new Refusal(400, "bad_request", "That chat id is not valid.");
+  return String(v);
+}
+
+/** A chat to save, holding only the fields the app uses. */
+function savedChat(id, body) {
+  const b = body && typeof body === "object" ? body : {};
+  const updated = Number(b.updated);
+  if (!Number.isSafeInteger(updated) || updated <= 0 || updated > Date.now() + 86400000) throw new Refusal(400, "bad_request", "The chat has no valid time.");
+  if (!Array.isArray(b.messages) || b.messages.length > 1000) throw new Refusal(400, "bad_request", "The chat has no messages.");
+  const messages = b.messages.map(m => {
+    if (!m || (m.role !== "user" && m.role !== "assistant") || typeof m.content !== "string") throw new Refusal(400, "bad_request", "A message is not in the right form.");
+    const out = { role: m.role, content: m.content };
+    if (Array.isArray(m.sources)) out.sources = m.sources.slice(0, 4).map(s => ({ id: String(s?.id || "").slice(0, 40), title: String(s?.title || "").slice(0, 200), titleTa: String(s?.titleTa || "").slice(0, 200), courseName: String(s?.courseName || "").slice(0, 100), href: String(s?.href || "").replace(/[^\w-]/g, "").slice(0, 60), text: String(s?.text || "").slice(0, 3000) }));
+    if (m.stopped === true) out.stopped = true;
+    return out;
+  });
+  const chat = { id: chatId(id), title: String(b.title || "").slice(0, 120), mode: MODES.includes(b.mode) ? b.mode : "answer", updated, messages };
+  if (JSON.stringify(chat).length > MAX_CHAT) throw new Refusal(413, "chat_full", "This chat is too long to save.");
+  return chat;
+}
+
+module.exports = { Refusal, chatRequest, trimHistory, chatId, savedChat };

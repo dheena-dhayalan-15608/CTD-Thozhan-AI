@@ -1,0 +1,40 @@
+/* A stand-in for the model host, for trying the app and running the tests without a key. It is not an AI: it
+   replies with fixed text in the same streaming format. Words in the question pick a behaviour. */
+import http from "node:http";
+
+const CODE = "Here is a small guessing game.\n\n```python\nimport random\n\nsecret = random.randint(1, 10)\nguess = 0\n\nwhile guess != secret:\n    guess = int(input(\"Guess a number from 1 to 10: \"))\n    if guess < secret:\n        print(\"Too low\")\n    elif guess > secret:\n        print(\"Too high\")\n\nprint(\"You got it!\")\n```\n\nThe loop keeps going **until** the guess is right.\n\nHow I answered: worked it out step by step. I have not run this code.";
+const REPLIES = [
+  [/guess|game/i, CODE],
+  [/quiz/i, "**Question 1 of 5**\n\nWhich of these loses its contents when the power goes off?\n\nA) SSD\nB) RAM\nC) USB drive\nD) Hard disk"],
+  [/formula|maths/i, "The roots are $x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$.\n\n$$x^2 - 5x + 6 = (x-2)(x-3)$$\n\nSo $x$ is 2 or 3. It costs \\$5 and `$HOME` stays as it is.\n\nHow I answered: worked it out step by step."],
+  [/table/i, "| Memory | Speed | Keeps data without power |\n|---|---|---|\n| RAM | Fast | No |\n| SSD | Slower | Yes |\n\nHow I answered: the CTD lesson \"CPU, RAM and storage\"."],
+  [/html|xss/i, "Raw HTML is shown as text: <img src=x onerror=\"window.__hacked=1\"> <script>window.__hacked=1</script> [bad](javascript:window.__hacked=1)"]
+];
+const plain = q => `This is a test reply from the stand-in model, not from Amen.\n\n- You asked: ${q.slice(0, 120)}\n- Add a real key to get real answers.\n\nHow I answered: with fixed text, for testing.`;
+
+export function standIn({ delay = 12 } = {}) {
+  const calls = [];
+  const server = http.createServer(async (req, res) => {
+    let raw = "";
+    for await (const c of req) raw += c;
+    const body = JSON.parse(raw || "{}");
+    calls.push(body);
+    const said = (body.messages || []).filter(m => m.role === "user").map(m => m.content);
+    const q = said[said.length - 1] || "", first = said.find(m => m !== "Continue.") || "";
+    if (/busy-both/.test(q) || (/busy-first/.test(q) && calls.filter(c => c.messages.at(-1).content === q).length === 1)) { res.writeHead(429); return res.end('{"error":{"message":"Rate limit reached"}}'); }
+    res.writeHead(200, { "Content-Type": "text/event-stream" });
+    const put = d => res.write("data: " + JSON.stringify(d) + "\n\n");
+    let text = q === "Continue." ? " and this is the rest of it." : (REPLIES.find(([re]) => re.test(q)) || [0, plain(q)])[1];
+    if (/cut-short/.test(q)) text = "This answer was cut";
+    if (/think-aloud/.test(q)) text = "<think>secret plan</think>Only this is shown.";
+    put({ choices: [{ delta: { role: "assistant", reasoning: "hidden" } }] });
+    for (const piece of text.match(/[\s\S]{1,7}/gu)) {
+      if (res.destroyed) return;
+      put({ choices: [{ delta: { content: piece } }] });
+      if (delay) await new Promise(r => setTimeout(r, /slow/.test(first) ? 150 : delay));
+    }
+    put({ choices: [{ delta: {}, finish_reason: /cut-short/.test(q) ? "length" : "stop" }] });
+    res.end("data: [DONE]\n\n");
+  });
+  return new Promise(resolve => server.listen(0, "127.0.0.1", () => resolve({ url: `http://127.0.0.1:${server.address().port}/v1`, calls, close: () => { server.closeAllConnections(); server.close(); } })));
+}

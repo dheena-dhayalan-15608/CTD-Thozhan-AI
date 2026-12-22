@@ -1,0 +1,171 @@
+import { test, expect } from "@playwright/test";
+
+const RAM = "What is the difference between RAM and storage?";
+/* outside addresses (fonts, the Catalyst script) are not needed here and would slow the tests down */
+test.beforeEach(async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", e => errors.push(String(e)));
+  page.errors = errors;
+  await page.route(/^https:\/\//, r => r.abort());
+  await page.route("**/__catalyst/**", r => r.fulfill({ status: 404, body: "" }));
+});
+test.afterEach(async ({ page }) => { expect(page.errors).toEqual([]); });
+
+async function ask(page, text) {
+  await page.locator(".composer textarea").fill(text);
+  await page.locator(".composer textarea").press("Enter");
+}
+const idle = page => expect(page.locator(".amen[aria-busy=true]")).toHaveCount(0, { timeout: 20000 });
+
+/** A pretend Catalyst sign-in. dev/server.mjs accepts "dev-<name>" as that learner's token. */
+async function signedIn(page, name) {
+  await page.addInitScript(n => {
+    Object.defineProperty(window, "__noCatalyst", { get: () => undefined, set() {} });
+    window.catalyst = { auth: { isUserAuthenticated: async () => ({ content: { user_id: n, first_name: "Ravi", last_name: "K", email_id: "r@example.com" } }), generateAuthToken: async () => ({ access_token: "dev-" + n }), signOut: async () => { window.__signedOut = true; } } };
+  }, name);
+}
+
+test("asks a question, shows the lesson, keeps the chat after a reload", async ({ page }) => {
+  await page.goto("/");
+  await ask(page, RAM);
+  await expect(page.locator(".prose")).toContainText("test reply");
+  await idle(page);
+  await expect(page.locator(".prose .why")).toContainText("How I answered");
+  await page.getByRole("button", { name: "CPU, RAM and storage" }).click();
+  await expect(page.locator(".panel")).toContainText("The full lesson opens");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".panel")).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator(".bubble")).toHaveText(RAM);
+  await page.goBack();
+  await expect(page.locator(".welcome")).toBeVisible();
+});
+
+test("long code opens beside the chat and can go to Code Kalam", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await ask(page, "Write a number guessing game in Python");
+  await expect(page.locator(".panel h2")).toHaveText("main.py");
+  await idle(page);
+  const href = await page.locator(".panel footer a").getAttribute("href");
+  const packed = href.split("#open=")[1].replace(/-/g, "+").replace(/_/g, "/");
+  const got = JSON.parse(Buffer.from(packed, "base64").toString());
+  expect(got.lang).toBe("python");
+  expect(got.code).toContain("random.randint(1, 10)");
+});
+
+test("what the model writes cannot run in the page", async ({ page }) => {
+  await page.goto("/");
+  await ask(page, "html test");
+  await idle(page);
+  expect(await page.evaluate(() => window.__hacked)).toBeUndefined();
+  await expect(page.locator(".prose img, .prose script, .prose a")).toHaveCount(0);
+  await expect(page.locator(".prose")).toContainText("<img src=x");
+});
+
+test("maths is drawn, and money is left alone", async ({ page }) => {
+  await page.goto("/");
+  await ask(page, "show a maths formula");
+  await idle(page);
+  await expect(page.locator(".prose .katex").first()).toBeVisible();
+  await expect(page.locator(".prose")).toContainText("It costs $5 and $HOME stays");
+});
+
+test("a quiz can be answered by tapping", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Quiz me", exact: true }).click();
+  await ask(page, "quiz on memory");
+  await idle(page);
+  await page.getByRole("button", { name: "Answer B" }).click();
+  await expect(page.locator(".bubble").last()).toHaveText("B");
+  await idle(page);
+});
+
+test("an answer cut off by the size limit is finished by itself", async ({ page }) => {
+  await page.goto("/");
+  await ask(page, "cut-short");
+  await idle(page);
+  await expect(page.locator(".prose")).toHaveText("This answer was cut and this is the rest of it.");
+});
+
+test("stop, then continue", async ({ page }) => {
+  await page.goto("/");
+  await ask(page, "a slow answer please");
+  await expect(page.locator(".prose")).toContainText("This is");
+  await page.getByRole("button", { name: "Stop" }).click();
+  await expect(page.locator(".notice")).toContainText("You stopped this answer");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await idle(page);
+  await expect(page.locator(".prose")).toContainText("the rest of it");
+});
+
+test("a busy model says so, and the question can be asked again", async ({ page }) => {
+  await page.goto("/");
+  await ask(page, "busy-both");
+  await expect(page.locator(".notice.bad")).toContainText("free allowance");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator(".notice.bad")).toContainText("free allowance");
+  await expect(page.locator(".amen")).toHaveCount(1);
+});
+
+test("edit, rename and delete", async ({ page }) => {
+  await page.goto("/");
+  await ask(page, "first words");
+  await idle(page);
+  await page.locator(".mine").hover();
+  await page.getByRole("button", { name: "Edit" }).click();
+  await page.locator(".editbox textarea").fill("better words");
+  await page.getByRole("button", { name: "Send again" }).click();
+  await idle(page);
+  await expect(page.locator(".bubble")).toHaveText(["better words"]);
+  await page.getByRole("button", { name: /Options for/ }).click();
+  await page.getByRole("button", { name: "Rename" }).click();
+  await page.getByLabel("Chat name").fill("My chat");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator(".chatname")).toHaveText("My chat");
+  await page.getByRole("button", { name: /Options for/ }).click();
+  await page.locator(".rowmenu").getByRole("button", { name: "Delete" }).click();
+  await page.locator(".modal").getByRole("button", { name: "Delete" }).click();
+  await expect(page.locator(".chatname")).toHaveCount(0);
+  await expect(page.locator(".welcome")).toBeVisible();
+});
+
+test("a signed-in learner finds the chat on another device, and signing out clears this one", async ({ browser }) => {
+  const name = "ravi" + Date.now();
+  const open = async () => { const c = await browser.newContext(), p = await c.newPage(); await p.route(/^https:\/\//, r => r.abort()); await signedIn(p, name); await p.goto("/"); return p; };
+  const a = await open();
+  await expect(a.locator(".welcome h2")).toHaveText("Vanakkam, Ravi");
+  await ask(a, "வணக்கம் 😀 RAM என்றால் என்ன?");
+  await idle(a);
+  await a.waitForResponse(r => r.request().method() === "PUT" && r.ok());
+  const b = await open();
+  await b.locator(".chatname").click();
+  await expect(b.locator(".bubble")).toHaveText("வணக்கம் 😀 RAM என்றால் என்ன?");
+  await b.getByRole("button", { name: /Options for/ }).click();
+  await b.locator(".rowmenu").getByRole("button", { name: "Delete" }).click();
+  await b.locator(".modal").getByRole("button", { name: "Delete" }).click();
+  await b.waitForResponse(r => r.request().method() === "DELETE" && r.ok());
+  await a.reload();
+  await expect(a.locator(".chatname")).toHaveCount(0);
+  await ask(a, "another one");
+  await idle(a);
+  await a.locator(".who").click();
+  await a.getByRole("button", { name: "Sign out" }).click();
+  await expect.poll(() => a.evaluate(() => window.__signedOut)).toBe(true);
+  expect(await a.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("thozhan-chats")))).toEqual([]);
+});
+
+test("Tamil, on a phone, with nothing wider than the screen", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Open the menu" }).click();
+  await page.locator(".langbtn").click();
+  await page.getByRole("button", { name: "மெனுவை மூடு" }).click();
+  await expect(page.locator(".welcome h2")).toHaveText("வணக்கம்");
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(".welcome,.scroller,.side")].every(e => e.scrollWidth <= e.clientWidth + 1));
+  expect(await fits()).toBe(true);
+  await ask(page, "show a table");
+  await page.locator(".sendbtn").click().catch(() => {});
+  await idle(page);
+  expect(await fits()).toBe(true);
+});

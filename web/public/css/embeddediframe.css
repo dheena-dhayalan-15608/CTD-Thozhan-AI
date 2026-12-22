@@ -1,0 +1,72 @@
+/* CTD Thozhan AI: the sign-in box (Catalyst Embedded Authentication, login form).
+   Catalyst asks that its own stylesheet comes first and custom styles are added after it, so it is
+   imported here, then the site's look is layered on top. Follows the site's theme, or the browser's setting. */
+@import url("https://api.catalyst.zoho.com/baas/v1/auth/static-file?file_name=embedded_signin.css");
+@import url("https://fonts.googleapis.com/css2?family=Anek+Tamil:wdth,wght@100..125,400..700&family=Mukta+Malar:wght@400;600;700&display=swap");
+
+:root{
+  --ns-bg:#ECE9E3;--ns-surface:#F4F1EC;--ns-line:#C6C3BC;--ns-ink:#2F3533;--ns-muted:#535C58;
+  --ns-accent:#1E6B60;--ns-accent-ink:#F4F1EC;--ns-ring:rgba(30,107,96,.22);--ns-bad:#9E4330;
+  --ns-body:"Mukta Malar",system-ui,sans-serif;
+  --ns-display:"Anek Tamil","Mukta Malar",system-ui,sans-serif;
+}
+/* Theme: the site's theme button sets data-theme on this page's <html> (see AccountDialog.vue); without it
+   (for example on the password pages opened from an email) the browser's light or dark setting is used. */
+:root{color-scheme:light}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--ns-bg:#1C2422;--ns-surface:#2C3834;--ns-line:#39433F;--ns-ink:#ECE6DA;--ns-muted:#AEB8B2;
+    --ns-accent:#8FDCC0;--ns-accent-ink:#1C2422;--ns-ring:rgba(143,220,192,.28);--ns-bad:#F0A491;color-scheme:dark;}
+}
+:root[data-theme="dark"]{--ns-bg:#1C2422;--ns-surface:#2C3834;--ns-line:#39433F;--ns-ink:#ECE6DA;--ns-muted:#AEB8B2;
+    --ns-accent:#8FDCC0;--ns-accent-ink:#1C2422;--ns-ring:rgba(143,220,192,.28);--ns-bad:#F0A491;color-scheme:dark;}
+
+html,body{background:var(--ns-surface)!important;color:var(--ns-ink);font-family:var(--ns-body)}
+.bg_one{display:none!important}
+
+/* the card */
+.signin_container{width:100%;max-width:460px;min-height:0;margin:0 auto;box-shadow:none;background:transparent;overflow:visible}
+.signin_box{width:100%;min-height:0;padding:28px 28px 8px;background:transparent;border-right:0;float:none;display:block}
+.signin_head{font:700 26px/1.2 var(--ns-display);color:var(--ns-ink);margin-bottom:24px;padding-top:0}
+.text16,.service_name,.pass_name,.backup_desc,.username,.Notyou,.signup_text,.checkbox_label,.option_title{color:var(--ns-ink)}
+.option_description,.pass_policy,.nonclickelem{color:var(--ns-muted)}
+
+/* fields */
+.textbox_label{color:var(--ns-muted);font-weight:700;font-size:15px}
+.textbox,#captcha,#bcaptcha{height:48px;background:var(--ns-bg);color:var(--ns-ink);border:1px solid var(--ns-line);border-radius:10px;text-indent:14px;font-family:var(--ns-body);font-size:16px}
+/* placeholders ("Please enter your email address") readable in light and dark, with room from the edge */
+input.textbox{padding-left:14px!important;text-indent:0!important}
+.textbox::placeholder,#captcha::placeholder,#bcaptcha::placeholder{color:var(--ns-muted)!important;opacity:1!important}
+.textbox:valid{border:1px solid var(--ns-line)}
+.textbox:focus{border:1px solid var(--ns-accent);box-shadow:0 0 0 3px var(--ns-ring)}
+.textbox.errorborder,.errorborder:focus{border:1px solid var(--ns-bad);box-shadow:0 0 0 3px rgba(178,58,40,.18)}
+.show_hide_password{color:var(--ns-muted)}
+.field_error,.fielderror,.errorlabel,.pass_policy_error{color:var(--ns-bad)}
+
+/* buttons and links */
+.btn{height:48px;border-radius:10px;text-transform:none;letter-spacing:0;font:700 16px var(--ns-body)}
+.blue,.green{background:var(--ns-accent);color:var(--ns-accent-ink);box-shadow:none}
+.blue:hover,.green:hover{filter:brightness(1.07);box-shadow:none}
+.grey{background:transparent;color:var(--ns-ink);border:1px solid var(--ns-line)}
+.changeloadbtn:before{border-color:var(--ns-accent-ink);border-top-color:transparent}
+.bluetext,.bluetext_action,.fielderror a,.bluetext_action a{color:var(--ns-accent)}
+.checkbox{border-color:var(--ns-line);background:var(--ns-bg)}
+.options:hover,.optionstry:hover,.backoption:hover{background:var(--ns-bg)}
+.img_option,.nopassword_icon{color:var(--ns-accent)}
+.line{background:var(--ns-line)}
+/* "You have not set a password": Catalyst places this box absolutely (over the form) and fixes its text at
+   #222222, which is unreadable in dark mode. Keep it in the normal flow, full width, in the site's colours.
+   Its display is left alone: Catalyst shows and hides it. */
+.nopassword_container{position:static;bottom:auto;width:100%;max-width:none;margin:16px 0;padding:14px 16px;box-sizing:border-box;background:var(--ns-bg);border:1px solid var(--ns-line);border-radius:10px}
+.nopassword_message{color:var(--ns-ink);font-family:var(--ns-body);font-size:15px;line-height:1.5;vertical-align:middle}
+.nopassword_message a{color:var(--ns-accent)}
+
+/* messages that slide in at the top */
+.Alert,.Errormsg{background:var(--ns-ink);border-radius:10px}
+.alert_message,.error_message{color:var(--ns-surface);font-family:var(--ns-body)}
+
+@media only screen and (max-width:600px){
+  .signin_box{padding:20px 4px 4px}
+  .textbox,.textbox:focus{background:var(--ns-bg);border:1px solid var(--ns-line);border-radius:10px;text-indent:14px}
+  .textbox:focus{border-color:var(--ns-accent)}
+  .nopassword_container{width:100%;padding:12px}
+}

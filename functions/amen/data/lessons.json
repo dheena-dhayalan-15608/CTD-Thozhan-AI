@@ -1,0 +1,600 @@
+{
+ "lessons": [
+  {
+   "id": "c1",
+   "title": "What a computer is",
+   "titleTa": "கணினி என்றால் என்ன",
+   "courseName": "Computer fundamentals",
+   "href": "lesson-c1",
+   "chunks": [
+    {
+     "kind": "ideas",
+     "words": "general-purpose, hardware, software, platform",
+     "text": "Phones, laptops, cash machines and washing machines all contain computers. Knowing what makes something a computer is the starting point for everything else on this site.\nA computer is a machine that takes in information, follows a stored list of instructions to work on it, and gives back a result.\nThe list of instructions is called a program. What makes a computer special is that the program can be changed. The same machine can be a calculator one minute and a music player the next. A machine like this is called general-purpose.\nThe physical parts you can touch, such as the screen, the keyboard and the chips inside, are the hardware. The programs that tell the hardware what to do are the software.\nA platform is the base that other software runs on. Usually it is a kind of hardware together with its main software, such as an Android phone or a Windows laptop. An app built for one platform often will not run on another.\nComputers come in many shapes. A laptop and a phone are computers. So are the small ones built into cars, lifts and microwave ovens, which run a single program for one job.\nA computer does exactly what its instructions say, and nothing else. It does not understand what it is doing, and it cannot guess what you meant.\nA platform does not always include hardware. A web browser is a platform too: websites run on it, whether the browser is on Windows, a Mac or a phone.\nCross-platform software is built to run on more than one platform. Python is an example: the same program runs on Windows, Mac and Linux.\nAn everyday comparison: A music box plays one tune for ever. A music player can play any tune you give it. A computer is the second kind of machine, and the tune is the program."
+    },
+    {
+     "kind": "example",
+     "text": "One phone, three jobs\nOpen the calculator. The phone follows the calculator program: your taps go in, and a sum comes out.\nOpen the music app. Same phone, different program: your choice goes in, and sound comes out.\nOpen the camera. Same phone again: light goes in, and a photo comes out.\nNothing about the hardware changed. Only the program did."
+    },
+    {
+     "kind": "words",
+     "words": "general-purpose, hardware, software, platform",
+     "text": "Common mistake: Thinking a computer has to look like a laptop. Anything that follows a stored program counts, including the small computers inside cars and appliances.\nCommon mistake: Thinking the computer is clever. It is fast and exact, not clever. Any cleverness comes from the people who wrote its programs.\ngeneral-purpose: Able to do many different jobs by running different programs.\nhardware: The physical parts of a computer.\nsoftware: The programs that tell the hardware what to do.\nplatform: The base that other software runs on: usually a kind of hardware together with its main software."
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "title": "Why we need computers",
+   "titleTa": "நமக்குக் கணினிகள் ஏன் தேவை",
+   "courseName": "Computer fundamentals",
+   "href": "lesson-c2",
+   "chunks": [
+    {
+     "kind": "ideas",
+     "words": "garbage in, garbage out",
+     "text": "Computers were built because some jobs are too long, too repetitive or too error-prone for people. Knowing what they are good at, and what they are bad at, tells you which problems are worth giving them.\nA computer is fast. A modern processor carries out billions of simple steps every second.\nA computer is exact. It does the millionth sum as carefully as the first. People get tired and make slips.\nA computer is tireless. It will repeat the same job all day and all night.\nA computer remembers. It can store huge amounts of information and find any piece of it again almost instantly.\nBut a computer has no judgement. If its instructions or its information are wrong, it produces wrong results just as quickly and confidently. Programmers call this garbage in, garbage out.\nAn everyday comparison: A tireless assistant who never makes an arithmetic slip, never forgets, and works at lightning speed, but who will follow a wrong instruction without a second thought."
+    },
+    {
+     "kind": "example",
+     "text": "Adding up a year of shop receipts\nA shop has one million receipts to add up.\nA person adding one every two seconds, without a break, would need about 23 days.\nA computer can do it in a fraction of a second.\nIf even one receipt was typed in wrongly, the computer’s total is wrong too, and it will not notice."
+    },
+    {
+     "kind": "words",
+     "words": "garbage in, garbage out",
+     "text": "Common mistake: Trusting a result because a computer produced it. The arithmetic is reliable. The information and the instructions may not be.\nCommon mistake: Thinking computers can replace judgement. They carry out decisions that people have written down. They do not make their own.\ngarbage in, garbage out: If the information or instructions given to a computer are wrong, its results will be wrong too."
+    }
+   ]
+  },
+  {
+   "id": "c3",
+   "title": "A short history of computers",
+   "titleTa": "கணினிகளின் சுருக்கமான வரலாறு",
+   "courseName": "Computer fundamentals",
+   "href": "lesson-c3",
+   "chunks": [
+    {
+     "kind": "ideas",
+     "words": "vacuum tube, transistor, chip, microprocessor",
+     "text": "Every computer today, from a phone to a data centre, works on ideas that were developed over about two hundred years. Seeing the steps makes the modern machine much less mysterious.\nThe word “computer” first meant a person. For centuries, a computer was someone whose job was to do calculations by hand.\nIn the 1830s, Charles Babbage designed a mechanical computer driven by gears, called the Analytical Engine. It was never finished. In 1843, Ada Lovelace published a set of instructions for it, which is often called the first computer program.\nIn 1936, Alan Turing described, on paper, a single machine that could carry out any calculation if it was given the right instructions. This is the idea of the general-purpose computer.\nIn the 1940s the first electronic computers were built. One of them, ENIAC, filled a large room. These machines used glass vacuum tubes as switches. Soon afterwards, computers began keeping their instructions in memory alongside their data, which is how every computer works today.\nIn 1947 the transistor was invented: a tiny, reliable switch that replaced the vacuum tube. By about 1960, many transistors could be made together on one small chip. In 1971 a whole processor was put on a single chip, called a microprocessor.\nFrom there, computers kept getting smaller, cheaper and faster. Personal computers arrived in the 1970s and 1980s, the World Wide Web around 1990, and smartphones in the 2000s.\nAn everyday comparison: A relay race. No single runner invented the computer. Each one carried the idea a little further and handed it on."
+    },
+    {
+     "kind": "example",
+     "text": "From a room to a pocket\n1940s: a computer fills a room and is used by a team of specialists.\n1960s: a computer is the size of a few cupboards and belongs to a company or a university.\n1980s: a computer sits on a desk at home.\n2000s onwards: a computer fits in a pocket, and is far more powerful than the room-sized machines."
+    },
+    {
+     "kind": "words",
+     "words": "vacuum tube, transistor, chip, microprocessor",
+     "text": "Common mistake: Thinking computers are a recent invention. The ideas go back to the 1830s. Only the electronic versions are recent.\nCommon mistake: Looking for a single inventor. There is none. The computer was built up step by step by many people.\nvacuum tube: A glass part used as a switch in the first electronic computers.\ntransistor: A tiny, reliable electronic switch, invented in 1947.\nchip: A small piece of material carrying many transistors.\nmicroprocessor: A complete processor on a single chip."
+    }
+   ]
+  },
+  {
+   "id": "n1",
+   "title": "Input, processing, output",
+   "titleTa": "உள்ளீடு, செயலாக்கம், வெளியீடு",
+   "courseName": "Computer fundamentals",
+   "href": "lesson-n1",
+   "chunks": [
+    {
+     "kind": "ideas",
+     "words": "computer, input, processing, output, storage",
+     "text": "Every app follows one pattern: you type a message (input), the phone works on it (processing), and it appears on screen (output). Once you can spot the pattern, programs become easier to plan.\nA computer is a machine that follows instructions to turn information into other information.\nInput is information going in: key presses, clicks, a photo from a camera, a file. Processing is the work done on it: adding, sorting, brightening an image. Output is the result coming out: text on a screen, sound, a saved file, a printed page.\nMany systems also keep information for later. That is called storage, and the next lesson covers it.\nWhen you plan any program, ask three questions in order. What goes in? What must happen to it? What should come out?\nAn everyday comparison: A toaster: bread goes in, heat is applied for a set time, toast comes out."
+    },
+    {
+     "kind": "example",
+     "text": "A calculator working out 12 + 30\nInput: you tap 1, 2, +, 3, 0 and =.\nProcessing: it turns the taps into the numbers 12 and 30 and adds them.\nOutput: 42 appears on the display.\nNotice that nothing is calculated until = starts the processing."
+    },
+    {
+     "kind": "words",
+     "words": "computer, input, processing, output, storage",
+     "text": "Common mistake: Calling the screen “processing”. Ask: is this doing work, or showing a result?\nCommon mistake: Thinking nothing happens in the middle. Name the verb: adds, sorts, checks.\ncomputer: A machine that follows instructions to turn information into other information.\ninput: Information going into a computer.\nprocessing: The work a computer does on information.\noutput: The result that comes out of a computer.\nstorage: Where information is kept for later, even with the power off."
+    }
+   ]
+  },
+  {
+   "id": "n2",
+   "title": "CPU, RAM and storage",
+   "titleTa": "சிபியு, ரேம், சேமிப்பகம்",
+   "courseName": "Computer fundamentals",
+   "href": "lesson-n2",
+   "chunks": [
+    {
+     "kind": "ideas",
+     "words": "CPU, RAM, volatile, SSD and HDD, GB and TB",
+     "text": "“Out of memory”, “disk full” and “my laptop is slow” are all about these three parts. They also explain why unsaved work disappears in a power cut.\nThe CPU (Central Processing Unit) is the chip that carries out instructions, billions of tiny steps every second. It is the “processing” from the last lesson.\nRAM (Random Access Memory) is fast, short-term working space for whatever is in use right now. It is volatile, which means it is wiped when the power goes off.\nStorage is long-term memory. It keeps your files when the power is off, but it is slower than RAM. Two common kinds are the SSD (solid-state drive) and the HDD (hard disk drive).\nOpening a program copies it from storage into RAM so the CPU can reach it quickly. Pressing Save copies your work from RAM back to storage.\nSizes are measured in bytes, which a later lesson explains. A laptop usually has 8 to 32 GB (gigabytes) of RAM and 256 GB to 2 TB (terabytes) of storage.\nWhen RAM fills up, the computer borrows disk space as slow extra memory, called swap. That is the real reason a machine with too many tabs open feels sluggish.\nThe CPU has its own tiny, very fast memory called cache. From fastest to slowest: cache, RAM, SSD.\nAn everyday comparison: A kitchen. The cook is the CPU. The countertop is RAM: quick to reach, cleared at closing time. The pantry is storage: slower to reach, but everything stays there overnight."
+    },
+    {
+     "kind": "example",
+     "text": "Editing a photo without saving\nYou open a photo. A copy goes from storage into RAM.\nYou edit for 10 minutes. Only the copy in RAM changes.\nThe battery dies. RAM is wiped.\nYou restart and open the photo. The old version is still in storage. The edits are gone."
+    },
+    {
+     "kind": "words",
+     "words": "CPU, RAM, volatile, SSD and HDD, GB and TB",
+     "text": "Common mistake: Saying “memory” when you mean storage. In computing, memory means RAM.\nCommon mistake: Thinking more storage makes a computer faster. Speed depends on the CPU and on having enough RAM.\nCPU: Central Processing Unit: the chip that carries out instructions.\nRAM: Random Access Memory: fast, temporary working memory.\nvolatile: Wiped when the power goes off.\nSSD and HDD: Two kinds of long-term storage drive.\nGB and TB: Gigabyte and terabyte: units for measuring memory and storage."
+    }
+   ]
+  },
+  {
+   "id": "n3",
+   "title": "Programs and algorithms",
+   "titleTa": "நிரல்களும் படிமுறைகளும்",
+   "courseName": "Computer fundamentals",
+   "href": "lesson-n3",
+   "chunks": [
+    {
+     "kind": "ideas",
+     "words": "algorithm, program, programming language, code, syntax, unambiguous",
+     "text": "Route planners, search engines and social feeds all run on algorithms. Writing exact steps is the core skill of programming. Python is just the language you write them in.\nAn algorithm is a finite, ordered list of clear steps that solves a problem. A person or a computer can follow it.\nA good algorithm is unambiguous (each step has only one meaning), it is ordered, and it finishes.\nA program is an algorithm written in a programming language: a strict language a computer can follow, such as Python. The text of a program is called code.\nComputers do exactly what they are told and never guess. “Make a sandwich” is too vague. “Pick up 2 slices of bread. Spread 1 spoon of butter on one slice.” is closer.\nThe writing rules of a language are its syntax, like grammar. The algorithm is the idea. A program is one way of writing it down.\nAn everyday comparison: A recipe is an algorithm. The same recipe written on one card in French and another in English is like two programs for the same steps."
+    },
+    {
+     "kind": "example",
+     "text": "Finding the largest number on a row of cards: 4, 9, 2, 7\nRemember the first card as “biggest so far”: 4.\nLook at 9. It is larger, so remember 9 instead.\nLook at 2. It is not larger, so keep 9.\nLook at 7. It is not larger, so keep 9.\nNo cards are left, so the answer is 9. You will write this as a real program later on."
+    },
+    {
+     "kind": "words",
+     "words": "algorithm, program, programming language, code, syntax, unambiguous",
+     "text": "Common mistake: Vague steps. Use verbs and amounts you can measure.\nCommon mistake: No stop condition. Ask: when does this end?\nalgorithm: A finite, ordered list of clear steps that solves a problem.\nprogram: An algorithm written in a programming language.\nprogramming language: A strict language a computer can follow, such as Python.\ncode: The text of a program.\nsyntax: The writing rules of a language.\nunambiguous: Having only one possible meaning."
+    }
+   ]
+  },
+  {
+   "id": "n4",
+   "title": "Files, folders and paths",
+   "titleTa": "கோப்புகள், கோப்புறைகள், பாதைகள்",
+   "courseName": "Computer fundamentals",
+   "href": "lesson-n4",
+   "chunks": [
+    {
+     "kind": "ideas",
+     "words": "file, extension, folder (directory), tree, root, path, absolute path, relative path, home folder",
+     "text": "“File not found” is one of the most common problems beginners meet, and it is almost always a path problem.\nA file is named data kept in storage, such as `hello.py`. The part after the dot is the extension. `.py` means a Python program.\nA folder (also called a directory) holds files and other folders. Together they form a tree. The top of the tree is the root: `C:\\` on Windows, `/` on a Mac or on Linux.\nA path is a file’s address. An absolute path starts at the root, like `/Users/ana/code/hello.py`. Windows writes it with backslashes: `C:\\Users\\ana\\code\\hello.py`.\nA relative path starts from where you are now, like `code/hello.py`. One dot `.` means “this folder”. Two dots `..` mean “the folder above”, which is called the parent.\nYour home folder is your personal starting folder. Avoid spaces in the names of code folders: use `my_code`, not `my code`.\nA name with spaces has to be wrapped in quotes in the terminal, as in cd \"My Folder\".\nOn Linux, Code and code are different folders. On Windows and most Macs they are treated as the same.\nAn everyday comparison: An absolute path is a full postal address. A relative path is “two doors down from here”."
+    },
+    {
+     "kind": "example",
+     "text": "Two ways to point at the same file\n```\n/Users/ana/\n    code/\n        hello.py\n    notes/\n        todo.txt\n```\nYou are in /Users/ana/notes and you want hello.py.\nAbsolute path: /Users/ana/code/hello.py. It works from anywhere.\nRelative path: ../code/hello.py. Go up to ana, then down into code."
+    },
+    {
+     "kind": "words",
+     "words": "file, extension, folder (directory), tree, root, path, absolute path, relative path, home folder",
+     "text": "Common mistake: Losing files. Keep everything in one course folder.\nCommon mistake: Mixing up the two kinds of slash. Python accepts / on every system.\nfile: Named data kept in storage.\nextension: The letters after the dot in a file name.\nfolder (directory): A container for files and other folders.\ntree: The branching arrangement of folders inside folders.\nroot: The top of the folder tree.\npath: The address of a file or folder.\nabsolute path: A path that starts at the root.\nrelative path: A path that starts from where you are now.\nhome folder: Your personal starting folder."
+    }
+   ]
+  },
+  {
+   "id": "n5",
+   "title": "Clicking and typing: the shell and the terminal",
+   "titleTa": "சொடுக்குதலும் தட்டச்சும்: ஷெல்லும் முனையமும்",
+   "courseName": "Computer fundamentals",
+   "href": "lesson-n5",
+   "chunks": [
+    {
+     "kind": "ideas",
+     "words": "GUI, CLI, shell, terminal, prompt, command, argument, operating system",
+     "text": "Developers install tools, run Python files and manage their projects from a terminal. Typed commands are precise and easy to repeat.\nA GUI (Graphical User Interface) uses windows, icons and clicks. A CLI (Command-Line Interface) uses typed text commands.\nA shell is the program that reads your command, asks the operating system to do it, and prints the result. The operating system is the main software that runs the computer, such as Windows or macOS. Windows has a shell called PowerShell, a Mac has zsh, and Linux usually has bash.\nA terminal is the window the shell runs in. People use the two words for the same thing.\nThe prompt is the text that shows the shell is ready, such as `PS C:\\Users\\ana>` or `ana@mac ~ %`.\nA command often takes arguments: extra words that say what to act on, as in `mkdir projects`.\nThe terminal has no undo, so read a command before you press Enter. This course only uses safe commands.\nTo open one: on Windows, open Start and type “Terminal”. On a Mac, open Spotlight and type “Terminal”. On Linux, Ctrl+Alt+T often works.\nA command is itself a program stored in a folder. The shell searches a list of folders called PATH, and “command not found” means the program was not in any of them.\nMost commands take options that start with a dash, such as ls -a. Pressing Control and C stops a command that is running.\nAn everyday comparison: A GUI is pointing at pictures on a menu. A CLI is telling the waiter your exact order."
+    },
+    {
+     "kind": "example",
+     "text": "Reading a prompt\n```\nPS C:\\Users\\ana>\n```\nPS means PowerShell.\nC:\\Users\\ana is the folder you are in.\nThe > marks the end of the prompt. You type after it."
+    },
+    {
+     "kind": "words",
+     "words": "GUI, CLI, shell, terminal, prompt, command, argument, operating system",
+     "text": "Common mistake: Typing Python code at the shell prompt. Python code goes into Python. The Python course shows the difference.\nCommon mistake: Being afraid of the terminal. Every command in this course is safe.\nGUI: Graphical User Interface: windows, icons and clicks.\nCLI: Command-Line Interface: typed text commands.\nshell: The program that reads and runs your typed commands.\nterminal: The window a shell runs in.\nprompt: The text that shows the shell is ready for a command.\ncommand: An instruction you type for the shell.\nargument: An extra word that tells a command what to act on.\noperating system: The main software that runs a computer, such as Windows or macOS."
+    }
+   ]
+  },
+  {
+   "id": "n6",
+   "title": "Four commands: pwd, ls, cd, mkdir",
+   "titleTa": "நான்கு கட்டளைகள்: pwd, ls, cd, mkdir",
+   "courseName": "Computer fundamentals",
+   "href": "lesson-n6",
+   "chunks": [
+    {
+     "kind": "ideas",
+     "words": "current working directory, pwd, ls, cd, mkdir, case-sensitive",
+     "text": "Before you can run a Python file from the terminal, the terminal must be in the folder that holds it. These four commands get you there.\nThe shell is always “standing in” one folder, called the current working directory. Relative paths start from there.\n`pwd` (print working directory) shows where you are.\n`ls` (list) shows what is in the folder. The older Command Prompt on Windows uses `dir` instead. PowerShell accepts both.\n`cd` (change directory) moves you. `cd python_course` goes in, `cd ..` goes up one level, and `cd ~` goes home.\n`mkdir` (make directory) creates a folder: `mkdir level0`.\nPress Tab to finish a name automatically, and the up arrow to bring back an earlier command.\nOn Linux, names are case-sensitive: `Code` and `code` are different folders. On Windows and on most Macs they are not, but type names exactly anyway. Put names that contain spaces in quotes: `cd \"My Folder\"`.\nmv renames or moves a file or folder. mv level10 level0 fixes a wrong folder name in one step.\ncd on its own takes you home. rmdir -p removes a folder and then its parent, if both are empty.\nrm -r deletes a folder and everything in it, with no Trash and no undo. Treat it with care.\nAn everyday comparison: pwd asks “which room am I in?” ls looks around the room. cd walks through a door. mkdir builds a new room."
+    },
+    {
+     "kind": "example",
+     "text": "A short trip in the terminal (Mac or Linux)\n```\n$ pwd\n/Users/ana\n$ mkdir python_course\n$ cd python_course\n$ pwd\n/Users/ana/python_course\n$ ls\n$ cd ..\n$ pwd\n/Users/ana\n```\nYou start in the home folder.\nmkdir makes a new folder.\ncd steps into it, and pwd confirms where you are.\nls prints nothing, because the folder is empty.\ncd .. goes back up.\nThe $ is the prompt. Do not type it. PowerShell shows the result of pwd as a small table headed “Path”."
+    },
+    {
+     "kind": "words",
+     "words": "current working directory, pwd, ls, cd, mkdir, case-sensitive",
+     "text": "Common mistake: “No such file or directory”. A typo, the wrong capital letters or the wrong folder. Run pwd and ls, and use Tab.\nCommon mistake: Typing the $ or the >. The prompt is not part of the command.\ncurrent working directory: The folder the shell is in right now.\npwd: The command that prints the current working directory.\nls: The command that lists what is in a folder (dir in the old Windows Command Prompt).\ncd: The command that moves to another folder.\nmkdir: The command that makes a new folder.\ncase-sensitive: Treating capital and small letters as different."
+    }
+   ]
+  },
+  {
+   "id": "m1",
+   "title": "Bits and bytes",
+   "titleTa": "பிட்களும் பைட்களும்",
+   "courseName": "Computer fundamentals",
+   "href": "lesson-m1",
+   "chunks": [
+    {
+     "kind": "ideas",
+     "words": "bit, pattern, byte, kilobyte, megabyte, gigabyte",
+     "text": "Every photo, message and program on a computer is stored as nothing more than on and off. Knowing how that works explains file sizes and memory sizes, and later on, why text and numbers behave differently.\nRemember the RAM cells from the lesson on memory. Each cell either holds a charge or it does not: on or off. That single on-or-off choice is called a bit. Off is written 0 and on is written 1.\nOne bit can only say two things, so on its own it can answer a yes-or-no question and nothing more. To say more, you put several bits side by side. Each arrangement of 0s and 1s is called a pattern.\nEvery extra bit doubles the number of patterns, because each existing pattern can now end in either 0 or 1. One bit gives 2 patterns, two bits give 4, three give 8, four give 16.\nComputers group bits in eights. A group of 8 bits is a byte, and it can make 256 different patterns. One byte is enough to stand for a number from 0 to 255, or for one letter of plain English text.\nBigger sizes are just bytes counted in bulk. A kilobyte (KB) is about a thousand bytes, a megabyte (MB) about a million, and a gigabyte (GB) about a billion.\nInternet speeds are quoted in bits and file sizes in bytes. Divide by 8 to compare them.\nA kilobyte can mean 1,000 bytes or 1,024 bytes, depending on who is counting. That is why a drive sold as 500 GB can show up as about 465.\nAn everyday comparison: A bit is a light switch: on or off. One switch can only signal yes or no. A row of eight switches can show 256 different arrangements, which is enough to give every letter its own."
+    },
+    {
+     "kind": "example",
+     "text": "All the patterns three bits can make\n```\n000\n001\n010\n011\n100\n101\n110\n111\n```\nStart with the four two-bit patterns: 00, 01, 10, 11.\nPut a 0 in front of each one. That gives four patterns.\nPut a 1 in front of each one. That gives four more.\nFour plus four is eight. Adding one bit doubled the count."
+    },
+    {
+     "kind": "words",
+     "words": "bit, pattern, byte, kilobyte, megabyte, gigabyte",
+     "text": "Common mistake: Thinking each extra bit adds a fixed number of patterns. It doubles them. Going from 3 bits to 4 goes from 8 to 16, not from 8 to 10.\nCommon mistake: Mixing up bits and bytes. A byte is the bigger one: 8 bits. File and memory sizes are given in bytes.\nbit: One value that can only be 0 or 1. The smallest piece of data.\npattern: One arrangement of 0s and 1s.\nbyte: A group of 8 bits. It can make 256 patterns.\nkilobyte, megabyte, gigabyte: About a thousand, a million and a billion bytes."
+    }
+   ]
+  },
+  {
+   "id": "m2",
+   "title": "Counting in binary",
+   "titleTa": "இரும முறையில் எண்ணுதல்",
+   "courseName": "Computer fundamentals",
+   "href": "lesson-m2",
+   "chunks": [
+    {
+     "kind": "ideas",
+     "words": "decimal, binary, position value",
+     "text": "A pattern of bits is only useful once it stands for something. The first thing it can stand for is a number, and every other kind of data, such as letters, colours and sound, is built on top of that.\nIn everyday numbers, each position is worth ten times the one to its right: ones, tens, hundreds. So 345 means 3 hundreds, 4 tens and 5 ones. This system is called decimal, or base 10.\nBinary, or base 2, works the same way, except each position is worth two times the one to its right: 1, 2, 4, 8, 16 and so on. That is the same doubling you saw with patterns.\nTo read a binary number, write the position values above the bits, then add up the values that sit above a 1. For `1011` the values are 8, 4, 2 and 1, so it is 8 + 2 + 1 = 11.\nTo write a number in binary, work from the biggest position down and ask each time: does this value fit into what is left? If it fits, write 1 and subtract it. If it does not, write 0.\nWith 4 bits the largest number is `1111`, which is 8 + 4 + 2 + 1 = 15. There are 16 patterns, but counting starts at 0, so they cover 0 to 15. In the same way, one byte covers 0 to 255.\nPython converts for you. bin(11) gives the text '0b1011', and a number typed with 0b in front, such as 0b1011, is read as binary.\nHexadecimal, base 16, is a shorthand for binary in which one digit stands for four bits. It uses 0 to 9 and then a to f, and is written with 0x in front.\nAn everyday comparison: Think of four coins worth 8, 4, 2 and 1. Each coin is either on the table or not. Every amount from 0 to 15 can be paid in exactly one way."
+    },
+    {
+     "kind": "example",
+     "text": "Writing 13 in binary\n```\n13    8 fits       write 1    left over 5\n 5    4 fits       write 1    left over 1\n 1    2 is too big write 0    left over 1\n 1    1 fits       write 1    left over 0\n\n13 is 1101\n```\nStart with the biggest position value that could fit: 8.\n8 fits into 13, so write 1. That leaves 5.\n4 fits into 5, so write 1. That leaves 1.\n2 does not fit into 1, so write 0.\n1 fits into 1, so write 1. Nothing is left.\nCheck by reading it back: 8 + 4 + 1 = 13."
+    },
+    {
+     "kind": "words",
+     "words": "decimal, binary, position value",
+     "text": "Common mistake: Reading the position values in the wrong direction. The rightmost bit is always worth 1. The values double as you move left.\nCommon mistake: Confusing the number of patterns with the largest value. Four bits make 16 patterns, but the values run from 0 to 15.\ndecimal: The everyday number system, base 10, where each position is worth ten times the one to its right.\nbinary: The number system computers use, base 2, where each position is worth two times the one to its right.\nposition value: How much a digit is worth because of where it sits."
+    }
+   ]
+  },
+  {
+   "id": "m3",
+   "title": "ASCII: letters as numbers",
+   "titleTa": "ஆஸ்கி: எண்களாக எழுத்துகள்",
+   "courseName": "Computer fundamentals",
+   "href": "lesson-m3",
+   "chunks": [
+    {
+     "kind": "ideas",
+     "words": "character, ASCII, ord(), chr()",
+     "text": "Every message you type is stored as numbers. Knowing that explains why capital and small letters are different to a computer, and why the text “5” is not the same thing as the number 5.\nA computer can only store numbers. To store text, it gives every character a number and stores that number in binary. A character is a single letter, digit, space or punctuation mark.\nFor this to work, everyone has to use the same table. The classic one is ASCII (say “ask-ee”). It gives a number to each English letter, digit and common symbol, and each number fits in one byte.\nThe letters run in order: A is 65, B is 66, C is 67. Capital and small letters are different characters, so they have different numbers: a is 97. Even a space has a number: 32.\nDigits are characters too. The character `\"5\"` has the number 53 in the table. That is not the same as the number 5. One is a piece of text, the other is a quantity.\nPython can show you the table. `ord(\"A\")` gives the number for a character, and `chr(65)` gives the character for a number.\nASCII includes characters you cannot see. A new line is number 10 and a tab is number 9. In Python text they are written \\n and \\t.\nText is compared by its numbers. Capitals have smaller numbers than small letters, so \"Zebra\" < \"apple\" is True.\nAn everyday comparison: A code book where A is 65, B is 66 and so on. Both people need the same book, or the message cannot be read."
+    },
+    {
+     "kind": "example",
+     "text": "Looking up characters at the Python prompt\n```\n>>> ord(\"A\")\n65\n>>> ord(\"a\")\n97\n>>> chr(68)\n'D'\n>>> ord(\" \")\n32\n>>> ord(\"5\")\n53\n```\nord gives the number for a character. A is 65.\nSmall a is a different character: 97.\nchr goes the other way. 68 is D.\nEven a space has a number: 32.\nThe character 5 is stored as 53. It is text, not the quantity five."
+    },
+    {
+     "kind": "words",
+     "words": "character, ASCII, ord(), chr()",
+     "text": "Common mistake: Thinking a capital and a small letter are the same character. They have different numbers: A is 65 and a is 97.\nCommon mistake: Thinking the text 5, in quotes, is the number 5. In quotes it is a character with its own number, 53.\ncharacter: A single letter, digit, space or punctuation mark.\nASCII: A table that gives a number to each English letter, digit and common symbol.\nord(): The Python instruction that gives the number for a character.\nchr(): The Python instruction that gives the character for a number."
+    }
+   ]
+  },
+  {
+   "id": "m4",
+   "title": "Unicode and UTF-8",
+   "titleTa": "யூனிகோடும் யூடிஎஃப்-8உம்",
+   "courseName": "Computer fundamentals",
+   "href": "lesson-m4",
+   "chunks": [
+    {
+     "kind": "ideas",
+     "words": "Unicode, UTF-8",
+     "text": "ASCII only covers English. Unicode is the reason one message can mix English, Tamil, Arabic and emoji, and UTF-8 is why some characters take more space than others.\nOne byte has 256 patterns, so a one-byte table can never cover more than 256 characters. The world’s writing systems need far more than that.\nUnicode is one very large table that gives every character in every language its own number. It has room for over a million characters, and more than 150,000 are in use.\nThe first 128 numbers in Unicode are the same as ASCII, so A is still 65, and plain English text is stored exactly as before.\nA number bigger than 255 cannot fit in one byte. UTF-8 is the rule for storing Unicode numbers as bytes. It uses one byte for the ASCII characters, and two, three or four bytes for everything else.\nPython uses Unicode, so `ord()` and `chr()` work for any character, in any language.\nCharacters and bytes are counted separately. The smiling emoji is one character but four bytes.\nIf text is read back using the wrong table, you get garbled symbols instead of the original characters.\nAn everyday comparison: ASCII is a phrase book for one language. Unicode is a dictionary of every language, and UTF-8 is the rule for how much shelf space each entry takes."
+    },
+    {
+     "kind": "example",
+     "text": "Characters from four parts of the table\n```\n>>> ord(\"A\")\n65\n>>> ord(\"é\")\n233\n>>> ord(\"அ\")\n2949\n>>> ord(\"😀\")\n128512\n```\nA is 65, the same as in ASCII. It takes 1 byte.\né is 233. It is outside ASCII, so UTF-8 stores it in 2 bytes.\nThe Tamil letter அ is 2949, stored in 3 bytes.\nThe emoji is 128512, stored in 4 bytes."
+    },
+    {
+     "kind": "words",
+     "words": "Unicode, UTF-8",
+     "text": "Common mistake: Thinking one character always means one byte. That is only true for the ASCII characters. Others take up to four bytes.\nCommon mistake: Thinking Unicode and UTF-8 are the same thing. Unicode is the table of numbers. UTF-8 is how those numbers are stored as bytes.\nUnicode: One table that gives every character in every language its own number.\nUTF-8: The rule for storing Unicode numbers as one to four bytes."
+    }
+   ]
+  },
+  {
+   "id": "n7",
+   "title": "Running Python in your browser",
+   "titleTa": "உங்கள் உலாவியில் பைத்தானை இயக்குதல்",
+   "courseName": "Python",
+   "href": "lesson-n7",
+   "chunks": [
+    {
+     "kind": "ideas",
+     "words": "Python, interpreter, browser, version number",
+     "text": "To learn Python, you need a way to run Python code. On CTD's Niral Stack that is already here: real Python runs inside this page, on a phone, a tablet or a computer, with nothing to install.\nPython is a programming language: a way of writing instructions that a computer can follow. Python code is plain text, written so that people can read it too.\nAn interpreter is a program that reads Python code and carries it out line by line. When people say “Python runs your code”, they mean the interpreter does.\nCTD's Niral Stack has a real Python interpreter built into the site. It runs inside your browser, the app you are reading this in, so it works on a phone, a tablet or a computer. There is nothing to install.\nThe Run button: every Python code sample in a lesson has a Run button. Press it, and the result appears just below the code. Change the code and press Run again to see what changes.\nCode Kalam: this is the site’s page for writing your own programs. Open it from the link at the bottom of any page. Type your Python, press Run, and the result appears on the same page. It also runs JavaScript, HTML and CSS, and SQL, which later courses use.\nThe first time you press Run, Python takes a few seconds to load into the page. It loads over the internet, so you need a connection. After that, each run is quick.\nVersion numbers have three parts. In 3.15.2, the 3 is the major version, 15 is the feature release, and 2 is a bug-fix update.\nLater, on a computer: you can install Python for free from python.org and run the same code there. Everything you learn here works the same way. You do not need to do this to finish this course.\nAn everyday comparison: Python code is a recipe, and the interpreter is the cook who follows it. On CTD's Niral Stack the cook comes to your browser, so you do not need a kitchen of your own."
+    },
+    {
+     "kind": "example",
+     "text": "Running a code sample\n```\nprint(\"Hello from my browser!\")\nprint(6 * 7)\n```\nPress the Run button under the code.\nThe interpreter reads line 1 and shows the text inside the quotes.\nIt reads line 2, works out 6 × 7, and shows 42.\nChange the 7 to an 8 and press Run again. The second line now shows 48."
+    },
+    {
+     "kind": "words",
+     "words": "Python, interpreter, browser, version number",
+     "text": "Common mistake: Pressing Run again and again while Python loads. The first run takes a few seconds. Press Run once and wait for the result.\nCommon mistake: Thinking you must install Python before you can start. Not for this course. Everything runs in the page. You can install Python from python.org later, on a computer.\nPython: A programming language: a way of writing instructions that a computer can follow.\ninterpreter: A program that reads Python code and carries it out line by line.\nbrowser: The app you use to visit websites, such as Chrome, Safari or Firefox.\nversion number: Numbers such as 3.15.2 that say which release of a program you have."
+    }
+   ]
+  },
+  {
+   "id": "n8",
+   "title": "Your first program",
+   "titleTa": "உங்கள் முதல் நிரல்",
+   "courseName": "Python",
+   "href": "lesson-n8",
+   "chunks": [
+    {
+     "kind": "ideas",
+     "words": "script, print(), string",
+     "text": "Writing code in a file and running it is how all software is made. Here you write your first script and run it right in your browser, then see how programmers run one from a terminal.\nA script is a text file of Python code saved with the `.py` extension.\n`print()` is a built-in instruction that shows whatever is inside its brackets. It is a kind of thing called a function, which a later part of this course covers.\nText inside quotes, like `\"Hello\"`, is called a string. It is text data. Later lessons have more on strings.\nPython runs a script from top to bottom, one line at a time.\nOn CTD's Niral Stack: open Code Kalam from the link at the bottom of any page. Type your code and press Run. The result appears on the same page. Every code sample in a lesson has its own Run button too.\nIn a terminal: on a computer, programmers also run a script from a terminal. They `cd` to the folder that holds the file, then run `python3 hello.py` (or `python hello.py` on Windows). If Python says it cannot open the file, the terminal is in the wrong folder. You can try this in the practice terminal in the tasks below.\nPython handles a file in two stages. First it reads the whole file and checks the writing rules. A mistake there is a SyntaxError, and nothing runs at all.\nIf the file passes, Python runs it line by line. An error at this stage, such as dividing by zero or a misspelled name, stops the program at that line. Earlier lines have already run.\nA third kind, the logic error, never shows a message. The program runs and gives a wrong answer.\nWhen a program is run from a terminal on a computer, it also reports an exit code. Exit code 0 means the program finished cleanly. Exit code 1 means an error stopped it.\nAn everyday comparison: A script is a written speech. Running it is reading the speech aloud from top to bottom."
+    },
+    {
+     "kind": "example",
+     "text": "Three lines, three results\n```\nprint(\"Hello, world!\")\nprint(\"My name is Ana.\")\nprint(\"I am learning Python\")\n```\nEach print runs after the one above it.\nEach print starts a new line.\nThe quotes mark where the text starts and ends. They are not shown."
+    },
+    {
+     "kind": "words",
+     "words": "script, print(), string",
+     "text": "Common mistake: Curly “smart quotes” copied from a document. Python reports “invalid character”. Retype them as plain quote marks.\nCommon mistake: “can’t open file … No such file or directory”. The terminal is in the wrong folder. Use cd.\nscript: A text file of Python code, saved with the .py extension.\nprint(): The built-in instruction that shows something on the screen.\nstring: Text data, written inside quotes."
+    }
+   ]
+  },
+  {
+   "id": "n9",
+   "title": "The Python prompt",
+   "titleTa": "பைத்தான் தூண்டி",
+   "courseName": "Python",
+   "href": "lesson-n9",
+   "chunks": [
+    {
+     "kind": "ideas",
+     "words": "interactive mode, REPL, echo, evaluate",
+     "text": "The Python prompt lets you try one line and see the answer straight away. Programmers test small ideas there all the time.\nIf you run `python` (or `python3`) with no file name, Python starts in interactive mode. This is also called the REPL: Read, Evaluate, Print, Loop. Python reads your line, works it out, prints the result, and waits for the next line.\nThe prompt `>>>` means “type Python here”. A second prompt, `...`, means Python is waiting for more lines.\nYou can try this right in the page. The tasks below give you a practice Python prompt, and typing `python3` in the practice terminal starts one too.\nThe REPL echoes results: it shows the value of what you typed without being asked. A script does not. In a script you need `print()`.\nTo leave, type `exit` and press Enter. You are then back at the shell prompt.\nWatch which prompt you see. `>>>` is Python. `PS C:\\...>`, `%` and `$` are the shell.\nThe three-dot prompt means Python thinks your line is unfinished, usually because a bracket or quote is still open. Press Control and C to cancel it.\nAt the prompt, each line runs the moment you press Return. A file is checked as a whole first. That is why the same mistake can behave differently in the two places.\nAnything you create at the prompt lives in RAM and is gone when you exit. A script is saved on disk.\nAn everyday comparison: The REPL is a conversation with a calculator. A script is a letter you write first and post afterwards."
+    },
+    {
+     "kind": "example",
+     "text": "A short conversation with Python\n```\n$ python\n>>> 2 + 3\n5\n>>> \"hi\"\n'hi'\n>>> print(\"hi\")\nhi\n>>> exit\n$\n```\npython with no file name starts interactive mode.\nThe sum is worked out and echoed.\nA string is echoed with quotes around it. That is how Python displays a text value.\nprint shows the text without quotes.\nexit takes you back to the shell."
+    },
+    {
+     "kind": "words",
+     "words": "interactive mode, REPL, echo, evaluate",
+     "text": "Common mistake: Mixing the two worlds. You get a SyntaxError in Python, or “not recognized” in the shell. Check the prompt first.\nCommon mistake: Expecting a script to echo results. In a script, use print().\ninteractive mode: Python running one line at a time as you type.\nREPL: Read, Evaluate, Print, Loop: another name for interactive mode.\necho: The REPL showing a result without being asked.\nevaluate: To work out the value of something."
+    }
+   ]
+  },
+  {
+   "id": "m5",
+   "title": "Arithmetic",
+   "titleTa": "எண்கணிதம்",
+   "courseName": "Python",
+   "href": "lesson-m5",
+   "chunks": [
+    {
+     "kind": "ideas",
+     "words": "operator, remainder, power, float",
+     "text": "Almost every program calculates something: a total, an average, a remainder. Python’s arithmetic symbols are the tools for that, and two of them do jobs a pocket calculator does not.\nAn operator is a symbol that does a calculation. Python has seven for arithmetic.\n`+` adds, `-` subtracts, `*` multiplies and `/` divides. Division with one slash always gives a number with a decimal point, so `7 / 2` is 3.5 and `6 / 2` is 3.0.\n`//` divides and throws away the remainder, so `7 // 2` is 3. `%` gives only the remainder, so `7 % 2` is 1. Think of sharing 7 sweets between 2 people: each gets 3, and 1 is left over.\n`**` raises to a power. `7 ** 2` means 7 × 7, which is 49, and `2 ** 3` means 2 × 2 × 2, which is 8.\nWhen a line has several operators, Python follows the usual order: brackets first, then powers, then multiplying and dividing, then adding and subtracting. So `2 + 3 * 4` is 14, while `(2 + 3) * 4` is 20.\nDividing by zero is not allowed. Python stops with ZeroDivisionError: division by zero.\nTwo slashes always round down. So -7 // 2 is -4, not -3, because the exact answer is -3.5.\nPowers are worked out from right to left: 2 ** 3 ** 2 is 2 ** 9, which is 512.\nMixing an int and a float always gives a float: 2 + 3.0 is 5.0.\nFloats are approximate. 0.1 + 0.2 gives 0.30000000000000004, so never rely on two floats being exactly equal.\nAn everyday comparison: Sharing sweets. Two slashes tell you how many each person gets. The percent sign tells you how many are left in the bag."
+    },
+    {
+     "kind": "example",
+     "text": "Seven operators on the same two numbers\n```\n>>> 7 + 2\n9\n>>> 7 - 2\n5\n>>> 7 * 2\n14\n>>> 7 / 2\n3.5\n>>> 7 // 2\n3\n>>> 7 % 2\n1\n>>> 7 ** 2\n49\n```\nAdding, subtracting and multiplying work as you expect.\nOne slash divides exactly: 3.5.\nTwo slashes keep only the whole part: 3.\nThe percent sign keeps only the remainder: 1.\nTwo stars raise to a power: 7 × 7 is 49."
+    },
+    {
+     "kind": "words",
+     "words": "operator, remainder, power, float",
+     "text": "Common mistake: Expecting 7 / 2 to give 3. One slash gives 3.5. Use two slashes when you want only the whole part.\nCommon mistake: Reading a line strictly from left to right. Multiplying and dividing happen before adding and subtracting. Use brackets when you want a different order.\noperator: A symbol that does a calculation, such as + or *.\nremainder: What is left over after dividing into whole parts.\npower: A number multiplied by itself a given number of times.\nfloat: A number with a decimal point, such as 3.5."
+    }
+   ]
+  },
+  {
+   "id": "m6",
+   "title": "Variables",
+   "titleTa": "மாறிகள்",
+   "courseName": "Python",
+   "href": "lesson-m6",
+   "chunks": [
+    {
+     "kind": "ideas",
+     "words": "variable, assignment, NameError",
+     "text": "Without variables, a program forgets every result the moment it has shown it. Variables let a program remember values, give them meaningful names, and change them as it runs.\nA variable is a name that refers to a value. The value sits in the computer’s memory, and the name is a label pointing at it.\nYou create one with the equals sign: `sweets = 17`. This is called assignment. It does not mean “equals” as in maths. It means “make this name refer to this value”.\nAfter that line you can use the name anywhere you would use the value, so `sweets // 5` gives 3.\nA variable can be given a new value. In `sweets = sweets + 3`, Python works out the right side first (17 + 3), then makes the name refer to the result, 20. The old value is forgotten.\nNames cannot contain spaces. Join words with an underscore, as in `total_amount`, and choose names that say what the value is.\nIf you use a name that was never created, often because of a typo, Python stops with a NameError.\nA name cannot start with a digit. 3total gives SyntaxError: invalid decimal literal, because Python starts reading a number and then meets letters.\nNames are case-sensitive: Total and total are different. A hyphen is not allowed, because it means minus.\nPython’s own words, such as if, for and True, cannot be used as names. print is not reserved, so print = 5 is allowed, and it breaks printing. Never reuse built-in names.\nx += 3 is shorthand for x = x + 3. You can assign several names at once with a, b = 1, 2, and swap them with a, b = b, a.\nOne equals sign assigns. Two equals signs ask whether two values are equal, and give True or False.\nAn everyday comparison: A label on a locker. The locker holds the value, and the label is how you find it again. You can move the label to a different locker at any time."
+    },
+    {
+     "kind": "example",
+     "text": "The cost of four pens\n```\nprice = 12\nquantity = 4\ntotal_amount = price * quantity\nprint(total_amount)\n```\nThe name price now refers to 12.\nThe name quantity now refers to 4.\nPython works out 12 * 4 and makes total_amount refer to the result.\nprint shows the value that total_amount refers to."
+    },
+    {
+     "kind": "words",
+     "words": "variable, assignment, NameError",
+     "text": "Common mistake: Reading the equals sign as “equals”. Read it as “now refers to”. The right side is worked out first.\nCommon mistake: Using a name before creating it, or misspelling it. Python raises a NameError. Check the spelling against the line where the name was created.\nvariable: A name that refers to a value kept in memory.\nassignment: Making a name refer to a value, using the equals sign.\nNameError: The error Python raises when it meets a name that was never created."
+    }
+   ]
+  },
+  {
+   "id": "m7",
+   "title": "Types of data",
+   "titleTa": "தரவின் வகைகள்",
+   "courseName": "Python",
+   "href": "lesson-m7",
+   "chunks": [
+    {
+     "kind": "ideas",
+     "words": "type, int, str, bool, None, TypeError, concatenate",
+     "text": "Every value has a type, and the type decides what you are allowed to do with it. Most beginner errors come from mixing types without noticing, so learning to see them saves a lot of confusion.\nEvery value in Python has a type, which says what kind of thing it is. You can ask for it with `type()`.\nAn int is a whole number, such as 12. A float is a number with a decimal point, such as 3.5. A str, short for string, is text in quotes, such as `\"hello\"`.\nA bool has only two possible values, `True` and `False`, written with capital letters. `None` is a special value that means “no value at all”.\nThe type decides what an operator does. Between two numbers, `+` adds: `12 + 3` is 15. Between two strings, `+` joins them: `\"12\" + \"3\"` is `'123'`.\nIf the types do not fit together, Python refuses to guess and stops with a TypeError. `\"12\" + 3` is an error, because it could mean 15 or '123'.\nTo say what you mean, convert one side. `int(\"12\") + 3` gives 15, and `\"12\" + str(3)` gives '123'.\nAn int has no size limit in Python. 2 ** 100 gives all 31 digits exactly.\nA bool is a special kind of int. True counts as 1 and False as 0, so True + True is 2 and 1 == True is True.\nTwo kinds of number can mix, so 12 + 3.0 is 15.0. A string times a whole number repeats it: \"12\" * 3 is '121212'.\nA name is not tied to one type. x = 5 followed by x = \"five\" is allowed.\nAn everyday comparison: Types are like units. You can add 3 metres to 2 metres, but 3 metres plus 2 kilograms makes no sense until you say what you mean."
+    },
+    {
+     "kind": "example",
+     "text": "The same plus sign, three outcomes\n```\n>>> 12 + 3\n15\n>>> \"12\" + \"3\"\n'123'\n>>> \"12\" + 3\nTypeError: can only concatenate str (not \"int\") to str\n>>> int(\"12\") + 3\n15\n>>> \"12\" + str(3)\n'123'\n```\nTwo ints: the plus sign adds.\nTwo strings: the plus sign joins them end to end.\nA string and an int: Python will not guess, and raises a TypeError.\nConverting the text to a number makes it addition.\nConverting the number to text makes it joining."
+    },
+    {
+     "kind": "words",
+     "words": "type, int, str, bool, None, TypeError, concatenate",
+     "text": "Common mistake: Thinking digits in quotes are a number. Quotes always make a string. Check with type.\nCommon mistake: Expecting Python to convert types for you. It will not guess. Convert with int, float or str.\ntype: What kind of thing a value is, such as int or str.\nint: A whole number.\nstr: Text, written in quotes. Short for string.\nbool: A value that is either True or False.\nNone: A special value meaning “no value at all”.\nTypeError: The error Python raises when an operation is given types it cannot combine.\nconcatenate: To join strings end to end."
+    }
+   ]
+  },
+  {
+   "id": "m8",
+   "title": "Joining text and values",
+   "titleTa": "உரையையும் மதிப்புகளையும் இணைத்தல்",
+   "courseName": "Python",
+   "href": "lesson-m8",
+   "chunks": [
+    {
+     "kind": "ideas",
+     "words": "f-string, sep",
+     "text": "Programs constantly build sentences that include values: a total, a name, a score. There are three ways to do it, and one of them, the f-string, is the one you will use every day.\nJoining text with `+` only works between strings. To include a number you must convert it first: `\"I have \" + str(sweets) + \" sweets\"`. You also have to add every space yourself.\n`print` accepts several values separated by commas. It converts each one to text and puts a space between them: `print(\"I have\", sweets, \"sweets\")`.\nAn f-string is a string with the letter f just before the opening quote. Anything inside curly brackets is worked out and placed into the text: `f\"I have {sweets} sweets\"`.\nThe brackets can hold a calculation as well as a name, so `f\"Each gets {sweets // 5}\"` works.\nIf you forget the f, Python prints the curly brackets and the name exactly as typed. There is no error message, so this mistake is easy to miss.\nA format can follow the value inside the brackets. {total:.2f} shows a float with exactly two digits after the point, so 0.30000000000000004 appears as 0.30. Only the display changes. The stored value stays the same.\nprint puts a space between its values and a new line at the end. sep=\"-\" changes what goes between them, and end=\"\" changes what goes at the end.\nA forgotten f is a logic error: the program runs without complaint and prints the wrong thing.\nAn everyday comparison: An f-string is a form letter with blanks. The curly brackets are the blanks, and Python fills them in when the line runs."
+    },
+    {
+     "kind": "example",
+     "text": "Three ways to say the same thing\n```\nsweets = 17\nprint(\"I have \" + str(sweets) + \" sweets\")\nprint(\"I have\", sweets, \"sweets\")\nprint(f\"I have {sweets} sweets\")\n```\nJoining with the plus sign: the number is converted with str, and the spaces are inside the quotes.\nCommas in print: each value is converted for you, and a space is added between them.\nAn f-string: the value is dropped in where the curly brackets are.\nAll three print the same sentence. The f-string is the easiest to read."
+    },
+    {
+     "kind": "words",
+     "words": "f-string, sep",
+     "text": "Common mistake: Forgetting the f. The brackets are printed as typed, with no error. Check for the f whenever you see curly brackets in your output.\nCommon mistake: Forgetting spaces when joining with a plus sign. The plus sign adds nothing of its own. Put the spaces inside the quotes.\nf-string: A string with f before the opening quote, in which anything inside curly brackets is replaced by its value.\nsep: A setting of print that says what goes between the values. The default is a space."
+    }
+   ]
+  },
+  {
+   "id": "m9",
+   "title": "Asking the user a question",
+   "titleTa": "பயனரிடம் ஒரு கேள்வி கேட்பது",
+   "courseName": "Python",
+   "href": "lesson-m9",
+   "chunks": [
+    {
+     "kind": "ideas",
+     "words": "input(), empty string",
+     "text": "A program that never takes input does the same thing every time. input lets a program respond to the person using it. It is the “input” step of input, processing, output.\n`input()` pauses the program, shows a message, and waits for the user to type something and press Return.\nWhatever was typed comes back as a value, which you normally store in a variable: `name = input(\"What is your name? \")`.\nThe value is always a str, even when the user types only digits. Typing 25 gives the text `\"25\"`, not the number 25.\nThe message is optional, and its spacing is up to you. A space at the end of the message stops the answer from touching it.\nIf the user presses Return without typing, input gives back an empty string: text with no characters in it, written `\"\"`.\ninput with empty brackets shows no message and simply waits.\nWhatever the user types is kept exactly as typed, including any spaces at either end.\nAn everyday comparison: A form with one blank. The program hands it over, waits while you write, and takes back whatever you wrote, always as text."
+    },
+    {
+     "kind": "example",
+     "text": "A greeting that uses the answer\n```\nname = input(\"Enter your name: \")\nprint(f\"My name is {name}\")\n```\nThe program shows the message and stops.\nThe user types Ana and presses Return.\ninput gives back the text, and name now refers to it.\nThe f-string puts the value into the sentence."
+    },
+    {
+     "kind": "words",
+     "words": "input(), empty string",
+     "text": "Common mistake: Doing arithmetic with the answer straight away. The answer is text. Convert it with int or float first.\nCommon mistake: Forgetting the space at the end of the message. The typing starts immediately after the message, so the two run together.\ninput(): The instruction that pauses the program and gives back what the user types, as a string.\nempty string: Text with no characters in it, written as two quotes with nothing between them."
+    }
+   ]
+  },
+  {
+   "id": "m10",
+   "title": "Converting between types",
+   "titleTa": "வகைகளுக்கு இடையே மாற்றுதல்",
+   "courseName": "Python",
+   "href": "lesson-m10",
+   "chunks": [
+    {
+     "kind": "ideas",
+     "words": "convert, ValueError",
+     "text": "Input arrives as text, but calculations need numbers. Converting between types is how the two meet, and knowing how a conversion fails is what stops a program crashing on its first unexpected answer.\nThree instructions convert a value to another type: `int()` gives a whole number, `float()` gives a number with a decimal point, and `str()` gives text.\nThe usual pattern is to wrap the input: `age = int(input(\"What is your age? \"))`. The inner part runs first and gives text. The outer part turns it into a number.\nA conversion only works if the text really looks like that kind of number. `int(\"abc\")` stops with a ValueError. So does `int(\"3.5\")`, because 3.5 is not a whole number, and so does `int(\"\")`.\nGiven a float, `int()` cuts off everything after the point. It does not round: `int(3.9)` is 3.\n`str()` always works. Every value can be turned into text.\nint ignores spaces around the number, so int(\"  25  \") is 25.\nTo get a whole number from text like \"3.5\", convert in two steps: int(float(\"3.5\")) gives 3.\nThree tools turn a float into a whole number, and they differ. int cuts off the decimal part, so int(-3.9) is -3. Two slashes round down, so -3.9 // 1 is -4.0. round goes to the nearest whole number, so round(3.9) is 4.\nWhen a value is exactly halfway, round goes to the nearest even number: round(2.5) is 2 and round(3.5) is 4. This stops a long list of rounded values from drifting upward.\nCutting off instead of rounding gives no error message. In a program that handles money, it quietly produces wrong totals.\nAn everyday comparison: Changing money at a counter. Notes of the right kind are exchanged without fuss. Hand over something that is not money at all, and the clerk refuses."
+    },
+    {
+     "kind": "example",
+     "text": "Next year’s age\n```\nage = int(input(\"What is your age? \"))\nprint(f\"My age for next year will be {age + 1}.\")\n```\ninput gives back the text \"21\".\nint turns it into the number 21, and age refers to that.\nage + 1 is real arithmetic, giving 22.\nThe f-string puts the result into the sentence."
+    },
+    {
+     "kind": "words",
+     "words": "convert, ValueError",
+     "text": "Common mistake: Converting text that is not a number. Python raises a ValueError. For now, type sensible answers. A later part of this course shows how to handle bad input properly.\nCommon mistake: Expecting int to round. It cuts off. Use round when you want the nearest whole number.\nconvert: To turn a value of one type into another type, using int, float or str.\nValueError: The error Python raises when a value is the right type but its content cannot be used."
+    }
+   ]
+  },
+  {
+   "id": "m11",
+   "title": "When decimals misbehave",
+   "titleTa": "தசம எண்கள் தவறாக நடந்துகொள்ளும்போது",
+   "courseName": "Python",
+   "href": "lesson-m11",
+   "chunks": [
+    {
+     "kind": "ideas",
+     "words": "floating point, precision",
+     "text": "Floats look like ordinary decimal numbers, but they are stored in binary and many of them are very slightly off. Knowing this stops you from writing comparisons that quietly give the wrong answer.\nA float is stored in binary, using halves, quarters, eighths and so on. A decimal such as 0.5 or 0.25 fits exactly.\nMany decimals do not fit. 0.1 in binary is a pattern that repeats for ever, in the same way that one third in decimal is 0.3333 and never finishes. Python keeps the closest value it can.\nThe tiny errors show up when you calculate: `0.1 + 0.2` gives `0.30000000000000004`, so `0.1 + 0.2 == 0.3` is `False`.\nNever use two equals signs to compare floats that came out of a calculation. Round them first: `round(0.1 + 0.2, 2) == 0.3` is `True`.\nWhole numbers are always exact. For money, store the amount in the smallest unit as an int, such as paise or cents.\nA float keeps about 15 to 17 significant digits. Anything beyond that is lost.\nThe error can come from multiplying as well as adding: 0.1 * 3 also gives 0.30000000000000004.\nFormatting with :.2f hides the error on screen, but the stored value is unchanged. Round the value itself when you need to compare it.\nAn everyday comparison: Writing one third as a decimal. However many 3s you write, you never quite get there. A float has the same problem with a tenth."
+    },
+    {
+     "kind": "example",
+     "text": "The same sum, checked three ways\n```\n>>> 0.1 + 0.2\n0.30000000000000004\n>>> 0.1 + 0.2 == 0.3\nFalse\n>>> round(0.1 + 0.2, 2) == 0.3\nTrue\n>>> 10 + 20 == 30\nTrue\n```\nThe sum is very slightly more than 0.3.\nSo the comparison fails, with no warning.\nRounding to two digits removes the tiny error.\nWhole numbers do not have this problem at all."
+    },
+    {
+     "kind": "words",
+     "words": "floating point, precision",
+     "text": "Common mistake: Comparing calculated floats with two equals signs. Round both sides first, or use whole numbers.\nCommon mistake: Thinking this is a fault in Python. Almost every programming language stores decimals this way and gives the same result.\nfloating point: The way computers store numbers with a decimal point: in binary, with limited precision.\nprecision: How many digits of a number are stored accurately."
+    }
+   ]
+  },
+  {
+   "id": "m12",
+   "title": "Comments and good names",
+   "titleTa": "குறிப்புரைகளும் நல்ல பெயர்களும்",
+   "courseName": "Python",
+   "href": "lesson-m12",
+   "chunks": [
+    {
+     "kind": "ideas",
+     "words": "comment, commenting out, snake case",
+     "text": "Code is read far more often than it is written, by other people and by you a month later. Comments and clear names are what make it readable.\nA comment is a note for people. It starts with `#` and runs to the end of the line. Python ignores it completely.\nA comment can sit on a line of its own, or after some code on the same line.\nUse comments to say why a line exists, not to repeat what it obviously does.\nPutting `#` in front of a line switches it off without deleting it. This is called commenting out, and it is handy while testing.\nA `#` inside quotes is not a comment. It is just a character in the string.\nFor names, Python’s convention is lowercase words joined by underscores, such as `total_amount`. This style is called snake case.\nPython has no special sign for a comment that covers several lines. Put a hash at the start of each line.\nA value that never changes is usually named in capitals, such as PAISE_PER_RUPEE. Python does not enforce this. It is a signal to the reader.\nNever use a built-in name for a variable. Writing str = \"hello\" is allowed, and after it str() no longer converts anything.\nPython’s style conventions are written down in a guide called PEP 8. Following it makes your code look familiar to every other Python programmer.\nAn everyday comparison: Notes in the margin of a recipe. The cook follows the steps and ignores the notes, but the next person to read it is glad they are there."
+    },
+    {
+     "kind": "example",
+     "text": "Three hash signs, three outcomes\n```\n# print(\"one\")\nprint(\"two\")  # print(\"three\")\nprint(\"# four\")\n```\nLine 1 is entirely a comment, so nothing runs.\nOn line 2, the code before the hash runs. Everything after it is ignored.\nOn line 3 the hash is inside the quotes, so it is ordinary text and is printed."
+    },
+    {
+     "kind": "words",
+     "words": "comment, commenting out, snake case",
+     "text": "Common mistake: Writing comments that repeat the code. Say why the line exists. The code already says what it does.\nCommon mistake: Leaving a comment that no longer matches the code. A wrong comment is worse than none. Update it when you change the line.\ncomment: A note for people, starting with a hash sign. Python ignores it.\ncommenting out: Switching a line off by putting a hash in front of it.\nsnake case: The naming style of lowercase words joined by underscores."
+    }
+   ]
+  },
+  {
+   "id": "errors",
+   "title": "Python error help",
+   "titleTa": "",
+   "courseName": "Python",
+   "href": "errors",
+   "chunks": [
+    {
+     "kind": "error",
+     "words": "SyntaxError: unterminated string literal (detected at line 1)",
+     "text": "SyntaxError: unterminated string literal (detected at line 1)\nWhat it means: A quote was opened but never closed.\nAsk yourself: Where does my text start and end?"
+    },
+    {
+     "kind": "error",
+     "words": "SyntaxError: '(' was never closed",
+     "text": "SyntaxError: '(' was never closed\nWhat it means: An opening bracket has no partner.\nAsk yourself: Which bracket did I leave open?"
+    },
+    {
+     "kind": "error",
+     "words": "SyntaxError: invalid character '“' (U+201C)",
+     "text": "SyntaxError: invalid character '“' (U+201C)\nWhat it means: A curly quote from a document got into the code.\nAsk yourself: Did I paste this from somewhere? Retype the quote marks."
+    },
+    {
+     "kind": "error",
+     "words": "python: can't open file '...hello.py': [Errno 2] No such file or directory",
+     "text": "python: can't open file '...hello.py': [Errno 2] No such file or directory\nWhat it means: The terminal is not in the folder that holds the file.\nAsk yourself: Where am I (pwd), and what is here (ls)?"
+    },
+    {
+     "kind": "error",
+     "words": "command not found: python   or   'python' is not recognized",
+     "text": "command not found: python   or   'python' is not recognized\nWhat it means: The shell cannot find Python under that name.\nAsk yourself: Should it be python3? Did I open a new terminal after installing?"
+    },
+    {
+     "kind": "error",
+     "words": "cd: no such file or directory: some_name",
+     "text": "cd: no such file or directory: some_name\nWhat it means: The folder name does not match anything here.\nAsk yourself: Did I spell it exactly? Am I in the right place?"
+    },
+    {
+     "kind": "error",
+     "words": "SyntaxError: invalid syntax   (after typing a shell command at >>>)",
+     "text": "SyntaxError: invalid syntax   (after typing a shell command at >>>)\nWhat it means: A shell command was typed into Python.\nAsk yourself: Which prompt am I at?"
+    }
+   ]
+  }
+ ]
+}

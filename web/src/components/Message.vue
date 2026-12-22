@@ -1,0 +1,77 @@
+<script setup>
+/* One message. Amen's text is Markdown and is drawn again as it arrives, at most once per frame. */
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import Ic from "./Ic.vue";
+import { render, PANEL_LINES } from "../lib/markdown.js";
+import { useChats } from "../stores/chats.js";
+import { useSettings } from "../stores/settings.js";
+import { t } from "../i18n.js";
+const props = defineProps({ m: { type: Object, required: true }, index: { type: Number, required: true }, last: Boolean, mode: { type: String, default: "answer" } });
+const emit = defineEmits(["code", "lesson", "autocode", "signin"]);
+const chats = useChats(), settings = useSettings();
+
+const shown = ref(props.m.content);
+let frame = 0;
+watch(() => props.m.content, v => { cancelAnimationFrame(frame); if (!props.m.busy) shown.value = v; else frame = requestAnimationFrame(() => { shown.value = v; }); });
+watch(() => props.m.busy, () => { cancelAnimationFrame(frame); shown.value = props.m.content; });
+onBeforeUnmount(() => cancelAnimationFrame(frame));
+const out = computed(() => (props.m.role === "assistant" ? (settings.lang, render(shown.value)) : null));
+
+/* the first long piece of code in a new answer opens beside it, on screens with the room */
+let offered = !props.m.busy;
+watch(out, o => {
+  if (offered || !o || !props.m.busy) return;
+  const i = o.codes.findIndex(c => c.code.split("\n").length > PANEL_LINES);
+  if (i >= 0) { offered = true; emit("autocode", i); }
+});
+
+const copied = ref(false);
+async function put(text, done) { try { await navigator.clipboard.writeText(text); done(true); setTimeout(() => done(false), 1600); } catch { /* the browser refused */ } }
+function click(e) {
+  const b = e.target.closest("[data-act]");
+  if (!b) return;
+  const i = Number(b.dataset.i);
+  if (b.dataset.act === "open") emit("code", i);
+  else put(out.value.codes[i].code, on => { b.textContent = on ? t("copied") : t("copy"); });
+}
+
+/* in a quiz, A) B) C) D) can be tapped */
+const options = computed(() => {
+  if (props.mode !== "quiz" || !props.last || props.m.busy || props.m.role !== "assistant") return [];
+  const list = [...props.m.content.matchAll(/^\s*(?:[-*]\s+)?\**([A-D])\**[).]\s*\S/gm)].map(x => x[1]);
+  return list.length >= 2 && new Set(list).size === list.length ? list : [];
+});
+
+const editing = ref(false), draft = ref(""), box = ref(null);
+function startEdit() { draft.value = props.m.content; editing.value = true; nextTick(() => box.value?.focus()); }
+function saveEdit() { if (!draft.value.trim()) return; editing.value = false; chats.edit(props.index, draft.value); }
+</script>
+<template>
+  <article v-if="m.role === 'user'" class="msg mine">
+    <h3 class="sr">{{ t("you") }}</h3>
+    <form v-if="editing" class="editbox" @submit.prevent="saveEdit" @keydown.esc="editing = false">
+      <textarea ref="box" v-model="draft" rows="4" maxlength="8000" :aria-label="t('edit')" />
+      <div><button type="button" class="btn quiet small" @click="editing = false">{{ t("cancel") }}</button><button class="btn small" :disabled="!draft.trim()">{{ t("save") }}</button></div>
+    </form>
+    <template v-else>
+      <div class="bubble">{{ m.content }}</div>
+      <div class="acts"><button v-if="!chats.live" type="button" @click="startEdit"><Ic n="edit" />{{ t("edit") }}</button></div>
+    </template>
+  </article>
+  <article v-else class="msg amen" :aria-busy="!!m.busy">
+    <h3 class="sr">{{ t("amen") }}</h3>
+    <div v-if="m.content" class="prose" @click="click" v-html="out.html" />
+    <p v-if="m.busy && !m.content" class="thinking"><img src="/logo-mark.webp" alt="" width="28" height="28">{{ t("thinking") }}<span aria-hidden="true"><i /><i /><i /></span></p>
+    <template v-if="!m.busy">
+      <div v-if="options.length" class="quizrow"><button v-for="o in options" :key="o" type="button" :aria-label="t('quizAnswer', { x: o })" @click="chats.send(o)">{{ o }}</button></div>
+      <div v-if="m.error" class="notice bad" role="alert"><p>{{ t("e_" + m.error) }}</p>
+        <button v-if="m.error === 'limit_guest'" type="button" class="btn small" @click="emit('signin')">{{ t("signIn") }}</button>
+        <button v-else-if="last && m.content" type="button" class="btn small" @click="chats.resume()">{{ t("more") }}</button>
+        <button v-else-if="last && !/^limit_/.test(m.error)" type="button" class="btn small" @click="chats.retry()">{{ t("retry") }}</button>
+      </div>
+      <div v-else-if="m.cut || m.stopped" class="notice"><p>{{ m.stopped ? t("stopped") : t("cut") }}</p><button v-if="last" type="button" class="btn quiet small" @click="chats.resume()">{{ t("more") }}</button></div>
+      <div v-if="m.sources?.length && m.content" class="sources"><span>{{ t("related") }}</span><button v-for="s in m.sources" :key="s.id" type="button" @click="emit('lesson', s)"><Ic n="book" />{{ (settings.lang === "ta" && s.titleTa) || s.title }}</button></div>
+      <div v-if="m.content" class="acts"><button type="button" @click="put(m.content, v => (copied = v))"><Ic :n="copied ? 'check' : 'copy'" />{{ copied ? t("copied") : t("copy") }}</button><button v-if="last && !m.error && !m.cut && !m.stopped" type="button" @click="chats.retry()"><Ic n="retry" />{{ t("retry") }}</button></div>
+    </template>
+  </article>
+</template>

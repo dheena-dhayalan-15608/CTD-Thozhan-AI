@@ -1,0 +1,39 @@
+"use strict";
+/* Amen on Zoho Catalyst (Advanced I/O function), reached at /server/amen. */
+const catalyst = require("zcatalyst-sdk-node");
+const { createApp } = require("./app");
+const lessons = require("./data/lessons.json");
+
+const TABLE = "AmenChats";
+const safe = v => String(v || "").replace(/[^0-9A-Za-z_-]/g, "");
+
+function services(req) {
+  let admin;
+  const db = () => (admin ||= catalyst.initialize(req, { scope: "admin" }));
+  const query = async sql => (await db().zcql().executeZCQLQuery(sql) || []).map(r => r[TABLE]).filter(Boolean);
+  const table = () => db().datastore().table(TABLE);
+  return {
+    /* Guests may chat, so not being signed in is normal here and is not an error. */
+    async user() {
+      try { return safe((await catalyst.initialize(req).userManagement().getCurrentUser())?.user_id); } catch { return ""; }
+    },
+    counter: {
+      async get(key) { return Number(await db().cache().segment().getValue(key)) || 0; },
+      /* expiry is in hours: a day's count is not needed the day after */
+      async set(key, n) {
+        const seg = db().cache().segment();
+        if (n > 1) await seg.update(key, String(n), 30); else await seg.put(key, String(n), 30);
+      }
+    },
+    /* owner and id are limited to letters, digits, - and _ before they get here */
+    rows: {
+      list: owner => query(`SELECT chat_id, title, rev FROM ${TABLE} WHERE owner = '${safe(owner)}' AND part = 0 ORDER BY rev DESC LIMIT 0, 300`),
+      chat: (owner, id) => query(`SELECT ROWID, rev, part, parts, body FROM ${TABLE} WHERE owner = '${safe(owner)}' AND chat_id = '${safe(id)}' LIMIT 0, 300`),
+      page: owner => query(`SELECT ROWID FROM ${TABLE} WHERE owner = '${safe(owner)}' LIMIT 0, 100`),
+      insert: rows => table().insertRows(rows),
+      remove: ids => table().deleteRows(ids)
+    }
+  };
+}
+
+module.exports = createApp({ env: process.env, services, lessons });
