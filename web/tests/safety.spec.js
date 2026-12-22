@@ -84,11 +84,27 @@ test("someone in distress sees the helplines, and they stay in the chat", async 
   await expect(page.locator(".help")).toHaveCount(1);
 });
 
+test("when a child's message cannot be checked, the helplines come with the error", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await aged(page, "minor");
+  await page.goto("/");
+  await ask(page, "checker-down");
+  const note = page.locator(".notice.bad");
+  await expect(note).toContainText("could not check this message");
+  await expect(note.locator("a")).toHaveText(["14416", "1098", "112"]);
+  await expect(note.getByRole("button", { name: "Try again" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.route("**/server/amen/chat", r => r.abort());
+  await ask(page, "hello");
+  await expect(note.locator("a")).toHaveCount(3);
+});
+
 test("a child never sees an unsafe answer", async ({ page }) => {
   await aged(page, "minor");
   await page.goto("/");
   await ask(page, "bad-answer");
   await expect(page.locator(".notice.bad")).toContainText("cannot help with that");
+  await expect(page.locator(".notice.bad a")).toHaveCount(0);
   await expect(page.locator(".prose")).toHaveCount(0);
 });
 

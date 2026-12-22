@@ -231,7 +231,7 @@ test("a refused sign-up never says that an email was sent", async ({ page }) => 
   await page.getByRole("button", { name: "Create an account" }).click();
   await page.getByLabel("First name").fill("Ravi");
   await page.getByLabel("Last name").fill("K");
-  await page.getByLabel("Email address").fill("ravi@example.com");
+  await page.getByRole("textbox", { name: "Email address" }).fill("ravi@example.com");
   await page.getByLabel(/I am 18 or over/).check();
   const create = page.locator(".modal form").getByRole("button", { name: "Create an account" });
   await create.click();
