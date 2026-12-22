@@ -31,6 +31,25 @@ export function standIn({ delay = 12 } = {}) {
       return res.end(JSON.stringify({ results: PAGES }));
     }
     calls.push(body);
+    /* Claude's format */
+    if (req.url.endsWith("/messages")) {
+      const q = body.messages.at(-1).content;
+      body.auth = req.headers.authorization;
+      if (/bad-key/.test(q)) { res.writeHead(401); return res.end('{"type":"error","error":{"type":"authentication_error","message":"invalid"}}'); }
+      if (/no-credit/.test(q)) { res.writeHead(400); return res.end('{"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low"}}'); }
+      if (/busy-first/.test(q) && /sonnet/.test(body.model)) { res.writeHead(529); return res.end('{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}'); }
+      res.writeHead(200, { "Content-Type": "text/event-stream" });
+      const put = d => res.write(`event: ${d.type}\ndata: ${JSON.stringify(d)}\n\n`);
+      put({ type: "message_start", message: { role: "assistant", content: [] } });
+      put({ type: "content_block_delta", index: 0, delta: { type: "thinking_delta", thinking: "secret plan" } });
+      if (/declined/.test(q)) { put({ type: "message_delta", delta: { stop_reason: "refusal" } }); return res.end(); }
+      if (!/only-thinks/.test(q)) for (const text of ["Claude ", "test ", "reply."]) put({ type: "content_block_delta", index: 1, delta: { type: "text_delta", text } });
+      if (/breaks/.test(q)) return res.end();
+      if (/stops-midway/.test(q)) { put({ type: "error", error: { type: "overloaded_error", message: "Overloaded" } }); return res.end(); }
+      put({ type: "message_delta", delta: { stop_reason: /cut-short|only-thinks/.test(q) ? "max_tokens" : "end_turn" } });
+      put({ type: "message_stop" });
+      return res.end();
+    }
     const said = (body.messages || []).filter(m => m.role === "user").map(m => m.content);
     const q = said[said.length - 1] || "", first = said.find(m => m !== "Continue.") || "";
     if (/busy-both/.test(q) || (/busy-first/.test(q) && calls.filter(c => c.messages.at(-1).content === q).length === 1)) { res.writeHead(429); return res.end('{"error":{"message":"Rate limit reached"}}'); }

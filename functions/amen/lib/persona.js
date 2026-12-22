@@ -1,5 +1,5 @@
 "use strict";
-/* Who Amen is and how Amen teaches. This text is what turns a general open model into Amen, so it is the
+/* Who Amen is and how Amen teaches. This text is what turns a general model into Amen, so it is the
    first place to look when answers feel wrong. It is sent with every question and counts towards the
    model host's token allowance: keep it short. */
 
@@ -33,11 +33,11 @@ function webBlock(web) {
 }
 
 /** web: the results of a search; null when a search was tried and failed; undefined when there was none. */
-function systemPrompt({ mode = "answer", lang = "en", hits = [], base = "", continuing = false, web } = {}) {
+function systemPrompt({ mode = "answer", lang = "en", hits = [], base = "", maker = "", continuing = false, web } = {}) {
   const found = !!(web && web.length);
   const parts = [
     `You are Amen, the tutor inside CTD Thozhan AI, a free education service by Coding Tamizhan Deenu (CTD). "Thozhan" (தோழன்) means friend. Today is ${today()}.
-If asked what you are: you are Amen, built by CTD on ${base ? `the open model ${base}` : "an open model"}, with CTD's own teaching rules and lessons. Never claim to be trained from scratch, and never claim to be human.
+If asked what you are: you are Amen, built by CTD on ${maker ? `${base}, a model made by ${maker}` : base ? `the open model ${base}` : "an open model"}, with CTD's own teaching rules and lessons. Never claim to be trained from scratch, and never claim to be human.
 
 HOW YOU ANSWER
 - Clean: lead with the answer. No greetings, no filler, no praise for the question.

@@ -11,15 +11,16 @@ const { createSearch } = require("../lib/lessons");
 const { systemPrompt } = require("../lib/persona");
 const { toPrompt, readReply } = require("../lib/quickml");
 const { needsWeb } = require("../lib/web");
+const { nice } = require("../lib/claude");
 const lessons = require("../data/lessons.json");
 
 const quiet = { error() {} };
-async function start({ env = {}, timeLimit, counter = memoryCounter(), delay = 0, askModel, search } = {}) {
+async function start({ env = {}, timeLimit, counter = memoryCounter(), delay = 0, askModel, search, claude } = {}) {
   const { standIn } = await import("../../../dev/stand-in-model.mjs");
   const model = await standIn({ delay });
   const rows = memoryRows();
   const app = createApp({
-    env: { AMEN_BASE_URL: model.url, AMEN_API_KEY: "k", AMEN_MODEL: "one", AMEN_FALLBACK_MODEL: "two", ...(search ? { EXA_API_KEY: "exa", EXA_URL: model.url + "/search" } : {}), ...env }, lessons, log: quiet, timeLimit,
+    env: { AMEN_BASE_URL: model.url, AMEN_API_KEY: "k", AMEN_MODEL: "one", AMEN_FALLBACK_MODEL: "two", ...(claude ? { AMEN_CLAUDE_API_KEY: "ck", AMEN_CLAUDE_URL: model.url } : {}), ...(search ? { EXA_API_KEY: "exa", EXA_URL: model.url + "/search" } : {}), ...env }, lessons, log: quiet, timeLimit,
     services: req => ({ user: async () => (/^dev-(\w+)$/.exec(req.headers.authorization || "") || [])[1] || "", counter, rows, askModel })
   });
   const server = http.createServer(app);
@@ -264,3 +265,45 @@ test("saved chats keep their web pages, but never an unsafe link", using({}, asy
   await s.call("PUT", "/chats/chat-0009", chat({ messages: [{ role: "assistant", content: "x [1]", web: [page, { ...page, n: 2, url: "javascript:alert(1)" }] }] }), "ravi");
   assert.deepEqual((await (await s.call("GET", "/chats/chat-0009", null, "ravi")).json()).chat.messages[0].web, [page]);
 }));
+
+test("Claude: the request it accepts, and only its words are shown", using({ claude: true }, async s => {
+  const r = await s.ask("What is RAM?");
+  assert.equal(r.text, "Claude test reply.");
+  assert.equal(r.last.finish, "stop");
+  const sent = s.model.calls[0];
+  assert.equal(sent.model, "claude-sonnet-5-6");
+  assert.equal(sent.auth, "Bearer ck");
+  assert.ok(!("temperature" in sent), "current models refuse a temperature");
+  assert.deepEqual(sent.output_config, { effort: "low" });
+  assert.match(sent.system, /built by CTD on Claude Sonnet 5\.6, a model made by Anthropic/);
+  assert.ok(!/open model/.test(sent.system));
+  assert.ok(sent.messages.every(m => m.role !== "system"));
+  const h = await (await s.call("GET", "/health")).json();
+  assert.deepEqual([h.ready, h.base, h.host, h.maker], [true, "Claude Sonnet 5.6", "Anthropic", "Anthropic"]);
+  assert.ok(!JSON.stringify(h).includes("ck"), "the key is never shown");
+}));
+
+test("Claude: overloaded, declined, out of credit, bad key, broken and cut-off answers", using({ claude: true }, async s => {
+  assert.equal((await s.ask("busy-first")).text, "Claude test reply.");
+  assert.deepEqual(s.model.calls.map(c => c.model), ["claude-sonnet-5-6", "claude-haiku-5-5"]);
+  const h = n => ({ "x-forwarded-for": "7.7.7." + n });
+  assert.equal((await s.ask("declined", {}, "", h(1))).last.error, "declined");
+  assert.equal((await s.ask("no-credit", {}, "", h(2))).last.error, "busy");
+  assert.equal((await s.ask("bad-key", {}, "", h(3))).last.error, "not_ready");
+  assert.equal((await s.ask("breaks", {}, "", h(4))).last.error, "model_down");
+  assert.equal((await s.ask("stops-midway", {}, "", h(5))).last.error, "busy");
+  assert.equal((await s.ask("only-thinks", {}, "", h(6))).last.error, "empty");
+  assert.equal((await s.ask("cut-short", {}, "", h(7))).last.finish, "length");
+}));
+
+test("Claude: the whole site has a daily limit even when none is set", async () => {
+  const seen = [], counter = { get: async k => (/:all$/.test(k) ? 200 : 0), set: async k => { seen.push(k); } };
+  const s = await start({ claude: true, counter });
+  try { assert.equal((await s.ask("hi")).error, "limit_total"); assert.equal(s.model.calls.length, 0); } finally { s.stop(); }
+  const other = await start({ counter });
+  try { assert.equal((await other.ask("hi")).status, 200); } finally { other.stop(); }
+});
+
+test("Claude's model names are readable", () => {
+  assert.deepEqual(["claude-sonnet-5-6", "claude-haiku-5-5", "claude-haiku-4-5-20251001", "something-else"].map(nice), ["Claude Sonnet 5.6", "Claude Haiku 5.5", "Claude Haiku 4.5", "something-else"]);
+});

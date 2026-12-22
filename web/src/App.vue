@@ -120,7 +120,7 @@ function onEsc() { if (dialog.value) return; if (drawer.value) setSide(false); e
     <AccountDialog v-if="dialog?.kind === 'account'" @close="dialog = null" @removeall="dialog = { kind: 'removeall' }" />
     <Modal v-else-if="dialog?.kind === 'about'" :title="t('about')" @close="dialog = null">
       <p>{{ t("aboutWhat") }}</p>
-      <p>{{ health?.base ? t("aboutBase", { base: health.base, host: health.host }) : t("aboutBaseUnknown") }}</p>
+      <p>{{ health?.base ? t(health.maker ? "aboutBaseMaker" : "aboutBase", { base: health.base, host: health.host, maker: health.maker }) : t("aboutBaseUnknown") }}</p>
       <h3>{{ t("aboutPrivacy") }}</h3><p>{{ t("aboutPrivacyText") }}</p><p v-if="health?.web">{{ t("aboutPrivacyWeb") }}</p><p>{{ t("aboutFree") }}</p>
     </Modal>
     <Modal v-else-if="dialog?.kind === 'rename'" :title="t('rename')" @close="dialog = null">

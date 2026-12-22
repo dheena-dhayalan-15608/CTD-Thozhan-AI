@@ -67,7 +67,7 @@ function saveEdit() { if (!draft.value.trim()) return; editing.value = false; ch
       <div v-if="m.error" class="notice bad" role="alert"><p>{{ t("e_" + m.error) }}</p>
         <button v-if="m.error === 'limit_guest'" type="button" class="btn small" @click="emit('signin')">{{ t("signIn") }}</button>
         <button v-else-if="last && m.content" type="button" class="btn small" @click="chats.resume()">{{ t("more") }}</button>
-        <button v-else-if="last && !/^limit_/.test(m.error)" type="button" class="btn small" @click="chats.retry()">{{ t("retry") }}</button>
+        <button v-else-if="last && !/^(limit_|declined)/.test(m.error)" type="button" class="btn small" @click="chats.retry()">{{ t("retry") }}</button>
       </div>
       <div v-else-if="m.cut || m.stopped" class="notice"><p>{{ m.stopped ? t("stopped") : t("cut") }}</p><button v-if="last" type="button" class="btn quiet small" @click="chats.resume()">{{ t("more") }}</button></div>
       <div v-if="m.web?.length && m.content" class="sources"><span>{{ t("fromWeb") }}</span><a v-for="w in m.web" :key="w.n" :href="w.url" :title="w.title" target="_blank" rel="noopener noreferrer nofollow"><b>{{ w.n }}</b>{{ w.site }}</a></div>

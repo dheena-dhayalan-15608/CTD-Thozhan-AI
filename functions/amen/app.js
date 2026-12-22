@@ -8,6 +8,7 @@ const { createSearch } = require("./lib/lessons");
 const { createLimits } = require("./lib/limits");
 const { createProvider, ModelError } = require("./lib/provider");
 const { createQuickml } = require("./lib/quickml");
+const { createClaude } = require("./lib/claude");
 const { createWeb, needsWeb } = require("./lib/web");
 const { createChats } = require("./lib/chats");
 
@@ -25,10 +26,11 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
   app.use(express.json({ limit: "1mb" }));
 
   const search = createSearch(lessons);
-  const limits = createLimits(env, { log });
-  /* Catalyst's own model when its endpoint is set; any other host when only a key is set */
-  const own = !!env.AMEN_QUICKML_ENDPOINT;
-  const provider = own ? createQuickml(env, { log }) : createProvider(env, { fetchImpl, log });
+  /* Claude when its key is set, then Catalyst's own model when its endpoint is set, then any other host */
+  const claude = !!env.AMEN_CLAUDE_API_KEY, own = !claude && !!env.AMEN_QUICKML_ENDPOINT;
+  const provider = claude ? createClaude(env, { fetchImpl, log }) : own ? createQuickml(env, { log }) : createProvider(env, { fetchImpl, log });
+  /* Claude costs money from the first question, so the site never runs without a daily total. "0" removes it. */
+  const limits = createLimits(claude && !env.AMEN_TOTAL_DAILY ? { ...env, AMEN_TOTAL_DAILY: "200" } : env, { log });
   const web = createWeb(env, { fetchImpl, log });
   const limit = timeLimit || (own ? WHOLE_LIMIT_MS : STREAM_LIMIT_MS);
 
@@ -46,7 +48,7 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
   /* the gateway puts the visitor's address first; used only for the guest limit, and only as a hash */
   const address = req => String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "").split(",")[0].trim();
 
-  app.get("/health", (req, res) => res.json({ ok: true, name: "Amen", ready: provider.ready, base: provider.base, host: provider.host, web: web.ready, limits: { guest: limits.guest, member: limits.member } }));
+  app.get("/health", (req, res) => res.json({ ok: true, name: "Amen", ready: provider.ready, base: provider.base, host: provider.host, maker: provider.maker, web: web.ready, limits: { guest: limits.guest, member: limits.member } }));
 
   app.post("/chat", route(async (req, res, s) => {
     const started = Date.now();
@@ -73,7 +75,7 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
     const pages = look ? await web.search(topic, { signal: gone.signal }) : undefined;
 
     if (!ask.continuing) send("start", { left, sources: hits.map(({ score, ...h }) => h), web: (pages || []).map(({ text, ...p }) => p) });
-    const messages = [{ role: "system", content: systemPrompt({ ...ask, hits, web: pages, base: provider.base }) }, ...ask.messages];
+    const messages = [{ role: "system", content: systemPrompt({ ...ask, hits, web: pages, base: provider.base, maker: provider.maker }) }, ...ask.messages];
     if (ask.continuing) messages.push({ role: "user", content: "Continue." });
     try {
       for await (const piece of provider.stream({ messages, signal: gone.signal, deadline: started + limit, ask: s.askModel })) {

@@ -169,7 +169,7 @@ export const useChats = defineStore("chats", () => {
       if (finish !== "stop") { if (msg.content.trim()) msg.cut = true; else msg.error = "slow"; }
     } catch (e) {
       if (gate.signal.aborted) msg.stopped = true;
-      else { msg.error = e instanceof ApiError ? e.code : "server"; if (!(e instanceof ApiError)) console.error(e); if (/^limit_/.test(msg.error)) left.value = 0; }
+      else { msg.error = e instanceof ApiError ? e.code : "server"; if (!(e instanceof ApiError)) console.error(e); if (/^limit_/.test(msg.error)) left.value = 0; if (msg.error === "declined") msg.content = ""; }
     }
     delete msg.busy; delete msg.searching;
     /* stopped before a word was written: there is nothing to keep */

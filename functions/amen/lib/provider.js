@@ -57,6 +57,44 @@ function hideThinking() {
   return step;
 }
 
+/**
+ * Makes stream({ messages, signal, deadline }) for a host that sends its answer in pieces. It yields { text }
+ * pieces, then { finish }: "stop", "length" (hit the size limit) or "time" (ran out of time; what was written so
+ * far is kept). The next model is tried only while nothing has been shown yet, so an answer never changes voice
+ * halfway. read(model, messages, signal) yields the same pieces for one model, and throws ModelError.
+ */
+function streamWithFallback({ models, read, log }) {
+  return async function* ({ messages, signal, deadline }) {
+    let lastError;
+    for (const model of models) {
+      const left = deadline - Date.now();
+      if (left < 1500) break;
+      const timer = AbortSignal.timeout(left);
+      const both = signal ? AbortSignal.any([signal, timer]) : timer;
+      let shown = false;
+      try {
+        for await (const piece of read(model, messages, both)) {
+          if (piece.text) shown = true;
+          if (piece.finish && !shown) throw new ModelError("empty", "The model gave no answer.");
+          yield piece;
+        }
+        return;
+      } catch (e) {
+        if (signal && signal.aborted) return;
+        if (timer.aborted) {
+          if (shown) { yield { finish: "time" }; return; }
+          throw new ModelError("slow", "The model took too long.");
+        }
+        if (shown) throw e instanceof ModelError ? e : new ModelError("model_down", "The connection to the model broke.");
+        lastError = e;
+        if (!(e instanceof ModelError)) log.error("Could not reach the model host:", e && e.message);
+        if (e.code === "not_ready") break;
+      }
+    }
+    throw lastError instanceof ModelError ? lastError : new ModelError("model_down", "The model host could not be reached.");
+  };
+}
+
 function createProvider(env, { fetchImpl = fetch, log = console } = {}) {
   const url = setting(env, "AMEN_BASE_URL").replace(/\/+$/, "") + "/chat/completions";
   const key = env.AMEN_API_KEY || "";
@@ -83,55 +121,24 @@ function createProvider(env, { fetchImpl = fetch, log = console } = {}) {
     throw new ModelError("model_down", "The model host could not answer.");
   }
 
-  return {
-    ready: !!key,
-    base: models[0],
-    host: setting(env, "AMEN_HOST_NAME"),
-    /**
-     * Streams an answer: yields { text } pieces, then { finish }: "stop", "length" (hit the size limit) or
-     * "time" (ran out of time; what was written so far is kept). Tries the second model only while nothing
-     * has been shown yet, so an answer never changes voice halfway.
-     */
-    async *stream({ messages, signal, deadline }) {
-      let lastError;
-      for (const model of models) {
-        const left = deadline - Date.now();
-        if (left < 1500) break;
-        const timer = AbortSignal.timeout(left);
-        const both = signal ? AbortSignal.any([signal, timer]) : timer;
-        let shown = false;
-        try {
-          const res = await open(model, messages, both);
-          const clean = hideThinking();
-          let finish = "stop";
-          for await (const d of sseData(res.body)) {
-            if (d.error) throw new ModelError(/rate|limit/i.test(JSON.stringify(d.error)) ? "busy" : "model_down", "The model host stopped.");
-            const c = d.choices && d.choices[0];
-            if (!c) continue;
-            const text = c.delta && typeof c.delta.content === "string" ? clean(c.delta.content) : "";
-            if (text) { shown = true; yield { text }; }
-            if (c.finish_reason) finish = c.finish_reason === "length" ? "length" : "stop";
-          }
-          const rest = clean.end();
-          if (rest) { shown = true; yield { text: rest }; }
-          if (!shown) throw new ModelError("empty", "The model gave no answer.");
-          yield { finish };
-          return;
-        } catch (e) {
-          if (signal && signal.aborted) return;
-          if (timer.aborted) {
-            if (shown) { yield { finish: "time" }; return; }
-            throw new ModelError("slow", "The model took too long.");
-          }
-          if (shown) throw e instanceof ModelError ? e : new ModelError("model_down", "The connection to the model broke.");
-          lastError = e;
-          if (!(e instanceof ModelError)) log.error("Could not reach the model host:", e && e.message);
-          if (e.code === "not_ready") break;
-        }
-      }
-      throw lastError instanceof ModelError ? lastError : new ModelError("model_down", "The model host could not be reached.");
+  async function* read(model, messages, signal) {
+    const res = await open(model, messages, signal);
+    const clean = hideThinking();
+    let finish = "stop";
+    for await (const d of sseData(res.body)) {
+      if (d.error) throw new ModelError(/rate|limit/i.test(JSON.stringify(d.error)) ? "busy" : "model_down", "The model host stopped.");
+      const c = d.choices && d.choices[0];
+      if (!c) continue;
+      const text = c.delta && typeof c.delta.content === "string" ? clean(c.delta.content) : "";
+      if (text) yield { text };
+      if (c.finish_reason) finish = c.finish_reason === "length" ? "length" : "stop";
     }
-  };
+    const rest = clean.end();
+    if (rest) yield { text: rest };
+    yield { finish };
+  }
+
+  return { ready: !!key, base: models[0], host: setting(env, "AMEN_HOST_NAME"), stream: streamWithFallback({ models, read, log }) };
 }
 
-module.exports = { createProvider, hideThinking, sseData, ModelError };
+module.exports = { createProvider, streamWithFallback, hideThinking, sseData, ModelError };
