@@ -6,6 +6,7 @@ import { ref, computed } from "vue";
 import { request, streamChat, ApiError } from "../api.js";
 import { account } from "../account.js";
 import { useSettings } from "./settings.js";
+import { t } from "../i18n.js";
 
 const KEY = "thozhan-chats-v1";
 const newId = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12) + "-0000");
@@ -47,7 +48,7 @@ export const useChats = defineStore("chats", () => {
   /* ---------- the learner's account ---------- */
   let timer = 0, pushing = null;
   function pushSoon() { if (!owner.value) return; clearTimeout(timer); timer = setTimeout(push, 800); }
-  const clean = c => ({ title: c.title, mode: c.mode, updated: c.updated, messages: c.messages.map(({ role, content, sources, web, stopped }) => ({ role, content, ...(sources?.length ? { sources } : {}), ...(web?.length ? { web } : {}), ...(stopped ? { stopped } : {}) })) });
+  const clean = c => ({ age: settings.age, title: c.title, mode: c.mode, updated: c.updated, messages: c.messages.map(({ role, content, sources, web, stopped, help }) => ({ role, content, ...(sources?.length ? { sources } : {}), ...(web?.length ? { web } : {}), ...(stopped ? { stopped } : {}), ...(help ? { help } : {}) })) });
 
   function push() {
     if (!owner.value) return Promise.resolve();
@@ -155,9 +156,15 @@ export const useChats = defineStore("chats", () => {
       searching: () => { msg.searching = true; },
       start: d => { delete msg.searching; if (d.web?.length) msg.web = d.web; if (typeof d.left === "number") left.value = d.left; if (d.sources?.length) msg.sources = d.sources; },
       text: d => { msg.content += d.t; },
+      help: d => {
+        msg.help = d.kind;
+        /* the list of chats can be seen by others, so what was said here is not used as the chat's name */
+        const said = chat.messages.filter(m => m.role === "user").pop();
+        if (said && chat.title === titleOf(said.content)) chat.title = t("newChat");
+      },
       done: d => { finish = d.finish; }
     };
-    const body = more => ({ mode: chat.mode, lang: settings.lang, messages: chat.messages.filter(m => m.content.trim()).map(({ role, content }) => ({ role, content })), ...more });
+    const body = more => ({ age: settings.age, mode: chat.mode, lang: settings.lang, messages: chat.messages.filter(m => m.content.trim()).map(({ role, content }) => ({ role, content })), ...more });
     try {
       if (!resume) await streamChat(body({ web: web.value }), { signal: gate.signal, on });
       /* Catalyst allows 30 seconds a call, so a long answer comes in parts. Ask for the rest, three times at most. */
@@ -169,7 +176,7 @@ export const useChats = defineStore("chats", () => {
       if (finish !== "stop") { if (msg.content.trim()) msg.cut = true; else msg.error = "slow"; }
     } catch (e) {
       if (gate.signal.aborted) msg.stopped = true;
-      else { msg.error = e instanceof ApiError ? e.code : "server"; if (!(e instanceof ApiError)) console.error(e); if (/^limit_/.test(msg.error)) left.value = 0; if (msg.error === "declined") msg.content = ""; }
+      else { msg.error = e instanceof ApiError ? e.code : "server"; if (!(e instanceof ApiError)) console.error(e); if (/^limit_/.test(msg.error)) left.value = 0; if (msg.error === "declined") msg.content = ""; if (msg.error === "limit_guest" && settings.age !== "adult") msg.error = "limit_member"; }
     }
     delete msg.busy; delete msg.searching;
     /* stopped before a word was written: there is nothing to keep */
@@ -178,7 +185,7 @@ export const useChats = defineStore("chats", () => {
     touch(chat);
   }
 
-  const dropFailed = chat => { const m = chat.messages[chat.messages.length - 1]; if (m?.role === "assistant" && !m.content.trim()) chat.messages.pop(); };
+  const dropFailed = chat => { const m = chat.messages[chat.messages.length - 1]; if (m?.role === "assistant" && !m.content.trim() && !m.help) chat.messages.pop(); };
 
   function send(text) {
     text = text.trim();

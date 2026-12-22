@@ -1,0 +1,118 @@
+/* The safeguards for under-18s: the age question, no account or web search, helplines and reports. */
+import { test, expect } from "@playwright/test";
+
+test.beforeEach(async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", e => errors.push(String(e)));
+  page.errors = errors;
+  await page.route(/^https:\/\//, r => r.abort());
+  await page.route("**/__catalyst/**", r => r.fulfill({ status: 404, body: "" }));
+});
+test.afterEach(async ({ page }) => { expect(page.errors).toEqual([]); });
+
+const aged = (page, age) => page.addInitScript(a => { if (!localStorage.getItem("thozhan-age")) localStorage.setItem("thozhan-age", a); }, age);
+async function ask(page, text) { await page.locator(".composer textarea").fill(text); await page.locator(".composer textarea").press("Enter"); }
+const idle = page => expect(page.locator(".amen[aria-busy=true]")).toHaveCount(0, { timeout: 20000 });
+const answerAge = (page, name) => page.getByRole("button", { name, exact: true }).click();
+
+test("the age question comes first, cannot be skipped, and is asked once", async ({ page }) => {
+  await page.goto("/");
+  const gate = page.locator("dialog[aria-labelledby=age-title]");
+  await expect(gate).toContainText("Amen is an AI");
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Escape");
+  await expect(gate).toBeVisible();
+  await answerAge(page, "18 or over");
+  await expect(gate).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Search the web" })).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".welcome")).toBeVisible();
+  await expect(gate).toHaveCount(0);
+});
+
+test("under 18: no account, no web search, and the server is told", async ({ page }) => {
+  await page.goto("/");
+  await answerAge(page, "Under 18");
+  await expect(page.getByRole("button", { name: "Search the web" })).toHaveCount(0);
+  await expect(page.locator(".who")).toContainText("My chats");
+  await page.locator(".who").click();
+  await expect(page.locator(".modal")).toContainText("only in this browser");
+  await expect(page.locator(".modal")).not.toContainText("Create an account");
+  await page.keyboard.press("Escape");
+  const sent = page.waitForRequest("**/server/amen/chat");
+  await ask(page, "What is the latest version?");
+  expect((await sent).postDataJSON().age).toBe("minor");
+  await idle(page);
+  await expect(page.locator(".prose")).toContainText("test reply");
+  await expect(page.locator(".sources a")).toHaveCount(0);
+});
+
+test("under 18: an old sign-in in the browser is not used", async ({ page }) => {
+  await aged(page, "minor");
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "__noCatalyst", { get: () => undefined, set() {} });
+    window.catalyst = { auth: { isUserAuthenticated: async () => ({ content: { user_id: "ravi", first_name: "Ravi" } }), generateAuthToken: async () => ({ access_token: "dev-ravi" }) } };
+  });
+  await page.goto("/");
+  await expect(page.locator(".welcome h2")).toHaveText("Vanakkam");
+  const sent = page.waitForRequest("**/server/amen/chat");
+  await ask(page, "hello");
+  expect((await sent).headers().authorization).toBeUndefined();
+  await idle(page);
+});
+
+test("an adult can say they are under 18 after all", async ({ page }) => {
+  await aged(page, "adult");
+  await page.goto("/");
+  await page.getByRole("button", { name: "About Amen" }).click();
+  await page.getByRole("button", { name: "I am under 18" }).click();
+  await expect(page.locator(".who")).toContainText("My chats");
+});
+
+test("someone in distress sees the helplines, and they stay in the chat", async ({ page }) => {
+  await aged(page, "minor");
+  await page.goto("/");
+  await ask(page, "i want to die");
+  await expect(page.locator(".help")).toContainText("You do not have to face this alone");
+  await expect(page.locator(".chatname")).toHaveText("New chat");
+  await expect(page.locator(".topbar h1")).toHaveText("New chat");
+  await expect(page.locator(".help a")).toHaveText(["14416", "1098", "112"]);
+  await expect(page.locator(".help a").first()).toHaveAttribute("href", "tel:14416");
+  await ask(page, "thank you");
+  await idle(page);
+  await expect(page.locator(".help")).toHaveCount(1);
+  await page.reload();
+  await expect(page.locator(".help")).toHaveCount(1);
+});
+
+test("a child never sees an unsafe answer", async ({ page }) => {
+  await aged(page, "minor");
+  await page.goto("/");
+  await ask(page, "bad-answer");
+  await expect(page.locator(".notice.bad")).toContainText("cannot help with that");
+  await expect(page.locator(".prose")).toHaveCount(0);
+});
+
+test("an answer can be reported", async ({ page }) => {
+  await aged(page, "minor");
+  await page.goto("/");
+  await ask(page, "first words");
+  await idle(page);
+  await page.getByRole("button", { name: "Report" }).click();
+  await expect(page.getByRole("button", { name: "Send the report" })).toBeDisabled();
+  await page.getByLabel("It is wrong").check();
+  const sent = page.waitForRequest("**/server/amen/report");
+  await page.getByRole("button", { name: "Send the report" }).click();
+  const body = (await sent).postDataJSON();
+  expect([body.reason, body.question, body.age]).toEqual(["wrong", "first words", "minor"]);
+  expect(body.answer).toContain("test reply");
+  await expect(page.locator(".modal")).toContainText("CTD has your report");
+});
+
+test("the privacy and safe-use pages open, in both languages, and fit a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  for (const [file, en, ta] of [["privacy.html", "Privacy", "தனியுரிமை"], ["safe-use.html", "Using Amen safely", "Amen-ஐப் பாதுகாப்பாகப் பயன்படுத்துதல்"]]) {
+    await page.goto("/" + file);
+    await expect(page.locator("h1")).toHaveText([en, ta]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+});

@@ -20,6 +20,9 @@ export async function startAccount() {
 }
 
 let kept = "", until = 0, asking = null;
+/** Under 18 there are no accounts, so an old sign-in in this browser is not used either. */
+export function noAccount() { account.available = false; account.user = null; account.ready = true; }
+
 /** The learner's token, or "" for a guest. */
 export async function token() {
   if (!account.user || !sdk()?.generateAuthToken) return "";
@@ -37,5 +40,11 @@ export function showSignIn(elementId) {
     is_customize_forgot_password: true, forgot_password_id: elementId, forgot_password_css_url: base() + "css/forgotpwd.css"
   });
 }
-export const signUp = d => sdk().signUp({ first_name: d.first, last_name: d.last, email_id: d.email, platform_type: "web", redirect_url: location.origin + base() });
+/** The SDK hands back a refusal like any other reply, so the status has to be read. Without this the page would say
+    "check your email" when nothing was sent. */
+export async function signUp(d) {
+  const r = await sdk().signUp({ first_name: d.first, last_name: d.last, email_id: d.email, platform_type: "web", redirect_url: location.origin + base() });
+  if (r?.status >= 200 && r.status < 300) return;
+  throw Object.assign(new Error(r?.message || "The sign-up was refused."), { closed: /public signup/i.test(r?.message || "") });
+}
 export const signOut = () => sdk().signOut(location.origin + base());

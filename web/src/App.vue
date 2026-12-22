@@ -6,10 +6,12 @@ import Message from "./components/Message.vue";
 import SidePanel from "./components/SidePanel.vue";
 import AccountDialog from "./components/AccountDialog.vue";
 import Modal from "./components/Modal.vue";
+import AgeGate from "./components/AgeGate.vue";
+import ReportDialog from "./components/ReportDialog.vue";
 import Ic from "./components/Ic.vue";
 import { useChats } from "./stores/chats.js";
 import { useSettings } from "./stores/settings.js";
-import { account, startAccount } from "./account.js";
+import { account, startAccount, noAccount } from "./account.js";
 import { request } from "./api.js";
 import { MODES } from "./config.js";
 import { t } from "./i18n.js";
@@ -51,11 +53,17 @@ onMounted(async () => {
   addEventListener("popstate", fromAddress);
   addEventListener("hashchange", fromAddress);
   check();
-  await startAccount();
+  if (settings.age) await begin();
+});
+async function begin() {
+  if (settings.age === "adult") await startAccount(); else noAccount();
   chats.load();
   fromAddress();
   composer.value?.focus();
-});
+}
+/* The other way round is not offered here; the About box says how. */
+function toUnder18() { settings.setAge("minor"); location.reload(); }
+const adult = computed(() => settings.age === "adult");
 onBeforeUnmount(() => { small.removeEventListener("change", onResize); removeEventListener("popstate", fromAddress); removeEventListener("hashchange", fromAddress); });
 watch(() => [settings.lang, chat.value?.title], () => { document.title = (chat.value?.title ? chat.value.title + " · " : "") + t("brand"); }, { immediate: true });
 
@@ -98,17 +106,17 @@ function onEsc() { if (dialog.value) return; if (drawer.value) setSide(false); e
             <p v-if="chats.opening === chat.id" class="quiet" role="status">{{ t("loadingChat") }}</p>
             <p v-else-if="chats.openFailed === chat.id" class="notice bad" role="alert">{{ t("loadFailed") }}</p>
             <Message v-for="(m, i) in messages" :key="chat.id + i + m.role" :m="m" :index="i" :last="i === messages.length - 1" :mode="chat.mode"
-              @code="n => openPanel({ kind: 'code', at: i, i: n })" @autocode="n => { if (wide.matches && !panel) panel = { kind: 'code', at: i, i: n }; }" @lesson="l => openPanel({ kind: 'lesson', lesson: l })" @signin="show({ kind: 'account' })" />
+              @code="n => openPanel({ kind: 'code', at: i, i: n })" @autocode="n => { if (wide.matches && !panel) panel = { kind: 'code', at: i, i: n }; }" @lesson="l => openPanel({ kind: 'lesson', lesson: l })" @signin="show({ kind: 'account' })" @report="show({ kind: 'report', question: messages[i - 1]?.content, answer: m.content })" />
           </div>
         </div>
-        <div class="dock"><button v-if="!atEnd" type="button" class="iconbtn toend" :aria-label="t('scrollDown')" @click="toEnd"><Ic n="down" /></button><Composer ref="composer" reply :web="!!health?.web" @sent="toEnd" /></div>
+        <div class="dock"><button v-if="!atEnd" type="button" class="iconbtn toend" :aria-label="t('scrollDown')" @click="toEnd"><Ic n="down" /></button><Composer ref="composer" reply :web="adult && !!health?.web" @sent="toEnd" /></div>
       </template>
       <div v-else class="welcome">
         <div class="welcome-in">
           <img src="/logo-mark.webp" alt="" width="72" height="72">
           <h2>{{ account.user?.first ? t("helloName", { name: account.user.first }) : t("hello") }}</h2>
           <p class="lede">{{ t("ask") }}</p>
-          <Composer ref="composer" :web="!!health?.web" />
+          <Composer ref="composer" :web="adult && !!health?.web" />
           <div class="modes" role="group" :aria-label="t('mode')"><button v-for="m in MODES.slice(1)" :key="m" type="button" :aria-pressed="chats.mode === m" @click="chats.mode = chats.mode === m ? 'answer' : m; composer.focus()">{{ t("m_" + m) }}</button></div>
           <ul class="starters"><li v-for="s in starters" :key="s[0]"><button type="button" :disabled="!account.ready" @click="start(s)">{{ t(s[0]) }}</button></li></ul>
         </div>
@@ -117,11 +125,16 @@ function onEsc() { if (dialog.value) return; if (drawer.value) setSide(false); e
     </main>
     <SidePanel v-if="panel" :panel="panel" :message="panel.kind === 'code' ? messages[panel.at] : null" @close="closePanel" />
 
-    <AccountDialog v-if="dialog?.kind === 'account'" @close="dialog = null" @removeall="dialog = { kind: 'removeall' }" />
+    <AgeGate v-if="!settings.age" @done="begin" />
+    <ReportDialog v-if="dialog?.kind === 'report'" :question="dialog.question" :answer="dialog.answer" @close="dialog = null" />
+    <AccountDialog v-else-if="dialog?.kind === 'account'" @close="dialog = null" @removeall="dialog = { kind: 'removeall' }" />
     <Modal v-else-if="dialog?.kind === 'about'" :title="t('about')" @close="dialog = null">
       <p>{{ t("aboutWhat") }}</p>
       <p>{{ health?.base ? t(health.maker ? "aboutBaseMaker" : "aboutBase", { base: health.base, host: health.host, maker: health.maker }) : t("aboutBaseUnknown") }}</p>
-      <h3>{{ t("aboutPrivacy") }}</h3><p>{{ t("aboutPrivacyText") }}</p><p v-if="health?.web">{{ t("aboutPrivacyWeb") }}</p><p>{{ t("aboutFree") }}</p>
+      <h3>{{ t("aboutPrivacy") }}</h3><p>{{ t("aboutPrivacyText") }}</p><p v-if="adult && health?.web">{{ t("aboutPrivacyWeb") }}</p><p>{{ t("aboutFree") }}</p>
+      <h3>{{ t("ageGroup") }}</h3>
+      <p v-if="adult">{{ t("ageIsAdult") }} <button type="button" class="linkbtn" @click="toUnder18">{{ t("ageSwitch") }}</button></p><p v-else>{{ t("ageIsMinor") }}</p>
+      <p>{{ t("readMore") }} <a href="./safe-use.html" target="_blank">{{ t("safeUse") }}</a> · <a href="./privacy.html" target="_blank">{{ t("privacy") }}</a></p>
     </Modal>
     <Modal v-else-if="dialog?.kind === 'rename'" :title="t('rename')" @close="dialog = null">
       <form class="stack" @submit.prevent="saveName"><label>{{ t("newName") }}<input v-model="nameDraft" maxlength="120" autofocus></label><button class="btn" :disabled="!nameDraft.trim()">{{ t("done") }}</button></form>

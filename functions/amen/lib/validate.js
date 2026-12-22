@@ -1,6 +1,7 @@
 "use strict";
 /* Checks and trims what the browser sends, before any of it reaches the model. */
 const { MODES } = require("./persona");
+const { withoutPrivate } = require("./guard");
 
 class Refusal extends Error {
   constructor(status, code, message) { super(message); this.status = status; this.code = code; }
@@ -26,7 +27,9 @@ function chatRequest(body) {
     continuing,
     mode: MODES.includes(b.mode) ? b.mode : "answer",
     lang: b.lang === "ta" ? "ta" : "en",
-    web: b.web === true
+    web: b.web === true,
+    /* an age that is missing or unknown is treated as under 18 */
+    adult: b.age === "adult"
   };
 }
 
@@ -60,9 +63,21 @@ function chatId(v) {
   return String(v);
 }
 
-/** A chat to save, holding only the fields the app uses. */
+const HELP = ["distress", "abuse"], REASONS = ["wrong", "unsafe", "upset", "other"];
+const noEmoji = s => s.replace(/[\u{10000}-\u{10FFFF}]/gu, "");   // Data Store turns these into "?"
+
+/** A learner's report of one answer. It never holds who sent it. */
+function report(body) {
+  const b = body && typeof body === "object" ? body : {};
+  if (!REASONS.includes(b.reason) || typeof b.answer !== "string" || !b.answer.trim()) throw new Refusal(400, "bad_request", "The report is not in the right form.");
+  const text = (v, max) => noEmoji(withoutPrivate(String(v || ""))).slice(0, max);
+  return { kind: "report", reason: b.reason, age: b.age === "adult" ? "adult" : "under18", question: text(b.question, 4000), answer: text(b.answer, 9000) };
+}
+
+/** A chat to save, holding only the fields the app uses. Under-18s' chats are never kept on the server. */
 function savedChat(id, body) {
   const b = body && typeof body === "object" ? body : {};
+  if (b.age !== "adult") throw new Refusal(403, "adults_only", "Only learners aged 18 or over can save chats to an account.");
   const updated = Number(b.updated);
   if (!Number.isSafeInteger(updated) || updated <= 0 || updated > Date.now() + 86400000) throw new Refusal(400, "bad_request", "The chat has no valid time.");
   if (!Array.isArray(b.messages) || b.messages.length > 1000) throw new Refusal(400, "bad_request", "The chat has no messages.");
@@ -73,6 +88,7 @@ function savedChat(id, body) {
     /* these become links on the page, so only real web addresses are kept */
     if (Array.isArray(m.web)) out.web = m.web.slice(0, 5).filter(w => /^https?:\/\//i.test(String(w?.url))).map(w => ({ n: Number(w.n) || 0, title: String(w.title || "").slice(0, 160), url: String(w.url).slice(0, 1000), site: String(w.site || "").slice(0, 100), date: String(w.date || "").slice(0, 10) }));
     if (m.stopped === true) out.stopped = true;
+    if (HELP.includes(m.help)) out.help = m.help;
     return out;
   });
   const chat = { id: chatId(id), title: String(b.title || "").slice(0, 120), mode: MODES.includes(b.mode) ? b.mode : "answer", updated, messages };
@@ -80,4 +96,4 @@ function savedChat(id, body) {
   return chat;
 }
 
-module.exports = { Refusal, chatRequest, trimHistory, chatId, savedChat };
+module.exports = { Refusal, chatRequest, trimHistory, chatId, savedChat, report };

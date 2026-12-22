@@ -18,6 +18,7 @@ Amen is **not a model trained from scratch**. It is an existing model (Claude, o
 | Talking to Catalyst's own model | `functions/amen/lib/quickml.js` |
 | Talking to any other model host instead | `functions/amen/lib/provider.js` |
 | Deciding when to search the web, and searching | `functions/amen/lib/web.js` |
+| Checking questions and answers, spotting danger, removing private details | `functions/amen/lib/guard.js` |
 | Daily question limits | `functions/amen/lib/limits.js` |
 | Saved chats for signed-in learners | `functions/amen/lib/chats.js` |
 | The routes, and the Catalyst wiring | `functions/amen/app.js`, `functions/amen/index.js` |
@@ -37,7 +38,7 @@ npm run dev:web      # in another, then open the address it prints
 
 Without a key, a **stand-in model and search** reply with fixed test text. Catalyst's model works only on Catalyst, so for real answers on your computer copy `.env.example` to `.env` and add a key from another host. `.env` is never committed.
 
-Tests: `npm test` (backend), `npm run test:web` (the page in a real browser; run `npx playwright install chromium` in `web/` once, or use the Chrome you have with `CHROME=1 npm run test:web`).
+Tests: `npm test` (backend), `npm run test:web` (the page in a real browser; run `npx playwright install chromium` in `web/` once, or use the Chrome you have with `CHROME=1 npm run test:web`, or another Chromium browser by its path: `CHROME=/Applications/Ulaa.app/Contents/MacOS/Ulaa npm run test:web`).
 
 ## Put it live
 
@@ -60,6 +61,16 @@ The page runs on Catalyst Slate and Amen runs as a Catalyst function. **Both mus
    | `part` | Int |
    | `parts` | Int |
    | `body` | Text |
+
+   Make a second table, `AmenReports`, with the same permissions (App User: everything off). Learners' reports and counts of stopped messages go here. Look at it often: a report is how you find out that something went wrong.
+
+   | Column | Type |
+   |---|---|
+   | `kind` | Var Char (20): `report` or `blocked` |
+   | `reason` | Var Char (40) |
+   | `age` | Var Char (10) |
+   | `question` | Text |
+   | `answer` | Text |
 
 3. **Deploy the function** from the top folder: `catalyst init` (choose the existing project, keep the files), `npm --prefix functions/amen install`, then `catalyst deploy --only functions:amen`.
 4. **Add the settings.** Functions > amen > Configuration > Environment Variables: `AMEN_CLAUDE_API_KEY` **or** `AMEN_QUICKML_ENDPOINT` (the endpoint key), `AMEN_TOTAL_DAILY` (see Costs below) and, for web search, `EXA_API_KEY` from exa.ai. Never put them in a file in this repo. Check they are still there after later deploys.
@@ -95,6 +106,22 @@ Until step 8 is done, the site opens but says that Amen is not connected yet.
 | `AMEN_TOTAL_DAILY` | `200` with Claude, otherwise `0` (no limit) | Questions a day for the whole site. **Set this: QuickML charges after its free allowance** |
 | `AMEN_SALT` | built in | Mixed into guest addresses before they are counted, so the address itself is never stored |
 
+## Children
+
+Many learners are under 18, so the site asks for an age group before the first chat. An age that is missing counts as under 18.
+
+| | Under 18 | 18 and over |
+|---|---|---|
+| Account and saved chats | No. Chats stay in the browser, and the server refuses to save them | Yes |
+| Web search | No | Yes |
+| Phone numbers, email addresses, Aadhaar numbers | Removed before the model sees them, outside code | Sent as typed |
+| Each question | Checked first. If the check cannot be made, there is no answer | Checked first. If the check cannot be made, it goes on |
+| Each answer | Checked before it is shown | Shown as it is written, and taken back if the check says so |
+
+Clear words of self-harm bring up the helplines (Tele-MANAS 14416, Childline 1098, emergency 112) at once, even with no model connected. Check these numbers now and then; they are in `web/src/i18n.js`, `web/public/safe-use.html` and `persona.js`.
+
+What this does not do: it cannot tell a child's real age, and no filter catches everything. Before launch, have someone qualified check `privacy.html`, `safe-use.html`, India's DPDP Act and Rules (the duties about children's data are due from May 2027) and Anthropic's "Responsible Use of Anthropic's Models: Guidelines for Organizations Serving Minors". Questions from under-18s still go to the model host.
+
 ## Costs
 
 Checked in December 2026; look at Zoho's and Exa's pricing pages before launch.
@@ -104,22 +131,24 @@ Checked in December 2026; look at Zoho's and Exa's pricing pages before launch.
 - **Exa:** about 2,500 free searches a month, no card needed. When they run out, Amen says it could not check the web and answers anyway.
 - **Data Store:** each save of a signed-in learner's chat inserts and deletes rows, and the free plan has 1,000 deletes a month.
 
+- **Checks:** each question costs two more very small model calls (Haiku 5.5 with Claude; the same endpoint with QuickML, which roughly doubles its use).
+
 ## Not checked yet
 
 These need a live Catalyst project and real keys, so they have only been tried with stand-ins:
 
 - **the call to the QuickML endpoint** (step 1), and whether answers come back within 26 seconds;
 - **answers from Claude**, and whether they come back within 24 seconds;
+- **how well the safety checks judge real messages**, above all in Tamil and in Tamil written in English letters. Try many before launch;
 - real web searches;
 - real answers from the model, above all **how good its Tamil is**. If it falls short, make an endpoint with another model;
 - sign-in, sign-up and saved chats on the live site.
 
 ## Good to know
 
-- **30 seconds.** Catalyst stops a function after 30 seconds. Amen stops itself first. QuickML sends the whole answer at once, so an answer that takes too long is lost and the learner is asked to try again: keep Max Tokens modest. Hosts that send word by word keep what was written, and the page asks for the rest, up to three times.
+- **30 seconds.** Catalyst stops a function after 30 seconds. Amen stops writing at 24, which leaves time to check the answer. QuickML sends the whole answer at once, so an answer that takes too long is lost and the learner is asked to try again: keep Max Tokens modest. Hosts that send word by word keep what was written, and the page asks for the rest, up to three times.
 - **Web search.** Amen searches by itself for questions about today (prices, dates, news, versions, who holds a post), or when the learner turns on Search the web. The rule is `needsWeb` in `functions/amen/lib/web.js`.
 - **Lessons.** After changing lessons in CTD's Niral Stack, run `node scripts/build-lessons.mjs ../CTD-Niral-Stack` and deploy the function. Quiz questions, tasks and their answers are left out on purpose.
 - **Lesson links.** CTD's Niral Stack is not open yet, so lesson notes are read inside the chat. On opening day, set `LESSONS_OPEN` to `true` in `web/src/config.js`.
-- **Children.** Anthropic asks sites that under-18s can use to add safeguards such as age checks, content filtering and monitoring, to say publicly that they follow child-safety and privacy law, and to tell users they are talking to an AI ("Responsible Use of Anthropic's Models: Guidelines for Organizations Serving Minors", support.claude.com). This site has only the rules in `persona.js` and the About box so far. Decide this before launch.
 - **Privacy.** Questions go to the model host (Anthropic with Claude, Zoho with QuickML). A question that is searched also goes to Exa. Guests' chats stay in their browser. Signed-in learners' chats are stored in `AmenChats`, and the learner can delete them all from the Account box. Deleting the account itself is by email for now. A public site needs a privacy policy that says this; have it checked by someone qualified.
 - **Sign-in styles.** `web/public/css/` is copied from CTD's Niral Stack, with this site's colours and fonts.

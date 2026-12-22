@@ -6,6 +6,8 @@ test.beforeEach(async ({ page }) => {
   const errors = [];
   page.on("pageerror", e => errors.push(String(e)));
   page.errors = errors;
+  /* the age question has its own tests in safety.spec.js */
+  await page.addInitScript(() => localStorage.setItem("thozhan-age", "adult"));
   await page.route(/^https:\/\//, r => r.abort());
   await page.route("**/__catalyst/**", r => r.fulfill({ status: 404, body: "" }));
 });
@@ -20,6 +22,7 @@ const idle = page => expect(page.locator(".amen[aria-busy=true]")).toHaveCount(0
 /** A pretend Catalyst sign-in. dev/server.mjs accepts "dev-<name>" as that learner's token. */
 async function signedIn(page, name) {
   await page.addInitScript(n => {
+    localStorage.setItem("thozhan-age", "adult");
     Object.defineProperty(window, "__noCatalyst", { get: () => undefined, set() {} });
     window.catalyst = { auth: { isUserAuthenticated: async () => ({ content: { user_id: n, first_name: "Ravi", last_name: "K", email_id: "r@example.com" } }), generateAuthToken: async () => ({ access_token: "dev-" + n }), signOut: async () => { window.__signedOut = true; } } };
   }, name);
@@ -215,4 +218,26 @@ test("a declined question keeps no half answer and offers no retry", async ({ pa
   await expect(page.locator(".notice.bad")).toContainText("cannot help with that");
   await expect(page.locator(".prose")).toHaveCount(0);
   await expect(page.locator(".notice.bad button")).toHaveCount(0);
+});
+
+test("a refused sign-up never says that an email was sent", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "__noCatalyst", { get: () => undefined, set() {} });
+    const replies = [{ status: 403, content: {}, message: "You cannot perform this action. Public Signup restricted." }, { status: 500, content: {} }, { status: 200, content: {} }];
+    window.catalyst = { auth: { isUserAuthenticated: async () => ({ status: 401, content: {} }), signIn() {}, signUp: async () => replies.shift() } };
+  });
+  await page.goto("/");
+  await page.locator(".who").click();
+  await page.getByRole("button", { name: "Create an account" }).click();
+  await page.getByLabel("First name").fill("Ravi");
+  await page.getByLabel("Last name").fill("K");
+  await page.getByLabel("Email address").fill("ravi@example.com");
+  await page.getByLabel(/I am 18 or over/).check();
+  const create = page.locator(".modal form").getByRole("button", { name: "Create an account" });
+  await create.click();
+  await expect(page.locator(".modal .bad")).toContainText("not open yet");
+  await create.click();
+  await expect(page.locator(".modal .bad")).toContainText("could not be created");
+  await create.click();
+  await expect(page.locator(".modal")).toContainText("We sent a link to ravi@example.com");
 });

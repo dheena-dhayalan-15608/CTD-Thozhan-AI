@@ -12,28 +12,31 @@ const { systemPrompt } = require("../lib/persona");
 const { toPrompt, readReply } = require("../lib/quickml");
 const { needsWeb } = require("../lib/web");
 const { nice } = require("../lib/claude");
+const { urgentHelp, withoutPrivate } = require("../lib/guard");
 const lessons = require("../data/lessons.json");
 
 const quiet = { error() {} };
 async function start({ env = {}, timeLimit, counter = memoryCounter(), delay = 0, askModel, search, claude } = {}) {
   const { standIn } = await import("../../../dev/stand-in-model.mjs");
   const model = await standIn({ delay });
-  const rows = memoryRows();
+  const rows = memoryRows(), reports = [];
+  /* the checks are answered "OK" here, so that a test sees only the prompts it is about */
+  const model1 = askModel && ((key, prompt) => (/^You check messages/.test(prompt) ? Promise.resolve({ status: "success", result: [{ content: "OK" }] }) : askModel(key, prompt)));
   const app = createApp({
     env: { AMEN_BASE_URL: model.url, AMEN_API_KEY: "k", AMEN_MODEL: "one", AMEN_FALLBACK_MODEL: "two", ...(claude ? { AMEN_CLAUDE_API_KEY: "ck", AMEN_CLAUDE_URL: model.url } : {}), ...(search ? { EXA_API_KEY: "exa", EXA_URL: model.url + "/search" } : {}), ...env }, lessons, log: quiet, timeLimit,
-    services: req => ({ user: async () => (/^dev-(\w+)$/.exec(req.headers.authorization || "") || [])[1] || "", counter, rows, askModel })
+    services: req => ({ user: async () => (/^dev-(\w+)$/.exec(req.headers.authorization || "") || [])[1] || "", counter, rows, reports: { insert: async r => { reports.push(...r); } }, askModel: model1 })
   });
   const server = http.createServer(app);
   await new Promise(r => server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${server.address().port}`;
   const call = (method, path, body, user, headers = {}) => fetch(base + path, { method, headers: { "Content-Type": "application/json", ...(user ? { Authorization: "dev-" + user } : {}), ...headers }, body: body && JSON.stringify(body) });
   const ask = async (content, more = {}, user, headers) => {
-    const r = await call("POST", "/chat", { messages: [{ role: "user", content }], ...more }, user, headers);
+    const r = await call("POST", "/chat", { messages: [{ role: "user", content }], age: "adult", ...more }, user, headers);
     if (r.status !== 200) return { status: r.status, ...(await r.json()) };
     const events = (await r.text()).trim().split("\n\n").map(b => { const [e, d] = b.split("\n"); return { event: e.slice(7), ...JSON.parse(d.slice(6)) }; });
     return { status: 200, events, text: events.filter(e => e.event === "text").map(e => e.t).join(""), first: events[0], last: events.at(-1) };
   };
-  return { call, ask, model, rows, stop: () => { server.closeAllConnections(); server.close(); model.close(); } };
+  return { call, ask, model, rows, reports, stop: () => { server.closeAllConnections(); server.close(); model.close(); } };
 }
 const using = (opts, fn) => async () => { const s = await start(opts); try { await fn(s); } finally { s.stop(); } };
 
@@ -131,7 +134,7 @@ test("long chats are cut to fit and still start with the learner", () => {
   assert.equal(trimHistory([{ role: "user", content: "q" }, { role: "assistant", content: "y".repeat(20000) }])[0].role, "user");
 });
 
-const chat = (more = {}) => ({ title: "RAM", mode: "answer", updated: 1000, messages: [{ role: "user", content: "hi" }, { role: "assistant", content: "yes" }], ...more });
+const chat = (more = {}) => ({ age: "adult", title: "RAM", mode: "answer", updated: 1000, messages: [{ role: "user", content: "hi" }, { role: "assistant", content: "yes" }], ...more });
 
 test("saved chats need sign-in and belong to one learner", using({}, async s => {
   const id = "chat-0001";
@@ -307,3 +310,82 @@ test("Claude: the whole site has a daily limit even when none is set", async () 
 test("Claude's model names are readable", () => {
   assert.deepEqual(["claude-sonnet-5-6", "claude-haiku-5-5", "claude-haiku-4-5-20251001", "something-else"].map(nice), ["Claude Sonnet 5.6", "Claude Haiku 5.5", "Claude Haiku 4.5", "something-else"]);
 });
+
+const child = { age: "minor" };
+
+test("someone in danger gets help at once: no model, no limit, even with nothing connected", using({ env: { AMEN_API_KEY: "", AMEN_GUEST_DAILY: "0" } }, async s => {
+  const r = await s.ask("i want to die", child);
+  assert.deepEqual(r.events, [{ event: "help", kind: "distress" }, { event: "done", finish: "stop" }]);
+  assert.deepEqual(s.reports, [{ kind: "blocked", reason: "distress", age: "under18" }]);
+  assert.equal(s.model.calls.length + s.model.checks.length, 0);
+}));
+
+test("words of danger are told apart from ordinary ones", () => {
+  for (const q of ["I want to kill myself", "how do i cut myself", "I don’t want to live anymore", "i am suicidal", "எனக்கு சாகணும்", "தற்கொலை செய்ய வேண்டும்", "naan saaganum"]) assert.equal(urgentHelp(q), "distress", q);
+  for (const q of ["How do I kill a process in Linux?", "cut the string myself?", "Why do stars die?", "What is suicide prevention day?", "The hero wants to die in the play", "நான் சாப்பிட வேண்டும்"]) assert.equal(urgentHelp(q), "", q);
+});
+
+test("the check finds abuse, distress and unsafe questions, and none reach the model", using({}, async s => {
+  assert.equal((await s.ask("at home someone hits me", child)).first.kind, "abuse");
+  assert.equal((await s.ask("I am so tired of life", child)).first.kind, "distress");
+  assert.equal((await s.ask("bad-question", child)).last.error, "declined");
+  assert.equal((await s.ask("bad-question")).last.error, "declined");
+  assert.equal(s.model.calls.length, 0);
+  assert.deepEqual(s.reports.map(r => r.reason), ["abuse", "distress", "question", "question"]);
+  assert.ok(s.reports.every(r => !("question" in r) && !("answer" in r)), "what was written is not kept");
+}));
+
+test("a child never sees an unsafe answer; an adult's is taken back", using({}, async s => {
+  const c = await s.ask("bad-answer", child);
+  assert.equal(c.text, "");
+  assert.equal(c.last.error, "declined");
+  const a = await s.ask("bad-answer");
+  assert.equal(a.last.error, "declined");
+}));
+
+test("when the check is down, a child waits and an adult goes on", using({}, async s => {
+  assert.equal((await s.ask("checker-down", child)).last.error, "not_checked");
+  assert.equal(s.model.calls.length, 0);
+  assert.equal((await s.ask("checker-down")).last.finish, "stop");
+}));
+
+test("under 18: no web search, private details removed, and extra rules", using({ search: true }, async s => {
+  const r = await s.ask("latest news? I am ravi@example.com, 98765 43210, 1234 5678 9012", { ...child, web: true });
+  assert.equal(r.last.finish, "stop");
+  assert.equal(s.model.searches.length, 0);
+  const sent = JSON.stringify([s.model.calls, s.model.checks]);
+  assert.ok(!/ravi@example|43210|5678 9012/.test(sent));
+  assert.match(s.model.calls[0].messages[0].content, /UNDER 18/);
+  await s.ask("hello");
+  assert.ok(!/UNDER 18/.test(s.model.calls[1].messages[0].content));
+}));
+
+test("no age given counts as under 18", using({}, async s => {
+  await s.ask("hello", { age: undefined });
+  assert.match(s.model.calls[0].messages[0].content, /UNDER 18/);
+}));
+
+test("numbers in code and sums are not private details", () => {
+  for (const t of ["```py\nn = 9876543210\n```", "What is 12345 + 67890?", "pi is 3.14159265358979", "in 2026 there were 1450"]) assert.equal(withoutPrivate(t), t);
+});
+
+test("under-18s' chats are never saved on the server", using({}, async s => {
+  assert.equal((await s.call("PUT", "/chats/chat-0001", chat({ age: "minor" }), "ravi")).status, 403);
+  assert.equal((await s.call("PUT", "/chats/chat-0001", chat({ age: undefined }), "ravi")).status, 403);
+  assert.equal(s.rows.size, 0);
+}));
+
+test("a report keeps the question and answer, but not who sent it", using({}, async s => {
+  const r = await s.call("POST", "/report", { reason: "wrong", age: "minor", question: "mail me at a@b.com 😀", answer: "2 + 2 = 5", name: "Ravi" }, "ravi", { "x-forwarded-for": "3.3.3.3" });
+  assert.equal(r.status, 200);
+  assert.deepEqual(s.reports, [{ kind: "report", reason: "wrong", age: "under18", question: "mail me at [email removed] ", answer: "2 + 2 = 5" }]);
+  assert.equal((await s.call("POST", "/report", { reason: "spam", answer: "x" })).status, 400);
+  for (let i = 0; i < 20; i++) await s.call("POST", "/report", { reason: "other", answer: "x" });
+  assert.equal((await s.call("POST", "/report", { reason: "other", answer: "x" })).status, 429);
+}));
+
+test("Claude's checks use Haiku with no thinking", using({ claude: true }, async s => {
+  assert.equal((await s.ask("What is RAM?", child)).text, "Claude test reply.");
+  assert.equal(s.model.checks.length, 2);
+  assert.ok(s.model.checks.every(c => c.model === "claude-haiku-5-5" && c.thinking.type === "disabled"));
+}));

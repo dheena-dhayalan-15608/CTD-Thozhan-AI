@@ -32,5 +32,9 @@ export const useSettings = defineStore("settings", () => {
   const sidebar = ref(read("thozhan-sidebar") !== "closed");
   function setSidebar(open) { sidebar.value = open; write("thozhan-sidebar", open ? "open" : "closed"); }
 
-  return { theme, toggleTheme, lang, chooseLang, sidebar, setSidebar };
+  /* "minor", "adult" or "" when not asked yet. Only this answer is kept, and only in this browser. */
+  const age = ref(["minor", "adult"].includes(read("thozhan-age")) ? read("thozhan-age") : "");
+  function setAge(a) { age.value = a; write("thozhan-age", a); }
+
+  return { age, setAge, theme, toggleTheme, lang, chooseLang, sidebar, setSidebar };
 });

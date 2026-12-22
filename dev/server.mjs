@@ -21,7 +21,8 @@ if (!env.AMEN_API_KEY && !env.AMEN_CLAUDE_API_KEY && env.AMEN_STAND_IN !== "off"
   Object.assign(env, { AMEN_BASE_URL: model.url, AMEN_API_KEY: "stand-in", AMEN_MODEL: "stand-in model", AMEN_HOST_NAME: "this computer (test replies only)", EXA_API_KEY: "stand-in", EXA_URL: model.url + "/search" });
 }
 const counter = memoryCounter(), rows = memoryRows();
-const services = req => ({ user: async () => (/^dev-([a-z0-9]+)$/.exec(req.headers.authorization || "") || [])[1] || "", counter, rows });
+const reports = { insert: async list => console.log("Saved to AmenReports:", JSON.stringify(list)) };
+const services = req => ({ user: async () => (/^dev-([a-z0-9]+)$/.exec(req.headers.authorization || "") || [])[1] || "", counter, rows, reports });
 const port = Number(process.env.PORT) || 9100;
 express().use("/server/amen", createApp({ env, services, lessons: require("../functions/amen/data/lessons.json") }))
   .listen(port, "127.0.0.1", () => console.log(`Amen is at http://127.0.0.1:${port}/server/amen (${env.AMEN_CLAUDE_API_KEY ? "Claude" : env.AMEN_MODEL || "default model"})`));

@@ -28,28 +28,31 @@ function readReply(reply) {
 }
 
 function createQuickml(env, { log = console } = {}) {
+  /* ask(endpointKey, prompt) calls the endpoint; it comes from index.js, because it needs the request. */
+  const make = write => async function* ({ messages, signal, deadline, ask }) {
+    let timer;
+    const late = new Promise((_, no) => { timer = setTimeout(() => no(new ModelError("slow", "The model took too long.")), Math.max(deadline - Date.now(), 0)); });
+    try {
+      const { text, cut } = readReply(await Promise.race([ask(env.AMEN_QUICKML_ENDPOINT, write(messages)), late]));
+      if (signal && signal.aborted) return;
+      const clean = hideThinking(), shown = (clean(text) + clean.end()).replace(/^\s*(Amen:\s*)?/, "");
+      if (!shown.trim()) throw new ModelError("empty", "The model gave no answer.");
+      yield { text: shown };
+      yield { finish: cut ? "length" : "stop" };
+    } catch (e) {
+      if (e instanceof ModelError) throw e;
+      const detail = [e && e.code, e && e.statusCode, e && e.message].filter(Boolean).join(" ");
+      log.error("QuickML:", detail);
+      throw new ModelError(/429|limit|exceed|quota|free.?tier|billing|payment/i.test(detail) ? "busy" : "model_down", "Catalyst's model could not answer.");
+    } finally { clearTimeout(timer); }
+  };
   return {
     ready: !!env.AMEN_QUICKML_ENDPOINT,
     base: env.AMEN_MODEL_NAME || "GLM 4.7 Flash",
     host: "Zoho Catalyst",
-    /** ask(endpointKey, prompt) calls the endpoint; it comes from index.js, because it needs the request. */
-    async *stream({ messages, signal, deadline, ask }) {
-      let timer;
-      const late = new Promise((_, no) => { timer = setTimeout(() => no(new ModelError("slow", "The model took too long.")), Math.max(deadline - Date.now(), 0)); });
-      try {
-        const { text, cut } = readReply(await Promise.race([ask(env.AMEN_QUICKML_ENDPOINT, toPrompt(messages)), late]));
-        if (signal && signal.aborted) return;
-        const clean = hideThinking(), shown = (clean(text) + clean.end()).replace(/^\s*(Amen:\s*)?/, "");
-        if (!shown.trim()) throw new ModelError("empty", "The model gave no answer.");
-        yield { text: shown };
-        yield { finish: cut ? "length" : "stop" };
-      } catch (e) {
-        if (e instanceof ModelError) throw e;
-        const detail = [e && e.code, e && e.statusCode, e && e.message].filter(Boolean).join(" ");
-        log.error("QuickML:", detail);
-        throw new ModelError(/429|limit|exceed|quota|free.?tier|billing|payment/i.test(detail) ? "busy" : "model_down", "Catalyst's model could not answer.");
-      } finally { clearTimeout(timer); }
-    }
+    stream: make(toPrompt),
+    /* one-word checks (guard.js) are not part of a chat */
+    quick: make(messages => messages.map(m => m.content).join("\n\n"))
   };
 }
 

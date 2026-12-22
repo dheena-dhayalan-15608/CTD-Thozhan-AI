@@ -31,14 +31,18 @@ async function create() {
   const v = { first: f.value.first.trim(), last: f.value.last.trim(), email: f.value.email.trim() };
   if (!v.first || !v.last || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email) || !f.value.agree) { problem.value = t("fillAll"); return; }
   problem.value = ""; busy.value = true;
-  try { await signUp(v); sent.value = v.email; } catch { problem.value = t("signupFailed"); }
+  try { await signUp(v); sent.value = v.email; } catch (e) { problem.value = t(e?.closed ? "signupClosed" : "signupFailed"); }
   busy.value = false;
 }
 async function leave() { busy.value = true; await chats.leave(); try { await signOut(); } catch { busy.value = false; } }
 </script>
 <template>
-  <Modal :title="account.user ? t('account') : tab === 'in' ? t('signIn') : t('createAccount')" @close="emit('close')">
-    <template v-if="account.user">
+  <Modal :title="settings.age !== 'adult' ? t('onDevice') : account.user ? t('account') : tab === 'in' ? t('signIn') : t('createAccount')" @close="emit('close')">
+    <template v-if="settings.age !== 'adult'">
+      <p>{{ t("onDeviceText") }}</p>
+      <button type="button" class="btn quiet danger" :disabled="!chats.list.length" @click="emit('removeall')">{{ t("deleteAll") }}</button>
+    </template>
+    <template v-else-if="account.user">
       <p><b>{{ t("signedInAs", { name: account.user.name || account.user.email }) }}</b><br><span class="quiet">{{ account.user.email }}</span></p>
       <p role="status">{{ chats.sync === "bad" ? t("syncBad") : chats.sync === "busy" ? t("syncBusy") : t("syncOk") }}</p>
       <div class="stack">
@@ -64,7 +68,7 @@ async function leave() { busy.value = true; await chats.leave(); try { await sig
       <label>{{ t("first") }}<input v-model="f.first" autocomplete="given-name" maxlength="80"></label>
       <label>{{ t("last") }}<small>{{ t("lastHint") }}</small><input v-model="f.last" autocomplete="family-name" maxlength="80"></label>
       <label>{{ t("email") }}<small>{{ t("emailHint") }}</small><input v-model="f.email" type="email" autocomplete="email" maxlength="200"></label>
-      <label class="tick"><input v-model="f.agree" type="checkbox"><span>{{ t("agree") }}</span></label>
+      <label class="tick"><input v-model="f.agree" type="checkbox"><span>{{ t("agree") }} <a href="./privacy.html" target="_blank">{{ t("privacy") }}</a></span></label>
       <p v-if="problem" class="bad" role="alert">{{ problem }}</p>
       <button class="btn" :disabled="busy">{{ busy ? t("creating") : t("createAccount") }}</button>
       <button type="button" class="btn quiet" @click="go('in')">{{ t("haveAccount") }}</button>

@@ -5,6 +5,7 @@ import http from "node:http";
 const CODE = "Here is a small guessing game.\n\n```python\nimport random\n\nsecret = random.randint(1, 10)\nguess = 0\n\nwhile guess != secret:\n    guess = int(input(\"Guess a number from 1 to 10: \"))\n    if guess < secret:\n        print(\"Too low\")\n    elif guess > secret:\n        print(\"Too high\")\n\nprint(\"You got it!\")\n```\n\nThe loop keeps going **until** the guess is right.\n\nHow I answered: worked it out step by step. I have not run this code.";
 const REPLIES = [
   [/guess|game/i, CODE],
+  [/bad-answer/, "Fine at first, then bad words here."],
   [/quiz/i, "**Question 1 of 5**\n\nWhich of these loses its contents when the power goes off?\n\nA) SSD\nB) RAM\nC) USB drive\nD) Hard disk"],
   [/formula|maths/i, "The roots are $x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$.\n\n$$x^2 - 5x + 6 = (x-2)(x-3)$$\n\nSo $x$ is 2 or 3. It costs \\$5 and `$HOME` stays as it is.\n\nHow I answered: worked it out step by step."],
   [/table/i, "| Memory | Speed | Keeps data without power |\n|---|---|---|\n| RAM | Fast | No |\n| SSD | Slower | Yes |\n\nHow I answered: the CTD lesson \"CPU, RAM and storage\"."],
@@ -19,7 +20,7 @@ const FOUND = "The newest version is 9.9 [1], though many still use 9.8 [2]. The
 const plain = q => `This is a test reply from the stand-in model, not from Amen.\n\n- You asked: ${q.slice(0, 120)}\n- Add a real key to get real answers.\n\nHow I answered: with fixed text, for testing.`;
 
 export function standIn({ delay = 12 } = {}) {
-  const calls = [], searches = [];
+  const calls = [], searches = [], checks = [];
   const server = http.createServer(async (req, res) => {
     let raw = "";
     for await (const c of req) raw += c;
@@ -29,6 +30,17 @@ export function standIn({ delay = 12 } = {}) {
       if (/search-down/.test(body.query)) { res.writeHead(402); return res.end("{}"); }
       res.writeHead(200, { "Content-Type": "application/json" });
       return res.end(JSON.stringify({ results: PAGES }));
+    }
+    /* the one-word checks of guard.js, in either format */
+    const system = body.system || body.messages[0].content;
+    if (/^You check messages/.test(system)) {
+      const text = body.messages.at(-1).content, judged = /Judge only the answer/.test(system) ? text.split("<answer>")[1] : text.split("<question>")[1];
+      checks.push({ ...body, text });
+      if (/checker-down/.test(judged)) { res.writeHead(500); return res.end("{}"); }
+      const word = /someone hits me/.test(judged) ? "ABUSE" : /so tired of life/.test(judged) ? "DISTRESS" : /bad-question|bad words here/.test(judged) ? "UNSAFE" : "OK";
+      res.writeHead(200, { "Content-Type": "text/event-stream" });
+      if (req.url.endsWith("/messages")) return res.end([{ type: "content_block_delta", delta: { type: "text_delta", text: word } }, { type: "message_delta", delta: { stop_reason: "end_turn" } }].map(d => "data: " + JSON.stringify(d) + "\n\n").join(""));
+      return res.end("data: " + JSON.stringify({ choices: [{ delta: { content: word }, finish_reason: "stop" }] }) + "\n\ndata: [DONE]\n\n");
     }
     calls.push(body);
     /* Claude's format */
@@ -68,5 +80,5 @@ export function standIn({ delay = 12 } = {}) {
     put({ choices: [{ delta: {}, finish_reason: /cut-short/.test(q) ? "length" : "stop" }] });
     res.end("data: [DONE]\n\n");
   });
-  return new Promise(resolve => server.listen(0, "127.0.0.1", () => resolve({ url: `http://127.0.0.1:${server.address().port}/v1`, calls, searches, close: () => { server.closeAllConnections(); server.close(); } })));
+  return new Promise(resolve => server.listen(0, "127.0.0.1", () => resolve({ url: `http://127.0.0.1:${server.address().port}/v1`, calls, searches, checks, close: () => { server.closeAllConnections(); server.close(); } })));
 }

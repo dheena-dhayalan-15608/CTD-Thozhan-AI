@@ -4,7 +4,7 @@
    also sets a site-wide daily limit when none is given. */
 const { ModelError, sseData, streamWithFallback } = require("./provider");
 
-const MODEL = "claude-sonnet-5-6", FALLBACK = "claude-haiku-5-5";
+const MODEL = "claude-sonnet-5-6", FALLBACK = "claude-haiku-5-5", CHECKER = "claude-haiku-5-5";
 /* claude-sonnet-5-6 -> Claude Sonnet 5.6 */
 const nice = id => id.replace(/^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/, (_, name, a, b) => `Claude ${name[0].toUpperCase()}${name.slice(1)} ${a}${b ? "." + b : ""}`);
 
@@ -13,14 +13,15 @@ function createClaude(env, { fetchImpl = fetch, log = console } = {}) {
   const main = env.AMEN_CLAUDE_MODEL || MODEL, spare = env.AMEN_CLAUDE_FALLBACK || FALLBACK;
   const models = [...new Set([main, spare === "none" ? "" : spare].filter(Boolean))];
 
-  async function open(model, messages, signal) {
+  async function open(model, messages, signal, quick) {
     const res = await fetchImpl(url, {
       method: "POST", signal,
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + env.AMEN_CLAUDE_API_KEY, "anthropic-version": "2026-10-21" },
       /* No temperature: current models refuse it. Low effort keeps answers inside Catalyst's 30 seconds. Thinking
          counts towards max_tokens, so there is more room here than an answer needs. */
       body: JSON.stringify({
-        model, stream: true, max_tokens: Number(env.AMEN_CLAUDE_MAX_TOKENS) || 3000, output_config: { effort: env.AMEN_CLAUDE_EFFORT || "low" },
+        model, stream: true,
+        ...(quick ? { max_tokens: 20, thinking: { type: "disabled" }, output_config: { effort: "low" } } : { max_tokens: Number(env.AMEN_CLAUDE_MAX_TOKENS) || 3000, output_config: { effort: env.AMEN_CLAUDE_EFFORT || "low" } }),
         system: messages.filter(m => m.role === "system").map(m => m.content).join("\n\n"), messages: messages.filter(m => m.role !== "system")
       })
     });
@@ -33,8 +34,8 @@ function createClaude(env, { fetchImpl = fetch, log = console } = {}) {
     throw new ModelError("model_down", "Claude could not answer.");
   }
 
-  async function* read(model, messages, signal) {
-    const res = await open(model, messages, signal);
+  const reader = quick => async function* (model, messages, signal) {
+    const res = await open(model, messages, signal, quick);
     let finish = "";
     for await (const d of sseData(res.body)) {
       if (d.type === "error") throw new ModelError(/overloaded|rate_limit/.test(d.error && d.error.type) ? "busy" : "model_down", "Claude stopped.");
@@ -45,9 +46,11 @@ function createClaude(env, { fetchImpl = fetch, log = console } = {}) {
     if (finish === "refusal") throw new ModelError("declined", "Claude declined this question.");
     if (!finish) throw new ModelError("model_down", "The connection to Claude broke.");
     yield { finish: finish === "max_tokens" || finish === "model_context_window_exceeded" ? "length" : "stop" };
-  }
+  };
 
-  return { ready: !!env.AMEN_CLAUDE_API_KEY, base: nice(main), host: "Anthropic", maker: "Anthropic", stream: streamWithFallback({ models, read, log }) };
+  return { ready: !!env.AMEN_CLAUDE_API_KEY, base: nice(main), host: "Anthropic", maker: "Anthropic", stream: streamWithFallback({ models, read: reader(false), log }),
+    /* one-word checks (guard.js). Haiku can answer without thinking first; Sonnet cannot, so the model is fixed. */
+    quick: streamWithFallback({ models: [CHECKER], read: reader(true), log }) };
 }
 
 module.exports = { createClaude, nice };

@@ -4,7 +4,7 @@ const catalyst = require("zcatalyst-sdk-node");
 const { createApp } = require("./app");
 const lessons = require("./data/lessons.json");
 
-const TABLE = "AmenChats";
+const TABLE = "AmenChats", REPORTS = "AmenReports";
 const safe = v => String(v || "").replace(/[^0-9A-Za-z_-]/g, "");
 
 function services(req) {
@@ -33,6 +33,7 @@ function services(req) {
       insert: rows => table().insertRows(rows),
       remove: ids => table().deleteRows(ids)
     },
+    reports: { insert: rows => db().datastore().table(REPORTS).insertRows(rows) },
     /* Catalyst's own model. The Java and Python SDKs have a call for this (askLlm); the Node SDK 3.4.0 has only
        predict(), which reaches the same address. NOT CONFIRMED on a live endpoint: compare { prompt } with the
        sample request on the endpoint's page in the QuickML console. */

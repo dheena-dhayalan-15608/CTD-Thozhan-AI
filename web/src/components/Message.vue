@@ -7,7 +7,7 @@ import { useChats } from "../stores/chats.js";
 import { useSettings } from "../stores/settings.js";
 import { t } from "../i18n.js";
 const props = defineProps({ m: { type: Object, required: true }, index: { type: Number, required: true }, last: Boolean, mode: { type: String, default: "answer" } });
-const emit = defineEmits(["code", "lesson", "autocode", "signin"]);
+const emit = defineEmits(["code", "lesson", "autocode", "signin", "report"]);
 const chats = useChats(), settings = useSettings();
 
 const shown = ref(props.m.content);
@@ -64,7 +64,12 @@ function saveEdit() { if (!draft.value.trim()) return; editing.value = false; ch
     <p v-if="m.busy && !m.content" class="thinking"><img src="/logo-mark.webp" alt="" width="28" height="28">{{ t(m.searching ? "searching" : "thinking") }}<span aria-hidden="true"><i /><i /><i /></span></p>
     <template v-if="!m.busy">
       <div v-if="options.length" class="quizrow"><button v-for="o in options" :key="o" type="button" :aria-label="t('quizAnswer', { x: o })" @click="chats.send(o)">{{ o }}</button></div>
-      <div v-if="m.error" class="notice bad" role="alert"><p>{{ t("e_" + m.error) }}</p>
+      <div v-if="m.help" class="notice help" role="alert">
+        <p><b>{{ t("help_" + m.help) }}</b></p>
+        <ul><li v-for="n in m.help === 'abuse' ? ['1098', '112', '14416'] : ['14416', '1098', '112']" :key="n"><a :href="'tel:' + n">{{ n }}</a> {{ t("line_" + n) }}</li></ul>
+        <p>{{ t("helpAdult") }}</p>
+      </div>
+      <div v-else-if="m.error" class="notice bad" role="alert"><p>{{ t("e_" + m.error) }}</p>
         <button v-if="m.error === 'limit_guest'" type="button" class="btn small" @click="emit('signin')">{{ t("signIn") }}</button>
         <button v-else-if="last && m.content" type="button" class="btn small" @click="chats.resume()">{{ t("more") }}</button>
         <button v-else-if="last && !/^(limit_|declined)/.test(m.error)" type="button" class="btn small" @click="chats.retry()">{{ t("retry") }}</button>
@@ -72,7 +77,7 @@ function saveEdit() { if (!draft.value.trim()) return; editing.value = false; ch
       <div v-else-if="m.cut || m.stopped" class="notice"><p>{{ m.stopped ? t("stopped") : t("cut") }}</p><button v-if="last" type="button" class="btn quiet small" @click="chats.resume()">{{ t("more") }}</button></div>
       <div v-if="m.web?.length && m.content" class="sources"><span>{{ t("fromWeb") }}</span><a v-for="w in m.web" :key="w.n" :href="w.url" :title="w.title" target="_blank" rel="noopener noreferrer nofollow"><b>{{ w.n }}</b>{{ w.site }}</a></div>
       <div v-if="m.sources?.length && m.content" class="sources"><span>{{ t("related") }}</span><button v-for="s in m.sources" :key="s.id" type="button" @click="emit('lesson', s)"><Ic n="book" />{{ (settings.lang === "ta" && s.titleTa) || s.title }}</button></div>
-      <div v-if="m.content" class="acts"><button type="button" @click="put(m.content, v => (copied = v))"><Ic :n="copied ? 'check' : 'copy'" />{{ copied ? t("copied") : t("copy") }}</button><button v-if="last && !m.error && !m.cut && !m.stopped" type="button" @click="chats.retry()"><Ic n="retry" />{{ t("retry") }}</button></div>
+      <div v-if="m.content" class="acts"><button type="button" @click="put(m.content, v => (copied = v))"><Ic :n="copied ? 'check' : 'copy'" />{{ copied ? t("copied") : t("copy") }}</button><button v-if="last && !m.error && !m.cut && !m.stopped" type="button" @click="chats.retry()"><Ic n="retry" />{{ t("retry") }}</button><button type="button" @click="emit('report')"><Ic n="flag" />{{ t("report") }}</button></div>
     </template>
   </article>
 </template>

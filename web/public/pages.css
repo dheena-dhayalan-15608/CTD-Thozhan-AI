@@ -1,0 +1,11 @@
+:root{color-scheme:light dark;--bg:#DCD8D1;--ink:#2F3533;--muted:#4F5854;--line:rgba(47,53,51,.25);--accent:#1E6B60}
+@media (prefers-color-scheme:dark){:root{--bg:#1C2422;--ink:#ECE6DA;--muted:#AEB8B2;--line:rgba(236,230,218,.2);--accent:#8FDCC0}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1.125rem/1.65 "Mukta Malar",system-ui,sans-serif}
+main{max-width:44rem;margin:0 auto;padding:2rem 1.2rem 4rem}
+h1,h2{font-family:"Anek Tamil","Mukta Malar",system-ui,sans-serif;line-height:1.25}
+h1{font-size:2rem;margin:1.2rem 0 .4rem}h2{font-size:1.25rem;margin:1.8rem 0 .3rem}
+p,ul{margin:.5rem 0}ul{padding-left:1.4rem}li{margin:.35rem 0}
+a{color:var(--accent)}nav{display:flex;flex-wrap:wrap;gap:.3rem 1.2rem}
+section+section{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--line)}
+.date{color:var(--muted)}

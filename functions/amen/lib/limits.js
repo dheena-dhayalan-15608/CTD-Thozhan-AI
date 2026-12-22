@@ -30,12 +30,18 @@ function createLimits(env, { log = console, now = () => Date.now() } = {}) {
     return max - n - 1;
   }
 
+  const person = (uid, ip) => (uid ? "u" + uid : "g" + crypto.createHash("sha256").update(String(env.AMEN_SALT || "ctd-amen") + "|" + (ip || "unknown")).digest("hex").slice(0, 16));
+
   return {
     guest, member,
+    /** Reports are few for a real learner; more than 20 a day from one place is someone filling the table. */
+    async report(counter, { uid, ip }) {
+      if (await bump(counter, `amen:${day()}:r:${person(uid, ip)}`, 20) < 0) throw new Refusal(429, "limit_member", "Too many reports today.");
+    },
     /** Counts one question. Returns how many are left today, or refuses. */
     async take(counter, { uid, ip, continuing }) {
       const max = uid ? member : guest;
-      const who = uid ? "u" + uid : "g" + crypto.createHash("sha256").update(String(env.AMEN_SALT || "ctd-amen") + "|" + (ip || "unknown")).digest("hex").slice(0, 16);
+      const who = person(uid, ip);
       /* finishing a cut-off answer is not a new question, but it cannot be free without end */
       if (continuing) {
         if (await bump(counter, `amen:${day()}:c:${who}`, max * 3) < 0) throw new Refusal(429, uid ? "limit_member" : "limit_guest", "Daily limit reached.");

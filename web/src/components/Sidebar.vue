@@ -44,7 +44,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", away));
       </section>
     </nav>
     <div class="side-foot">
-      <button type="button" class="who" @click="emit('dialog', { kind: 'account' })"><span class="face" aria-hidden="true"><template v-if="account.user">{{ (account.user.name || account.user.email || "?").slice(0, 1).toUpperCase() }}</template><Ic v-else n="user" /></span><span class="who-name">{{ account.user ? account.user.name || account.user.email : t("signIn") }}</span></button>
+      <button type="button" class="who" @click="emit('dialog', { kind: 'account' })"><span class="face" aria-hidden="true"><template v-if="account.user">{{ (account.user.name || account.user.email || "?").slice(0, 1).toUpperCase() }}</template><Ic v-else n="user" /></span><span class="who-name">{{ account.user ? account.user.name || account.user.email : t(settings.age === "adult" ? "signIn" : "mine") }}</span></button>
       <button type="button" class="iconbtn" :aria-label="t('about')" :title="t('about')" @click="emit('dialog', { kind: 'about' })"><Ic n="info" /></button>
       <button type="button" class="iconbtn" :aria-label="t('theme')" :title="t('theme')" @click="settings.toggleTheme()"><Ic :n="settings.theme === 'dark' ? 'sun' : 'moon'" /></button>
       <button type="button" class="langbtn" :lang="settings.lang === 'ta' ? 'en' : 'ta'" @click="settings.chooseLang(settings.lang === 'ta' ? 'en' : 'ta')">{{ t("language") }}</button>
