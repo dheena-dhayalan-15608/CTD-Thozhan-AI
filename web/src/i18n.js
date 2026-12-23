@@ -3,7 +3,9 @@
 import { ref } from "vue";
 
 const EN = {
-  brand: "CTD Thozhan AI", newChat: "New chat", chats: "Your chats", noChats: "Your chats will appear here.", search: "Search chats", noMatch: "No chat matches that.",
+  brand: "CTD Thozhan AI", newChat: "New chat", newProject: "New project", projects: "Projects", projectWhat: "A project keeps chats on one topic together.", projectName: "Project name", projectExample: "For example, Class 10 Science", create: "Create",
+  chatIn: "New chat in {name}", projectOptions: "Options for project {name}", projectEmpty: "No chats here yet.", moveTo: "Move to a project", noProject: "No project", leaveProject: "Leave", deleteProject: "Delete this project?", deleteProjectText: "“{name}” will be deleted. Its chats stay in your list.", doodles: "Drawings in the background",
+  chats: "Your chats", noChats: "Your chats will appear here.", search: "Search chats", noMatch: "No chat matches that.",
   today: "Today", yesterday: "Yesterday", week: "Last 7 days", older: "Older",
   openMenu: "Open the menu", closeMenu: "Close the menu", chatOptions: "Options for {title}", rename: "Rename", remove: "Delete",
   hello: "Vanakkam", helloName: "Vanakkam, {name}", ask: "What are you learning today?",
@@ -46,7 +48,9 @@ const EN = {
 };
 
 const TA = {
-  brand: "சி.டி.டி தோழன் AI", newChat: "புதிய உரையாடல்", chats: "உங்கள் உரையாடல்கள்", noChats: "உங்கள் உரையாடல்கள் இங்கே தோன்றும்.", search: "உரையாடல்களில் தேடு", noMatch: "பொருந்தும் உரையாடல் இல்லை.",
+  brand: "சி.டி.டி தோழன் AI", newChat: "புதிய உரையாடல்", newProject: "புதிய திட்டம்", projects: "திட்டங்கள்", projectWhat: "ஒரே தலைப்பிலான உரையாடல்களைத் திட்டம் ஒன்றாக வைத்திருக்கும்.", projectName: "திட்டத்தின் பெயர்", projectExample: "உதாரணம்: 10-ஆம் வகுப்பு அறிவியல்", create: "உருவாக்கு",
+  chatIn: "{name}: புதிய உரையாடல்", projectOptions: "{name} திட்டம்: விருப்பங்கள்", projectEmpty: "இங்கே இன்னும் உரையாடல் இல்லை.", moveTo: "திட்டத்துக்கு நகர்த்து", noProject: "திட்டம் எதுவும் இல்லை", leaveProject: "வெளியேறு", deleteProject: "இந்தத் திட்டத்தை நீக்கவா?", deleteProjectText: "“{name}” நீக்கப்படும். அதன் உரையாடல்கள் உங்கள் பட்டியலில் இருக்கும்.", doodles: "பின்னணி ஓவியங்கள்",
+  chats: "உங்கள் உரையாடல்கள்", noChats: "உங்கள் உரையாடல்கள் இங்கே தோன்றும்.", search: "உரையாடல்களில் தேடு", noMatch: "பொருந்தும் உரையாடல் இல்லை.",
   today: "இன்று", yesterday: "நேற்று", week: "கடந்த 7 நாட்கள்", older: "பழையவை",
   openMenu: "மெனுவைத் திற", closeMenu: "மெனுவை மூடு", chatOptions: "{title}: விருப்பங்கள்", rename: "பெயர் மாற்று", remove: "நீக்கு",
   hello: "வணக்கம்", helloName: "வணக்கம், {name}", ask: "இன்று என்ன கற்கிறீர்கள்?",

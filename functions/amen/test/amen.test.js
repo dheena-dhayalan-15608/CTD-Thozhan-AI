@@ -199,6 +199,26 @@ test("Tanglish is noticed, and answered in Tamil script", using({}, async s => {
   assert.ok(!/THIS QUESTION IS IN TANGLISH/.test(await prompt("What is a loop?")));
 }));
 
+test("projects are kept in the account, apart from the chats, and a newer copy is never lost", using({}, async s => {
+  const doc = (updated, more = {}) => ({ age: "adult", updated, projects: [{ id: "project-1", name: "Class 10 அறிவியல் 🚀" }], chats: { "chat-0001": "project-1" }, ...more });
+  const put = async (body, user = "ravi") => (await s.call("PUT", "/projects", body, user));
+  const get = async user => (await (await s.call("GET", "/projects", undefined, user)).json()).saved;
+  assert.equal((await s.call("GET", "/projects")).status, 401);
+  assert.equal(await get("ravi"), null);
+  assert.deepEqual(await (await put(doc(100))).json(), { saved: true });
+  assert.deepEqual(await get("ravi"), { updated: 100, projects: doc(1).projects, chats: doc(1).chats });
+  assert.equal(await get("mala"), null);
+  const old = await (await put(doc(50, { projects: [] }))).json();
+  assert.equal(old.saved, false);
+  assert.equal(old.doc.projects.length, 1);
+  assert.deepEqual((await (await s.call("GET", "/chats", undefined, "ravi")).json()).chats, [], "projects must not show up as a chat");
+  assert.equal((await put({ ...doc(200), age: "minor" })).status, 403);
+  for (const bad of [{ projects: "x" }, { projects: [{ id: "' OR 1", name: "x" }] }, { projects: [{ id: "project-1", name: " " }] }, { projects: Array(51).fill({ id: "project-1", name: "x" }) }, { updated: 0 }]) assert.equal((await put(doc(300, bad))).status, 400);
+  assert.deepEqual((await put(doc(400, { chats: { "chat-0001": "gone-0001", "bad id": "project-1" } })), await get("ravi")).chats, {}, "links to nothing are dropped");
+  await s.call("DELETE", "/chats", undefined, "ravi");
+  assert.equal(await get("ravi"), null);
+}));
+
 test("every mistake in the learner's code is to be named, not only the first", () => {
   assert.match(systemPrompt({}), /explain every change you made/);
   assert.match(systemPrompt({ mode: "debug" }), /name each mistake/);

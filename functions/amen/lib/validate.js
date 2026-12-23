@@ -96,4 +96,21 @@ function savedChat(id, body) {
   return chat;
 }
 
-module.exports = { Refusal, chatRequest, trimHistory, chatId, savedChat, report };
+/** The learner's projects: named groups of chats. chats says which project each chat is in. */
+function savedProjects(body) {
+  const b = body && typeof body === "object" ? body : {}, bad = m => { throw new Refusal(400, "bad_request", m); };
+  if (b.age !== "adult") throw new Refusal(403, "adults_only", "Only learners aged 18 or over can save projects to an account.");
+  const updated = Number(b.updated);
+  if (!Number.isSafeInteger(updated) || updated <= 0 || updated > Date.now() + 86400000) bad("The projects have no valid time.");
+  if (!Array.isArray(b.projects) || b.projects.length > 50) bad("The projects are not in the right form.");
+  const projects = b.projects.map(p => {
+    const name = String(p?.name || "").trim().slice(0, 60);
+    if (!name) bad("A project has no name.");
+    return { id: chatId(p.id), name };
+  });
+  const ids = new Set(projects.map(p => p.id));
+  const chats = Object.fromEntries(Object.entries(b.chats && typeof b.chats === "object" ? b.chats : {}).filter(([c, p]) => CHAT_ID.test(c) && ids.has(p)).slice(0, 300));
+  return { updated, projects, chats };
+}
+
+module.exports = { savedProjects, Refusal, chatRequest, trimHistory, chatId, savedChat, report };

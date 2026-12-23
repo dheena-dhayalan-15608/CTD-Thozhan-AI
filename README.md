@@ -20,10 +20,11 @@ Amen is **not a model trained from scratch**. It is an existing model (Qwen 3.8 
 | Deciding when to search the web, and searching | `functions/amen/lib/web.js` |
 | Checking questions and answers, spotting danger, removing private details | `functions/amen/lib/guard.js` |
 | Daily question limits | `functions/amen/lib/limits.js` |
-| Saved chats for signed-in learners | `functions/amen/lib/chats.js` |
+| Saved chats and projects for signed-in learners | `functions/amen/lib/chats.js` |
 | The routes, and the Catalyst wiring | `functions/amen/app.js`, `functions/amen/index.js` |
 | The page (Vue 3, Vite, Pinia) | `web/` |
 | Colours and fonts, taken from the portfolio | top of `web/src/styles/main.css` |
+| The drawings behind the page: CTD's own, one tile that repeats (Tamil letters from Baloo Thambi 2, SIL Open Font License) | `web/public/doodles.svg` |
 | All words on the page, English and Tamil | `web/src/i18n.js` |
 
 ## Try it on your computer

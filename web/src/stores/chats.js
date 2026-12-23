@@ -1,6 +1,7 @@
 /* The chats: asking Amen, keeping them in this browser and, for signed-in learners, in their account.
    Every chat is written to the browser first, so nothing is lost when the network is. A chat that still has to
-   reach the account is marked `dirty`; deletions still to be passed on are kept in `gone`. */
+   reach the account is marked `dirty`; deletions still to be passed on are kept in `gone`.
+   A project is a named group of chats: a chat in one has its id in `project`. */
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import { request, streamChat, ApiError } from "../api.js";
@@ -16,6 +17,8 @@ const titleOf = text => { const line = text.trim().split("\n")[0].trim(); return
 export const useChats = defineStore("chats", () => {
   const settings = useSettings();
   const list = ref([]), gone = ref([]), currentId = ref(""), draftMode = ref("answer"), web = ref(false);   // web: the learner asked for a web search
+  const projects = ref([]), draftProject = ref("");      // [{ id, name }], and the project the next new chat belongs to
+  let at = { updated: 0, base: 0, dirty: false };        // when the projects changed here, the account's copy last seen, still to send?
   const live = ref(null);            // the answer being written: { chatId, stop }
   const left = ref(null), sync = ref(""), full = ref(false), opening = ref(""), openFailed = ref("");
   const owner = computed(() => account.user?.id || "");
@@ -28,7 +31,7 @@ export const useChats = defineStore("chats", () => {
 
   function save() {
     try {
-      localStorage.setItem(key(), JSON.stringify({ chats: list.value, gone: gone.value }));
+      localStorage.setItem(key(), JSON.stringify({ chats: list.value, gone: gone.value, projects: projects.value, projectsAt: at }));
       full.value = false;
     } catch (e) { full.value = e?.name === "QuotaExceededError"; }
   }
@@ -41,6 +44,9 @@ export const useChats = defineStore("chats", () => {
     for (const c of d.chats) for (const m of c.messages || []) if (m.busy) { delete m.busy; delete m.searching; m.cut = true; }
     list.value = d.chats.filter(c => c && c.id);
     gone.value = d.gone || [];
+    projects.value = Array.isArray(d.projects) ? d.projects.filter(p => p && p.id && p.name) : [];
+    at = { updated: 0, base: 0, dirty: false, ...d.projectsAt };
+    draftProject.value = "";
     guestChats.value = owner.value ? (read(KEY)?.chats.length || 0) : 0;
     if (owner.value) pull();
   }
@@ -75,9 +81,59 @@ export const useChats = defineStore("chats", () => {
         } else { c.synced = true; if (c.updated === sent) c.dirty = false; }
       } catch { ok = false; }
     }
+    if (at.dirty) {
+      const sent = at.updated;
+      try {
+        const r = await request("PUT", "/projects", { age: settings.age, updated: sent, projects: projects.value, chats: Object.fromEntries(list.value.filter(c => c.project).map(c => [c.id, c.project])) });
+        if (owner.value !== who) return;
+        if (r.saved === false) { joinProjects(r.doc); pushSoon(); } else { at.base = sent; if (at.updated === sent) at.dirty = false; }
+      } catch (e) { if (e?.status !== 404) ok = false; }
+    }
     save();
     sync.value = ok ? "ok" : "bad";
   }
+  /** Projects changed here and on another device: keep both. */
+  function joinProjects(doc) {
+    projects.value = [...doc.projects, ...projects.value.filter(p => !doc.projects.some(q => q.id === p.id))].slice(0, 50);
+    for (const c of list.value) if (!c.project && doc.chats[c.id]) c.project = doc.chats[c.id];
+    at = { updated: Math.max(Date.now(), doc.updated + 1), base: doc.updated, dirty: true };
+  }
+  async function pullProjects() {
+    let doc;
+    try { doc = (await request("GET", "/projects")).saved; } catch { return; }
+    if (!doc) { if (projects.value.length) at.dirty = true; }
+    else if (at.dirty) { if (doc.updated !== at.base) joinProjects(doc); }
+    else {
+      projects.value = doc.projects;
+      for (const c of list.value) if (doc.chats[c.id]) c.project = doc.chats[c.id]; else delete c.project;
+      at = { updated: doc.updated, base: doc.updated, dirty: false };
+    }
+  }
+  function touchProjects() { at.updated = Math.max(Date.now(), at.updated + 1); at.dirty = !!owner.value; save(); pushSoon(); }
+  function addProject(name) {
+    name = name.trim().slice(0, 60);
+    if (!name || projects.value.length >= 50) return "";
+    const id = newId();
+    projects.value.push({ id, name });
+    touchProjects();
+    return id;
+  }
+  function renameProject(id, name) { const p = projects.value.find(x => x.id === id); if (p && name.trim()) { p.name = name.trim().slice(0, 60); touchProjects(); } }
+  /** The chats of a deleted project stay, outside any project. */
+  function removeProject(id) {
+    projects.value = projects.value.filter(p => p.id !== id);
+    for (const c of list.value) if (c.project === id) delete c.project;
+    if (draftProject.value === id) draftProject.value = "";
+    touchProjects();
+  }
+  function moveChat(chatId, projectId) {
+    const c = list.value.find(x => x.id === chatId);
+    if (!c) return;
+    if (projects.value.some(p => p.id === projectId)) c.project = projectId; else delete c.project;
+    touchProjects();
+  }
+  const project = computed(() => projects.value.find(p => p.id === (current.value ? current.value.project : draftProject.value)) || null);
+
   async function pull() {
     const who = owner.value;
     sync.value = "busy";
@@ -92,6 +148,8 @@ export const useChats = defineStore("chats", () => {
       if (!c) list.value.push({ id: r.id, title: r.title, updated: r.updated, mode: "answer", messages: null, synced: true });
       else if (!c.dirty && r.updated > c.updated) Object.assign(c, { title: r.title, updated: r.updated, messages: null });
     }
+    await pullProjects();
+    if (owner.value !== who) return;
     save();
     if (currentId.value) open(currentId.value);
     await push();
@@ -108,7 +166,7 @@ export const useChats = defineStore("chats", () => {
     catch { if (currentId.value === id) openFailed.value = id; }
     finally { if (opening.value === id) opening.value = ""; }
   }
-  function startNew() { currentId.value = ""; draftMode.value = "answer"; web.value = false; openFailed.value = ""; }
+  function startNew(projectId = "") { currentId.value = ""; draftProject.value = projectId; draftMode.value = "answer"; web.value = false; openFailed.value = ""; }
   function rename(id, title) { const c = list.value.find(x => x.id === id); if (c && c.messages && title.trim()) { c.title = title.trim().slice(0, 120); touch(c); } }
   function remove(id) {
     if (live.value?.chatId === id) stop();
@@ -122,12 +180,15 @@ export const useChats = defineStore("chats", () => {
     clearTimeout(timer);
     await pushing;
     if (owner.value) await request("DELETE", "/chats");
-    list.value = []; gone.value = [];
+    list.value = []; gone.value = []; projects.value = [];
+    at = { updated: 0, base: 0, dirty: false };
     startNew(); save();
   }
   function importGuest() {
     const have = new Set(list.value.map(c => c.id));
-    for (const c of read(KEY)?.chats || []) if (c.messages && !have.has(c.id)) list.value.push({ ...c, dirty: true, synced: false });
+    const guest = read(KEY), extra = (guest?.projects || []).filter(p => !projects.value.some(q => q.id === p.id));
+    if (extra.length) { projects.value.push(...extra); touchProjects(); }
+    for (const c of guest?.chats || []) if (c.messages && !have.has(c.id)) list.value.push({ ...c, dirty: true, synced: false });
     save();
     try { localStorage.removeItem(KEY); } catch { /* storage blocked */ }
     guestChats.value = 0;
@@ -193,7 +254,8 @@ export const useChats = defineStore("chats", () => {
     let chat = current.value;
     if (chat && !chat.messages) return false;
     if (!chat) {
-      list.value.push({ id: newId(), title: titleOf(text), mode: draftMode.value, updated: Date.now(), messages: [] });
+      list.value.push({ id: newId(), title: titleOf(text), mode: draftMode.value, updated: Date.now(), messages: [], ...(project.value ? { project: project.value.id } : {}) });
+      if (draftProject.value) touchProjects();
       chat = list.value[list.value.length - 1];
       currentId.value = chat.id;
     }
@@ -218,5 +280,5 @@ export const useChats = defineStore("chats", () => {
   }
   function resume() { const chat = current.value, m = chat?.messages?.[chat.messages.length - 1]; if (m?.role === "assistant") answer(chat, { resume: m }); }
 
-  return { list, sorted, current, currentId, mode, web, live, left, sync, full, opening, openFailed, guestChats, load, open, startNew, rename, remove, removeAll, importGuest, leave, stop, send, retry, edit, resume };
+  return { list, sorted, projects, project, addProject, renameProject, removeProject, moveChat, current, currentId, mode, web, live, left, sync, full, opening, openFailed, guestChats, load, open, startNew, rename, remove, removeAll, importGuest, leave, stop, send, retry, edit, resume };
 });

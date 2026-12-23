@@ -3,7 +3,7 @@
    comes in through `services`, so the same app runs on Catalyst, on a laptop and in tests. */
 const express = require("express");
 const { systemPrompt, isTanglish } = require("./lib/persona");
-const { chatRequest, chatId, savedChat, report, Refusal } = require("./lib/validate");
+const { chatRequest, chatId, savedChat, savedProjects, report, Refusal } = require("./lib/validate");
 const { createSearch } = require("./lib/lessons");
 const { createLimits } = require("./lib/limits");
 const { createProvider, onGroq, ModelError } = require("./lib/provider");
@@ -134,6 +134,8 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
     res.json({ ok: true });
   }));
 
+  app.get("/projects", signedIn(async (req, res, chats, uid) => res.json({ saved: await chats.projects(uid) })));
+  app.put("/projects", signedIn(async (req, res, chats, uid) => res.json(await chats.saveProjects(uid, savedProjects(req.body)))));
   app.get("/chats", signedIn(async (req, res, chats, uid) => res.json({ chats: await chats.list(uid) })));
   app.get("/chats/:id", signedIn(async (req, res, chats, uid) => res.json({ chat: await chats.load(uid, chatId(req.params.id)) })));
   app.put("/chats/:id", signedIn(async (req, res, chats, uid) => res.json(await chats.save(uid, savedChat(req.params.id, req.body)))));

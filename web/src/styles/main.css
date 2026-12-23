@@ -23,6 +23,15 @@
   --code-bg:#141B19;--c-key:#E9A6D2;--c-str:#8FDCC0;--c-num:#F2C85B;--c-com:#8C9893;--c-fn:#8FB8FF;--shadow:0 12px 34px -12px rgba(0,0,0,.7);
 }}
 *,*::before,*::after{box-sizing:border-box}
+/* CTD's own drawings, repeated over the whole page in the ink of the theme. They are faint, and fainter behind a
+   chat, so that words stay easy to read. The button with the kolam turns them off. */
+:root{--doodle:.1}:root[data-theme="dark"]{--doodle:.085}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--doodle:.085}}
+body::before,.side::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--ink);opacity:var(--doodle);-webkit-mask:url("/doodles.svg") 0 0/352px auto;mask:url("/doodles.svg") 0 0/352px auto}
+.side::before{display:none;position:absolute}
+body:has(.thread)::before{opacity:calc(var(--doodle)*.6)}
+:root[data-doodles="off"] body::before,:root[data-doodles="off"] .side::before{display:none}
+@media print,(prefers-contrast:more),(forced-colors:active){body::before,.side::before{display:none!important}}
 [hidden]{display:none!important}
 html,body,#app{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 1.125rem/1.62 var(--body);-webkit-font-smoothing:antialiased;overflow:hidden}
@@ -55,12 +64,28 @@ button:disabled{cursor:default;opacity:.45}
 .main{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;padding-right:env(safe-area-inset-right,0px)}
 .app:not(.side-open) .main{padding-left:env(safe-area-inset-left,0px)}
 
-.side{display:flex;flex-direction:column;min-height:0;background:var(--bg);border-right:1px solid var(--line);padding:calc(.6rem + env(safe-area-inset-top,0px)) .7rem calc(.6rem + env(safe-area-inset-bottom,0px)) calc(.7rem + env(safe-area-inset-left,0px))}
+.side{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line);padding:calc(.6rem + env(safe-area-inset-top,0px)) .7rem calc(.6rem + env(safe-area-inset-bottom,0px)) calc(.7rem + env(safe-area-inset-left,0px))}
 .side-top{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
 .brand{display:flex;align-items:center;gap:.6rem;font:650 1.2rem/1.2 var(--display);font-stretch:108%;min-width:0}
 .brand img,.welcome img{border-radius:24%;flex:none}
-.newchat{display:flex;align-items:center;gap:.6rem;min-height:2.75rem;margin:.8rem 0 .5rem;padding:0 .9rem;border-radius:999px;border:1.5px solid var(--line-strong);font:600 1rem var(--display)}
-.newchat:hover{border-color:var(--accent);background:var(--accent-soft)}
+.sidenew{display:flex;flex-direction:column;gap:.1rem;margin:.9rem 0 .7rem}
+.sidenew button{display:flex;align-items:center;gap:.85rem;min-height:2.85rem;padding:0 .7rem;border-radius:12px;font:600 1.06rem/1.25 var(--display)}
+.sidenew button:hover{background:var(--accent-soft)}
+.sidenew .ic{width:1.6rem;height:1.6rem}
+.si{stroke:var(--accent)}.si .b{stroke:var(--c-fn)}.si .c{fill:var(--bad);stroke:none}
+.doodlebtn .si{stroke:var(--muted)}.doodlebtn.on .si{stroke:var(--accent)}
+.projectrow .chatname{display:flex;align-items:center;gap:.45rem;padding-left:.45rem;font-weight:600}
+.projectrow .chatname span{overflow:hidden;text-overflow:ellipsis}
+.projectrow .chatname .ic{width:1rem;height:1rem;color:var(--muted);transition:transform .15s ease}.projectrow .ic.shut{transform:rotate(-90deg)}
+.projectrow.here .chatname{color:var(--accent)}
+.chatmore.add{width:2.1rem}.chatmore.add .ic{width:1.1rem;height:1.1rem;stroke-width:2}
+.chatlist .inproject{margin:0 0 .3rem 1rem;padding-left:.2rem;border-left:1px solid var(--line-strong)}
+.inproject .quiet{padding:.3rem .9rem .5rem}
+.inwhich{display:inline-flex;align-items:center;gap:.6rem;max-width:100%;margin:0 0 1rem;font-weight:600}
+.inwhich span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.inwhich .linkbtn{font-weight:400;min-height:2rem}
+.movelist{display:flex;flex-direction:column;border-top:1px solid var(--line);max-height:50vh;overflow-y:auto}
+.movelist button{display:flex;align-items:center;justify-content:space-between;gap:.6rem;min-height:2.9rem;padding:.3rem .6rem;border-bottom:1px solid var(--line)}
+.movelist button:hover{background:var(--accent-soft)}.movelist .ic{color:var(--accent)}
 .find{display:flex;align-items:center;gap:.5rem;padding:0 .8rem;border-radius:999px;color:var(--muted);background:var(--surface);margin-bottom:.4rem}
 .find .ic{width:1.05rem;height:1.05rem}
 .find:focus-within{outline:2px solid var(--accent)}
@@ -75,7 +100,7 @@ button:disabled{cursor:default;opacity:.45}
 .chatname{flex:1;min-width:0;min-height:2.6rem;padding:.3rem 0 .3rem .9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chatmore{width:2.5rem;height:2.6rem;display:grid;place-items:center;border-radius:12px;color:var(--muted)}
 .chatmore .ic{stroke-width:3}
-@media (hover:hover){.chatmore{opacity:0}.chatrow:hover .chatmore,.chatmore:focus-visible,.chatmore[aria-expanded="true"]{opacity:1}}
+@media (hover:hover){.chatmore{opacity:0}.projectrow .chatmore,.chatrow:hover .chatmore,.chatmore:focus-visible,.chatmore[aria-expanded="true"]{opacity:1}}
 .rowmenu{position:absolute;right:.2rem;top:2.5rem;z-index:5;min-width:10rem;padding:.35rem;border-radius:14px;background:var(--raised);border:1px solid var(--line);box-shadow:var(--shadow);font-weight:400}
 .rowmenu button{display:flex;align-items:center;gap:.6rem;width:100%;min-height:2.6rem;padding:0 .7rem;border-radius:10px}
 .rowmenu button:hover,.rowmenu button:focus-visible{background:var(--accent-soft)}
@@ -224,12 +249,13 @@ button:disabled{cursor:default;opacity:.45}
 @media (max-width:1179px){.panel{position:fixed;inset:0 0 0 auto;width:min(100vw,38rem);z-index:20;box-shadow:var(--shadow)}}
 @media (max-width:860px){
   .app.side-open{grid-template-columns:minmax(0,1fr)}
-  .side{position:fixed;inset:0 auto 0 0;width:min(20rem,86vw);z-index:15;box-shadow:var(--shadow)}
+  .side{position:fixed;isolation:isolate;background:var(--bg);inset:0 auto 0 0;width:min(20rem,86vw);z-index:15;box-shadow:var(--shadow)}
   .scrim{position:fixed;inset:0;z-index:14;background:rgba(10,16,14,.5)}
   .thread{padding-inline:.3rem}.dock{padding-inline:.7rem}
   .panel{width:100vw;border-left:0}
 }
 /* no room for the words beside a long mode name: the globe alone, with its name still read out */
+@media (max-width:860px){.side::before{display:block}}
 @media (max-width:560px){.webbtn{width:2.5rem;padding:0;justify-content:center}.webbtn span{display:none}.webbtn .ic{width:1.25rem;height:1.25rem}}
 @media (max-height:640px){.welcome img{display:none}.lede{margin-bottom:1rem}}
 
