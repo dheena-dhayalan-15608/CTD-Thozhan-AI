@@ -11,6 +11,8 @@ const MAX_MESSAGE = 8000;   // characters in one question
 const MAX_HISTORY = 14000;  // characters of the chat sent to the model
 const MAX_MESSAGES = 200;
 const MAX_FILES = 3;        // files with one question
+const SKILL_ID = /^[a-z][a-z0-9-]{1,29}$/;
+const MAX_SKILLS = 20, MAX_GUIDE = 2000;   // MAX_GUIDE is a size(): about 2,000 English letters or 400 Tamil ones
 const MAX_NOTES = 10, MAX_NOTE = 150, NOTES_SIZE = 3000;
 
 /* How much of the model's allowance a text uses, counted in English letters (about four to a token). Measured with
@@ -142,7 +144,7 @@ function savedChat(id, body) {
     if (HELP.includes(m.help)) out.help = m.help;
     return out;
   });
-  const chat = { id: chatId(id), title: String(b.title || "").slice(0, 120), mode: MODES.includes(b.mode) ? b.mode : "answer", ...(/^[a-z][a-z-]{1,29}$/.test(b.skill) ? { skill: b.skill } : {}), updated, messages };
+  const chat = { id: chatId(id), title: String(b.title || "").slice(0, 120), mode: MODES.includes(b.mode) ? b.mode : "answer", ...(SKILL_ID.test(b.skill) ? { skill: b.skill } : {}), updated, messages };
   if (JSON.stringify(chat).length > MAX_CHAT) throw new Refusal(413, "chat_full", "This chat is too long to save.");
   return chat;
 }
@@ -171,7 +173,24 @@ function savedMemory(body) {
   const updated = Number(b.updated);
   if (!Number.isSafeInteger(updated) || updated <= 0 || updated > Date.now() + 86400000) throw new Refusal(400, "bad_request", "The notes have no valid time.");
   if (!Array.isArray(b.notes) || b.notes.length > MAX_NOTES) throw new Refusal(400, "bad_request", "The notes are not in the right form.");
-  return { updated, on: b.on !== false, notes: b.notes.map(n => ({ id: chatId(n && n.id), text: String((n && n.text) || "").replace(/\s+/g, " ").trim().slice(0, MAX_NOTE) })).filter(n => n.text) };
+  return { updated, on: b.on !== false, off: (Array.isArray(b.off) ? b.off : []).filter(s => SKILL_ID.test(s)).slice(0, 40), notes: b.notes.map(n => ({ id: chatId(n && n.id), text: String((n && n.text) || "").replace(/\s+/g, " ").trim().slice(0, MAX_NOTE) })).filter(n => n.text) };
 }
 
-module.exports = { savedMemory, size, ROOM, FREE_ROOM, savedProjects, Refusal, chatRequest, trimHistory, chatId, savedChat, report };
+/** The owner's list of skills, for everyone. */
+function savedSkills(body) {
+  const b = body && typeof body === "object" ? body : {}, bad = m => { throw new Refusal(400, "bad_request", m); };
+  if (!Number.isSafeInteger(b.base) || b.base < 0) bad("The list has no valid time.");
+  if (!Array.isArray(b.skills) || b.skills.length > MAX_SKILLS) bad(`There can be ${MAX_SKILLS} skills at most.`);
+  const line = (v, max) => String(v || "").replace(/\s+/g, " ").trim().slice(0, max);
+  const skills = b.skills.map(s => {
+    const out = { id: String((s && s.id) || ""), name: line(s && s.name, 40), nameTa: line(s && s.nameTa, 60), about: line(s && s.about, 90), aboutTa: line(s && s.aboutTa, 120), on: !!s && s.on !== false, guide: String((s && s.guide) || "").replace(/\r\n?/g, "\n").trim() };
+    if (!SKILL_ID.test(out.id)) bad("A skill has no valid id.");
+    if (!out.name || !out.guide) bad("A skill needs a name and a guide.");
+    if (size(out.guide) > MAX_GUIDE) throw new Refusal(413, "too_long", "A guide is too long.");
+    return out;
+  });
+  if (new Set(skills.map(s => s.id)).size !== skills.length) bad("Two skills have the same id.");
+  return { base: b.base, skills };
+}
+
+module.exports = { savedSkills, SKILL_ID, MAX_GUIDE, savedMemory, size, ROOM, FREE_ROOM, savedProjects, Refusal, chatRequest, trimHistory, chatId, savedChat, report };

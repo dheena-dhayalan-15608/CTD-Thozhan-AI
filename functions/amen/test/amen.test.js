@@ -6,7 +6,7 @@ const { createApp } = require("../app");
 const { memoryCounter } = require("../lib/limits");
 const { createChats, memoryRows } = require("../lib/chats");
 const { trimHistory, chatRequest, size, FREE_ROOM } = require("../lib/validate");
-const { loadSkills, readSkill } = require("../lib/skills");
+const { loadSkills, readSkill, createSkills } = require("../lib/skills");
 const { hideThinking, createProvider } = require("../lib/provider");
 const { createSearch } = require("../lib/lessons");
 const { systemPrompt, isTanglish } = require("../lib/persona");
@@ -25,7 +25,7 @@ async function start({ env = {}, timeLimit, counter = memoryCounter(), delay = 0
   const model1 = askModel && ((key, prompt) => (/^You check messages/.test(prompt) ? Promise.resolve({ status: "success", result: [{ content: "OK" }] }) : askModel(key, prompt)));
   const app = createApp({
     env: { AMEN_BASE_URL: model.url, AMEN_API_KEY: "k", AMEN_MODEL: "one", AMEN_FALLBACK_MODEL: "two", ...(claude ? { AMEN_CLAUDE_API_KEY: "ck", AMEN_CLAUDE_URL: model.url } : {}), ...(search ? { EXA_API_KEY: "exa", EXA_URL: model.url + "/search" } : {}), ...env }, lessons, log: quiet, timeLimit,
-    services: req => ({ user: async () => (/^dev-(\w+)$/.exec(req.headers.authorization || "") || [])[1] || "", counter, rows, reports: { insert: async r => { reports.push(...r); } }, askModel: model1 })
+    services: req => ({ user: async () => (/^dev-(\w+)$/.exec(req.headers.authorization || "") || [])[1] || "", email: async () => { const n = (/^dev-(\w+)$/.exec(req.headers.authorization || "") || [])[1]; return n ? n + "@Example.com" : ""; }, counter, rows, reports: { insert: async r => { reports.push(...r); } }, askModel: model1 })
   });
   const server = http.createServer(app);
   await new Promise(r => server.listen(0, "127.0.0.1", r));
@@ -556,7 +556,7 @@ test("memory in the account: adults only, apart from chats, newest kept", using(
   assert.equal(s.rows.size, 0);
   assert.deepEqual(await (await s.call("GET", "/memory", null, "ravi")).json(), { saved: null });
   assert.deepEqual(await (await put({})).json(), { saved: true });
-  assert.deepEqual((await (await s.call("GET", "/memory", null, "ravi")).json()).saved, { updated: 1000, on: true, notes: [note] });
+  assert.deepEqual((await (await s.call("GET", "/memory", null, "ravi")).json()).saved, { updated: 1000, on: true, off: [], notes: [note] });
   assert.deepEqual((await (await s.call("GET", "/memory", null, "mala")).json()).saved, null);
   assert.deepEqual((await (await s.call("GET", "/chats", null, "ravi")).json()).chats, []);
   assert.equal((await s.call("GET", "/chats/_memory", null, "ravi")).status, 400);
@@ -568,7 +568,7 @@ test("skills: each one is well formed, is listed without its guide, and takes th
   const all = loadSkills();
   assert.ok(all.length >= 6 && all.every(k => k.name && /[\u0b80-\u0bff]/.test(k.nameTa) && k.about && /[\u0b80-\u0bff]/.test(k.aboutTa)));
   assert.throws(() => readSkill("a.md", "no heading"));
-  assert.throws(() => readSkill("a.md", `---\nname: A\nnameTa: அ\n---\n${"x".repeat(1300)}`));
+  assert.throws(() => readSkill("a.md", `---\nname: A\nnameTa: அ\n---\n${"x".repeat(2100)}`));
   const { can } = await (await s.call("GET", "/health")).json();
   assert.deepEqual(can.skills.map(k => k.id), all.map(k => k.id));
   assert.ok(!JSON.stringify(can).includes("Run exam practice"));
@@ -586,3 +586,81 @@ test("a saved chat keeps its skill and the text of its files", using({}, async s
   assert.equal(back.skill, "exam");
   assert.deepEqual(back.messages, [{ role: "user", content: "q", files: [{ name: "a b .pdf", part: "", text: "hello" }] }, { role: "assistant", content: "a" }]);
 }));
+
+/* ---------- the owner's skills ---------- */
+const skill = more => ({ id: "maths", name: "Maths drill", nameTa: "கணிதப் பயிற்சி", about: "Sums", aboutTa: "", guide: "Give one sum at a time.", on: true, ...more });
+
+test("only the owner can see the guides or change the skills", using({ env: { AMEN_OWNER: "Deenu@example.com, second@example.com" } }, async s => {
+  assert.equal((await s.call("GET", "/skills")).status, 401);
+  assert.deepEqual(await (await s.call("GET", "/skills", null, "ravi")).json(), { owner: false });
+  for (const [method, body] of [["PUT", { base: 0, skills: [skill()] }], ["DELETE"]]) {
+    assert.equal((await s.call(method, "/skills", body)).status, 401);
+    const r = await s.call(method, "/skills", body, "ravi");
+    assert.deepEqual([r.status, (await r.json()).error], [403, "not_owner"]);
+  }
+  assert.equal(s.rows.size, 0);
+  const d = await (await s.call("GET", "/skills", null, "deenu")).json();
+  assert.deepEqual([d.owner, d.original, d.updated, d.skills.length], [true, true, 0, loadSkills().length]);
+  assert.ok(d.skills.every(k => k.guide && k.on));
+}));
+
+test("the owner's change reaches everyone, and the originals can be restored", using({ env: { AMEN_OWNER: "deenu@example.com" } }, async s => {
+  const listed = async () => (await (await s.call("GET", "/health")).json()).can.skills;
+  const r = await (await s.call("PUT", "/skills", { base: 0, skills: [skill({ name: "  Maths \n drill " }), skill({ id: "hidden", on: false })] }, "deenu")).json();
+  assert.equal(r.saved, true);
+  assert.deepEqual(await listed(), [{ id: "maths", name: "Maths drill", nameTa: "கணிதப் பயிற்சி", about: "Sums", aboutTa: "" }]);
+  await s.ask("Fractions", { skill: "maths" }, "ravi");
+  assert.match(prompt(s), /SKILL: Maths drill\. Give one sum at a time\.\nThe rules above still hold/);
+  await s.ask("Fractions", { skill: "hidden", mode: "quiz" }, "ravi");
+  assert.match(prompt(s), /MODE: Quiz/);
+  /* it is not in anyone's chats, and nobody's "delete all" removes it */
+  await s.call("DELETE", "/chats", null, "deenu");
+  assert.deepEqual((await (await s.call("GET", "/chats", null, "deenu")).json()).chats, []);
+  assert.equal((await listed()).length, 1);
+  /* an old page cannot undo a newer change */
+  const old = await (await s.call("PUT", "/skills", { base: 0, skills: [] }, "deenu")).json();
+  assert.deepEqual([old.saved, old.doc.skills.length, old.doc.updated], [false, 2, r.doc.updated]);
+  assert.equal((await (await s.call("DELETE", "/skills", null, "deenu")).json()).doc.original, true);
+  assert.equal((await listed()).length, loadSkills().length);
+}));
+
+test("a skill that is not in the right form is refused", using({ env: { AMEN_OWNER: "deenu@example.com" } }, async s => {
+  const put = async skills => (await s.call("PUT", "/skills", { base: 0, skills }, "deenu")).status;
+  for (const bad of ["x", [null], [skill({ id: "A b" })], [skill({ name: " " })], [skill({ guide: "" })], [skill(), skill()], Array.from({ length: 21 }, (_, i) => skill({ id: "s" + i }))]) assert.equal(await put(bad), 400);
+  assert.equal(await put([skill({ guide: "x".repeat(2001) })]), 413);
+  assert.equal(await put([skill({ guide: "அ".repeat(401) })]), 413);
+  assert.equal(await put([skill({ guide: "அ".repeat(400) })]), 200);
+  assert.equal((await s.call("PUT", "/skills", { skills: [] }, "deenu")).status, 400);
+}));
+
+test("skills are read once a minute, and a broken Data Store does not stop the site", async () => {
+  let time = 1000, reads = 0, broken = false;
+  const rows = memoryRows(), counted = { ...rows, chat: (...a) => { reads++; if (broken) throw new Error("down"); return rows.chat(...a); } };
+  const book = createSkills({ log: quiet, now: () => time, originals: [skill()] });
+  broken = true;
+  assert.equal((await book.list(counted))[0].id, "maths");
+  broken = false; time += 11000;
+  await book.save(counted, { base: 0, skills: [skill({ id: "new" })] });
+  reads = 0;
+  for (let i = 0; i < 5; i++) assert.equal((await book.list(counted))[0].id, "new");
+  assert.equal(reads, 0);
+  time += 61000; broken = true;
+  assert.equal((await book.list(counted))[0].id, "new");
+});
+
+test("a learner's own on and off choices are kept with the memory notes", using({}, async s => {
+  await s.call("PUT", "/memory", { age: "adult", updated: 5, notes: [], off: ["exam", "Bad id", 5] }, "ravi");
+  assert.deepEqual((await (await s.call("GET", "/memory", null, "ravi")).json()).saved, { updated: 5, on: true, off: ["exam"], notes: [] });
+}));
+
+test("unless the settings say otherwise, the owner is CTD's own address and nobody else", async () => {
+  const { standIn } = await import("../../../dev/stand-in-model.mjs");
+  const model = await standIn(), rows = memoryRows();
+  for (const [email, owner] of [["dhayalan.deenu.prem@zohomail.in", true], ["Dhayalan.Deenu.Prem@Zohomail.in", true], ["dheena.dhayalan@example.com", false], ["x-dhayalan.deenu.prem@zohomail.in", false], ["dhayalan.deenu.prem@zohomail.in.example.com", false], ["", false]]) {
+    const server = http.createServer(createApp({ env: { AMEN_BASE_URL: model.url, AMEN_API_KEY: "k", AMEN_MODEL: "one" }, lessons, log: quiet, services: () => ({ user: async () => "1", email: async () => email, counter: memoryCounter(), rows }) }));
+    await new Promise(r => server.listen(0, "127.0.0.1", r));
+    assert.equal((await (await fetch(`http://127.0.0.1:${server.address().port}/skills`)).json()).owner, owner, email);
+    server.closeAllConnections(); server.close();
+  }
+  model.close();
+});

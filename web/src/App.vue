@@ -8,7 +8,7 @@ import AccountDialog from "./components/AccountDialog.vue";
 import SideIcon from "./components/SideIcon.vue";
 import Modal from "./components/Modal.vue";
 import AgeGate from "./components/AgeGate.vue";
-import MemoryDialog from "./components/MemoryDialog.vue";
+import SettingsDialog from "./components/SettingsDialog.vue";
 import ReportDialog from "./components/ReportDialog.vue";
 import Ic from "./components/Ic.vue";
 import { useChats } from "./stores/chats.js";
@@ -134,7 +134,7 @@ function onEsc() { if (dialog.value) return; if (drawer.value) setSide(false); e
 
     <AgeGate v-if="!settings.age" @done="begin" />
     <ReportDialog v-if="dialog?.kind === 'report'" :question="dialog.question" :answer="dialog.answer" @close="dialog = null" />
-    <MemoryDialog v-else-if="dialog?.kind === 'memory'" :draft="dialog.draft" @close="dialog = null" />
+    <SettingsDialog v-else-if="account.user && ['account', 'memory', 'skills'].includes(dialog?.kind)" :section="dialog.kind" :draft="dialog.draft" :can="can" @close="dialog = null" @changed="check" @removeall="dialog = { kind: 'removeall' }" />
     <AccountDialog v-else-if="dialog?.kind === 'account'" @close="dialog = null" @removeall="dialog = { kind: 'removeall' }" />
     <Modal v-else-if="dialog?.kind === 'about'" :title="t('about')" @close="dialog = null">
       <p>{{ t("aboutWhat") }}</p>

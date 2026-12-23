@@ -15,7 +15,7 @@ export default defineConfig({
   workers: 2,
   use: { baseURL: "http://127.0.0.1:4180", ...browser },
   webServer: [
-    { command: "node ../dev/server.mjs", url: "http://127.0.0.1:9180/server/amen/health", env: { PORT: "9180", AMEN_STAND_IN: "1", AMEN_API_KEY: "", AMEN_GUEST_DAILY: "500", AMEN_MEMBER_DAILY: "500" } },
+    { command: "node ../dev/server.mjs", url: "http://127.0.0.1:9180/server/amen/health", env: { PORT: "9180", AMEN_STAND_IN: "1", AMEN_API_KEY: "", AMEN_OWNER: "owner@example.com", AMEN_GUEST_DAILY: "500", AMEN_MEMBER_DAILY: "500" } },
     { command: "npx vite build --outDir ../.build/web --emptyOutDir && npx vite preview --outDir ../.build/web --port 4180 --strictPort --host 127.0.0.1", url: "http://127.0.0.1:4180/", env: { VITE_AMEN_API: "/server/amen", AMEN_DEV_API: "http://127.0.0.1:9180" }, timeout: 60000 }
   ]
 });

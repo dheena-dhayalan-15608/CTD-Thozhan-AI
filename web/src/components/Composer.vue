@@ -6,13 +6,14 @@ import SideIcon from "./SideIcon.vue";
 import { useChats } from "../stores/chats.js";
 import { account } from "../account.js";
 import { MODES, MAX_QUESTION } from "../config.js";
+import { useMemory } from "../stores/memory.js";
 import { useSettings } from "../stores/settings.js";
 import { ACCEPT, readFile, size } from "../lib/files.js";
 import { partName } from "../lib/part.js";
 import { t } from "../i18n.js";
 const props = defineProps({ reply: Boolean, web: Boolean, can: { type: Object, default: null } });
 const emit = defineEmits(["sent", "file", "signin"]);
-const chats = useChats(), settings = useSettings();
+const chats = useChats(), settings = useSettings(), memory = useMemory();
 const text = ref(""), area = ref(null), open = ref(""), root = ref(null), modeBtn = ref(null), plusBtn = ref(null), picker = ref(null);
 const over = computed(() => text.value.length - MAX_QUESTION);
 const ready = computed(() => account.ready && !!text.value.trim() && !reading.value && over.value <= 0 && !chats.live && !chats.opening && !chats.openFailed);
@@ -48,8 +49,9 @@ function paste(e) { const f = e.clipboardData?.files; if (props.can?.files && f?
 const carries = e => props.can?.files && [...(e.dataTransfer?.types || [])].includes("Files");
 function drop(e) { dragging.value = false; if (carries(e)) { e.preventDefault(); attach(e.dataTransfer.files); } }
 
-const skills = computed(() => props.can?.skills || []);
-const skill = computed(() => member.value && skills.value.find(s => s.id === chats.skill));
+const skills = computed(() => (props.can?.skills || []).filter(s => !memory.off.includes(s.id)));
+/* a chat that already has a skill keeps it, even when it was turned off later */
+const skill = computed(() => member.value && (props.can?.skills || []).find(s => s.id === chats.skill));
 const say = (s, k) => (settings.lang === "ta" && s[k + "Ta"]) || s[k];
 function pickSkill(id) { if (needsAccount()) return; chats.skill = chats.skill === id ? "" : id; open.value = ""; area.value?.focus(); }
 

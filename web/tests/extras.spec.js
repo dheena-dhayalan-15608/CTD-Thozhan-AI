@@ -1,5 +1,5 @@
 /* Memory, attached files and skills. The files in ./files are made for these tests. */
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./base.js";
 
 const at = name => new URL("./files/" + name, import.meta.url).pathname;
 test.beforeEach(async ({ page }) => {
@@ -215,4 +215,81 @@ test("with an older Amen that has none of this, the page offers none of it", asy
   await expect(page.getByRole("button", { name: /How should Amen help/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "Files and skills" })).toHaveCount(0);
   await expect(page.locator(".side").getByRole("button", { name: "Memory" })).toHaveCount(0);
+});
+
+/* ---------- Settings ---------- */
+const settings = async (page, tab) => { await page.locator(".who").click(); await page.getByRole("tab", { name: tab }).click(); };
+
+test("a learner turns skills off for themselves, and cannot edit them", async ({ page }) => {
+  await signedIn(page, "switcher");
+  await page.goto("/");
+  await settings(page, "Skills");
+  await expect(page.locator(".setpanel")).toContainText("Turn off the ones you do not use");
+  await expect(page.getByRole("button", { name: "Add a skill" })).toHaveCount(0);
+  const saved = page.waitForResponse(r => r.url().endsWith("/memory") && r.request().method() === "PUT");
+  await page.getByRole("checkbox", { name: /Study plan/ }).uncheck();
+  expect((await saved).request().postDataJSON().off).toEqual(["plan"]);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Files and skills" }).click();
+  await expect(page.getByRole("menuitemradio", { name: /Revision notes/ })).toBeVisible();
+  await expect(page.getByRole("menuitemradio", { name: /Study plan/ })).toHaveCount(0);
+});
+
+test("the owner adds, edits, moves and deletes a skill for everyone", async ({ page, browser }) => {
+  await signedIn(page, "owner");
+  await page.goto("/");
+  await settings(page, "Skills");
+  const names = () => page.locator(".skillname b").allTextContents(), said = t => expect(page.locator(".setpanel")).toContainText(t);
+  await expect(page.locator(".skillname")).toHaveCount(6);
+  await page.getByRole("button", { name: "Add a skill" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Maths drill");
+  await page.getByLabel(/^Guide for Amen/).fill("அ".repeat(401));
+  await said("too long");
+  await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
+  await page.getByLabel(/^Guide for Amen/).fill("Give one sum at a time.");
+  /* closing by mistake does not lose what was written */
+  await page.keyboard.press("Escape");
+  await settings(page, "Skills");
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Maths drill");
+  await page.getByRole("button", { name: "Save" }).click();
+  await said("Saved for everyone");
+  await page.getByRole("button", { name: "Move Maths drill up" }).click();
+  await expect.poll(async () => (await names()).at(-2)).toBe("Maths drill");
+  await page.getByRole("button", { name: "Edit Maths drill" }).click();
+  await page.getByLabel("One line about it").fill("Sums, one by one");
+  await page.getByRole("button", { name: "Save" }).click();
+  await said("Sums, one by one");
+
+  const other = await (await browser.newContext()).newPage();
+  await other.addInitScript(() => localStorage.setItem("thozhan-age", "adult"));
+  await other.route(/^https:\/\//, r => r.abort());
+  await other.route("**/__catalyst/**", r => r.fulfill({ status: 404, body: "" }));
+  await signedIn(other, "learner");
+  await other.goto(page.url().split("#")[0]);
+  await other.getByRole("button", { name: "Files and skills" }).click();
+  await other.getByRole("menuitemradio", { name: /Maths drill/ }).click();
+  expect((await ask(other, "fractions")).skill).toBe("maths-drill");
+
+  await page.getByRole("button", { name: "Edit Maths drill" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.locator(".pair").getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.locator(".skillname")).toHaveCount(6);
+  await page.getByRole("button", { name: "Restore the original skills" }).click();
+  await page.locator(".pair").getByRole("button", { name: "Restore the original skills" }).click();
+  await expect(page.getByRole("button", { name: "Restore the original skills" })).toHaveCount(0);
+});
+
+test("Settings fits a small phone, in Tamil, and its tabs work with the keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 700 });
+  await page.addInitScript(() => localStorage.setItem("eaas-lang", "ta"));
+  await signedIn(page, "phone1");
+  await page.goto("/");
+  await page.locator(".topbar .iconbtn").first().click();
+  await page.locator(".who").click();
+  await page.getByRole("tab").first().focus();
+  for (let i = 0; i < 2; i++) {
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("tab").nth(i + 1)).toHaveAttribute("aria-selected", "true");
+    expect(await page.locator(".modal").evaluate(m => m.scrollWidth <= m.clientWidth + 1)).toBe(true);
+  }
 });

@@ -8,15 +8,15 @@ const TABLE = "AmenChats", REPORTS = "AmenReports";
 const safe = v => String(v || "").replace(/[^0-9A-Za-z_-]/g, "");
 
 function services(req) {
-  let admin;
+  let admin, asked;
   const db = () => (admin ||= catalyst.initialize(req, { scope: "admin" }));
   const query = async sql => (await db().zcql().executeZCQLQuery(sql) || []).map(r => r[TABLE]).filter(Boolean);
   const table = () => db().datastore().table(TABLE);
+  const current = () => (asked ||= (async () => { try { return await catalyst.initialize(req).userManagement().getCurrentUser(); } catch { return null; } })());
   return {
     /* Guests may chat, so not being signed in is normal here and is not an error. */
-    async user() {
-      try { return safe((await catalyst.initialize(req).userManagement().getCurrentUser())?.user_id); } catch { return ""; }
-    },
+    async user() { return safe((await current())?.user_id); },
+    async email() { return String((await current())?.email_id || ""); },
     counter: {
       async get(key) { return Number(await db().cache().segment().getValue(key)) || 0; },
       /* expiry is in hours: a day's count is not needed the day after */

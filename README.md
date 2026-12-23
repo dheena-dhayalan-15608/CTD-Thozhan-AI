@@ -20,7 +20,7 @@ Amen is **not a model trained from scratch**. It is an existing model (Qwen 3.8 
 | Deciding when to search the web, and searching | `functions/amen/lib/web.js` |
 | Checking questions and answers, spotting danger, removing private details | `functions/amen/lib/guard.js` |
 | Daily question limits | `functions/amen/lib/limits.js` |
-| Skills: teaching guides CTD writes, one file each. Add a file to add a skill | `functions/amen/skills/`, `functions/amen/lib/skills.js` |
+| Skills: the first ones, one file each. The owner (`OWNER` in `functions/amen/app.js`, or `AMEN_OWNER` in the settings) changes them on the page, under Settings > Skills | `functions/amen/skills/`, `functions/amen/lib/skills.js` |
 | Reading PDF, Word, text and code files, in the browser | `web/src/lib/files.js` |
 | Saved chats, projects and memory notes for signed-in learners | `functions/amen/lib/chats.js` |
 | The routes, and the Catalyst wiring | `functions/amen/app.js`, `functions/amen/index.js` |

@@ -1,5 +1,5 @@
 /* The safeguards for under-18s: the age question, no account or web search, helplines and reports. */
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./base.js";
 
 test.beforeEach(async ({ page }) => {
   const errors = [];

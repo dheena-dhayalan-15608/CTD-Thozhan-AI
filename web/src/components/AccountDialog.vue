@@ -1,10 +1,10 @@
 <script setup>
+/* For a guest: sign in or create an account. For an under-18: what is kept on this device. Once signed in, see SettingsDialog.vue. */
 import { nextTick, onMounted, ref } from "vue";
 import Modal from "./Modal.vue";
-import { account, showSignIn, signUp, signOut } from "../account.js";
+import { account, showSignIn, signUp } from "../account.js";
 import { useChats } from "../stores/chats.js";
 import { useSettings } from "../stores/settings.js";
-import { CONTACT_EMAIL } from "../config.js";
 import { t } from "../i18n.js";
 const emit = defineEmits(["close", "removeall"]);
 const chats = useChats(), settings = useSettings();
@@ -34,23 +34,12 @@ async function create() {
   try { await signUp(v); sent.value = v.email; } catch (e) { problem.value = t(e?.closed ? "signupClosed" : "signupFailed"); }
   busy.value = false;
 }
-async function leave() { busy.value = true; await chats.leave(); try { await signOut(); } catch { busy.value = false; } }
 </script>
 <template>
-  <Modal :title="settings.age !== 'adult' ? t('onDevice') : account.user ? t('account') : tab === 'in' ? t('signIn') : t('createAccount')" @close="emit('close')">
+  <Modal :title="settings.age !== 'adult' ? t('onDevice') : tab === 'in' ? t('signIn') : t('createAccount')" @close="emit('close')">
     <template v-if="settings.age !== 'adult'">
       <p>{{ t("onDeviceText") }}</p>
       <button type="button" class="btn quiet danger" :disabled="!chats.list.length" @click="emit('removeall')">{{ t("deleteAll") }}</button>
-    </template>
-    <template v-else-if="account.user">
-      <p><b>{{ t("signedInAs", { name: account.user.name || account.user.email }) }}</b><br><span class="quiet">{{ account.user.email }}</span></p>
-      <p role="status">{{ chats.sync === "bad" ? t("syncBad") : chats.sync === "busy" ? t("syncBusy") : t("syncOk") }}</p>
-      <div class="stack">
-        <button v-if="chats.guestChats" type="button" class="btn" @click="chats.importGuest()">{{ t("importChats", { n: chats.guestChats }) }}</button>
-        <button type="button" class="btn quiet" :disabled="busy" @click="leave">{{ t("signOut") }}</button>
-        <button type="button" class="btn quiet danger" :disabled="!chats.list.length" @click="emit('removeall')">{{ t("deleteAll") }}</button>
-      </div>
-      <p class="quiet">{{ t("deleteAccount") }} <a :href="'mailto:' + CONTACT_EMAIL">{{ CONTACT_EMAIL }}</a></p>
     </template>
     <template v-else-if="!account.available">
       <p>{{ t("noAccounts") }}</p>

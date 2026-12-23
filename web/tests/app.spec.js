@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./base.js";
 
 const RAM = "What is the difference between RAM and storage?";
 /* outside addresses (fonts, the Catalyst script) are not needed here and would slow the tests down */

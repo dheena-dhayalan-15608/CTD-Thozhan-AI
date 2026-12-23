@@ -68,7 +68,7 @@ function createChats(rows) {
     },
     async memory(owner) {
       const got = newestComplete(await rows.chat(owner, MEMORY));
-      return got && { updated: got.chat.updated, on: got.chat.on, notes: got.chat.notes };
+      return got && { updated: got.chat.updated, on: got.chat.on, off: got.chat.off || [], notes: got.chat.notes };
     },
     async saveMemory(owner, doc) {
       const r = await this.save(owner, { id: MEMORY, title: "Memory", ...doc });

@@ -1,5 +1,6 @@
 /* What a signed-in learner asked Amen to remember: short notes, written only by them, kept in their account with a copy
-   in this browser. Changed here and on another device, both sets are kept. */
+   in this browser. Changed here and on another device, both sets are kept. The skills a learner turned off for themselves
+   (`off`) are kept with the notes. */
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import { request } from "../api.js";
@@ -16,7 +17,7 @@ const tidy = text => String(text).replace(/\s+/g, " ").trim().slice(0, MAX_NOTE)
 
 export const useMemory = defineStore("memory", () => {
   const settings = useSettings();
-  const notes = ref([]), on = ref(true), saved = ref(true);
+  const notes = ref([]), off = ref([]), on = ref(true), saved = ref(true);
   let at = { updated: 0, base: 0, dirty: false }, timer = 0;
   const key = () => KEY + ":" + account.user.id;
   const used = computed(() => size(notes.value.map(n => n.text).join("\n")));
@@ -24,13 +25,14 @@ export const useMemory = defineStore("memory", () => {
   /** What goes with a question. */
   const active = computed(() => (account.user && on.value ? notes.value.map(n => n.text) : []));
 
-  function save() { if (account.user) try { localStorage.setItem(key(), JSON.stringify({ notes: notes.value, on: on.value, at })); } catch { /* storage blocked or full */ } }
+  function save() { if (account.user) try { localStorage.setItem(key(), JSON.stringify({ notes: notes.value, on: on.value, off: off.value, at })); } catch { /* storage blocked or full */ } }
   function touch() { at.updated = Math.max(Date.now(), at.updated + 1); at.dirty = !!account.user; save(); if (at.dirty) { clearTimeout(timer); timer = setTimeout(push, 600); } }
 
   function load() {
     const d = account.user ? read(key()) : null;
     notes.value = (d?.notes || []).filter(n => n && n.id && n.text);
     on.value = d?.on !== false;
+    off.value = d?.off || [];
     at = { updated: 0, base: 0, dirty: false, ...d?.at };
     return account.user ? pull() : undefined;
   }
@@ -44,9 +46,9 @@ export const useMemory = defineStore("memory", () => {
     let doc;
     try { doc = (await request("GET", "/memory")).saved; } catch { return; }
     if (account.user?.id !== who) return;
-    if (!doc) { if (notes.value.length) at.dirty = true; }
+    if (!doc) { if (notes.value.length || off.value.length) at.dirty = true; }
     else if (at.dirty) { if (doc.updated !== at.base) join(doc); }
-    else { notes.value = doc.notes; on.value = doc.on; at = { updated: doc.updated, base: doc.updated, dirty: false }; }
+    else { notes.value = doc.notes; on.value = doc.on; off.value = doc.off || []; at = { updated: doc.updated, base: doc.updated, dirty: false }; }
     save();
     if (at.dirty) await push();
   }
@@ -55,7 +57,7 @@ export const useMemory = defineStore("memory", () => {
     if (!account.user || !at.dirty) return;
     const who = account.user.id, sent = at.updated;
     try {
-      const r = await request("PUT", "/memory", { age: settings.age, updated: sent, on: on.value, notes: notes.value });
+      const r = await request("PUT", "/memory", { age: settings.age, updated: sent, on: on.value, off: off.value, notes: notes.value });
       if (account.user?.id !== who) return;
       saved.value = true;
       if (r.saved === false) { join(r.doc); save(); return await push(); }
@@ -69,10 +71,11 @@ export const useMemory = defineStore("memory", () => {
   function change(id, text) { const n = notes.value.find(x => x.id === id); text = tidy(text); if (!n || n.text === text) return; if (!text) return remove(id); n.text = text; touch(); }
   function remove(id) { notes.value = notes.value.filter(n => n.id !== id); touch(); }
   function removeAll() { notes.value = []; touch(); }
+  function turn(id, show) { off.value = off.value.filter(x => x !== id); if (!show) off.value.push(id); touch(); }
   function use(v) { on.value = v; touch(); }
   /** "Delete all my chats" empties the learner's rows in the account, and the notes are kept there too: send them again. */
-  function again() { if (account.user && notes.value.length) { at.dirty = true; touch(); } }
+  function again() { if (account.user && (notes.value.length || off.value.length)) { at.dirty = true; touch(); } }
   async function leave() { if (!account.user) return; await push(); if (!at.dirty) { try { localStorage.removeItem(key()); } catch { /* storage blocked */ } } }
 
-  return { notes, on, active, saved, fits, load, add, change, remove, removeAll, use, again, leave };
+  return { notes, on, off, turn, active, saved, fits, load, add, change, remove, removeAll, use, again, leave };
 });

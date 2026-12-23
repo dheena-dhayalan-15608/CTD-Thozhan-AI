@@ -1,5 +1,5 @@
 /* Projects (named groups of chats) and the drawings behind the page. */
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./base.js";
 
 test.beforeEach(async ({ page }) => {
   const errors = [];

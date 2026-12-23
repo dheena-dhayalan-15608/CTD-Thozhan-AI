@@ -3,8 +3,8 @@
    comes in through `services`, so the same app runs on Catalyst, on a laptop and in tests. */
 const express = require("express");
 const { systemPrompt, isTanglish } = require("./lib/persona");
-const { chatRequest, chatId, savedChat, savedProjects, savedMemory, report, Refusal, ROOM, FREE_ROOM } = require("./lib/validate");
-const { loadSkills } = require("./lib/skills");
+const { chatRequest, chatId, savedChat, savedProjects, savedMemory, savedSkills, report, Refusal, ROOM, FREE_ROOM } = require("./lib/validate");
+const { createSkills } = require("./lib/skills");
 const { createSearch } = require("./lib/lessons");
 const { createLimits } = require("./lib/limits");
 const { createProvider, onGroq, ModelError } = require("./lib/provider");
@@ -18,8 +18,13 @@ const { createChats } = require("./lib/chats");
    answer. A host that sends its answer word by word keeps what it wrote, and the page asks for the rest. */
 const TIME_LIMIT_MS = 24000;
 
+/* The account that may change what everyone gets (Settings > Skills). The address opens nothing by itself: the learner must
+   be signed in to it, and an account is set up only through a link sent to its address. AMEN_OWNER in the function's
+   settings replaces it; commas between several. */
+const OWNER = "dhayalan.deenu.prem@zohomail.in";
+
 /**
- * services(req) returns { user(): the signed-in learner's id or "", counter, rows,
+ * services(req) returns { user(): the signed-in learner's id or "", email(): their address or "", counter, rows,
  * reports: { insert(rows) }, askModel(endpointKey, prompt) }.
  */
 function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit = TIME_LIMIT_MS }) {
@@ -36,7 +41,9 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
      about 80 answers for everyone, so each learner's share is smaller and less of a long chat is sent. */
   const free = !claude && !own && onGroq(env);
   const usual = claude ? { AMEN_TOTAL_DAILY: "200" } : free ? { AMEN_GUEST_DAILY: "5", AMEN_MEMBER_DAILY: "10", AMEN_TOTAL_DAILY: "80" } : {};
-  const room = free ? FREE_ROOM : ROOM, skills = loadSkills();
+  const room = free ? FREE_ROOM : ROOM, skills = createSkills({ log });
+  const owners = new Set(String(env.AMEN_OWNER || OWNER).split(",").map(s => s.trim().toLowerCase()).filter(Boolean));
+  const isOwner = async s => owners.has(String(await s.email()).trim().toLowerCase());
   const limits = createLimits({ ...env, ...Object.fromEntries(Object.entries(usual).filter(([k]) => !env[k])) }, { log });
   const web = createWeb(env, { fetchImpl, log });
   const guard = createGuard(provider);
@@ -57,13 +64,19 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
   /* the gateway puts the visitor's address first; used only for the guest limit, and only as a hash */
   const address = req => String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "").split(",")[0].trim();
 
-  app.get("/health", (req, res) => res.json({ ok: true, name: "Amen", ready: provider.ready, base: provider.base, host: provider.host, maker: provider.maker, web: web.ready, limits: { guest: limits.guest, member: limits.member },
+  const owner = fn => signedIn(async (req, res) => {
+    const s = services(req);
+    if (!await isOwner(s)) throw new Refusal(403, "not_owner", "Only the owner of the site can change this.");
+    await fn(req, res, s.rows);
+  });
+
+  app.get("/health", route(async (req, res, s) => res.json({ ok: true, name: "Amen", ready: provider.ready, base: provider.base, host: provider.host, maker: provider.maker, web: web.ready, limits: { guest: limits.guest, member: limits.member },
     /* the page shows only what is listed here, so an older copy of either side still works with the other */
-    can: { memory: true, files: room.file, skills: skills.map(({ guide, order, ...s }) => s) } }));
+    can: { memory: true, files: room.file, skills: (await skills.list(s.rows)).filter(k => k.on).map(({ guide, on, ...k }) => k) } })));
 
   app.post("/chat", route(async (req, res, s) => {
     const started = Date.now();
-    const ask = chatRequest(req.body, room, skills), { adult } = ask;
+    const ask = chatRequest(req.body, room, req.body && req.body.skill ? (await skills.list(s.rows)).filter(k => k.on) : []), { adult } = ask;
     if (!adult) for (const m of ask.messages) if (m.role === "user") m.content = withoutPrivate(m.content);
     const asked = ask.messages.filter(m => m.role === "user").map(m => m.content);
     const last = asked[asked.length - 1] || "", before = asked.length > 1 ? asked[asked.length - 2] : "";
@@ -141,6 +154,10 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
     res.json({ ok: true });
   }));
 
+  /* anyone signed in may ask, so that the page knows whether to show the editor; only the owner gets the guides */
+  app.get("/skills", signedIn(async (req, res) => { const s = services(req); res.json(await isOwner(s) ? { owner: true, ...(await skills.doc(s.rows)) } : { owner: false }); }));
+  app.put("/skills", owner(async (req, res, rows) => res.json(await skills.save(rows, savedSkills(req.body)))));
+  app.delete("/skills", owner(async (req, res, rows) => res.json(await skills.restore(rows))));
   app.get("/projects", signedIn(async (req, res, chats, uid) => res.json({ saved: await chats.projects(uid) })));
   app.put("/projects", signedIn(async (req, res, chats, uid) => res.json(await chats.saveProjects(uid, savedProjects(req.body)))));
   app.get("/memory", signedIn(async (req, res, chats, uid) => res.json({ saved: await chats.memory(uid) })));
