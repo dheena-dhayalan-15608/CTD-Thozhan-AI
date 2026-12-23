@@ -7,6 +7,7 @@ const { memoryCounter } = require("../lib/limits");
 const { createChats, memoryRows } = require("../lib/chats");
 const { trimHistory, chatRequest, size, FREE_ROOM } = require("../lib/validate");
 const { loadSkills, readSkill, createSkills } = require("../lib/skills");
+const { rename } = require("../lib/account");
 const { hideThinking, createProvider } = require("../lib/provider");
 const { createSearch } = require("../lib/lessons");
 const { systemPrompt, isTanglish } = require("../lib/persona");
@@ -20,12 +21,12 @@ const quiet = { error() {} };
 async function start({ env = {}, timeLimit, counter = memoryCounter(), delay = 0, askModel, search, claude } = {}) {
   const { standIn } = await import("../../../dev/stand-in-model.mjs");
   const model = await standIn({ delay });
-  const rows = memoryRows(), reports = [];
+  const rows = memoryRows(), reports = [], renamed = [];
   /* the checks are answered "OK" here, so that a test sees only the prompts it is about */
   const model1 = askModel && ((key, prompt) => (/^You check messages/.test(prompt) ? Promise.resolve({ status: "success", result: [{ content: "OK" }] }) : askModel(key, prompt)));
   const app = createApp({
     env: { AMEN_BASE_URL: model.url, AMEN_API_KEY: "k", AMEN_MODEL: "one", AMEN_FALLBACK_MODEL: "two", ...(claude ? { AMEN_CLAUDE_API_KEY: "ck", AMEN_CLAUDE_URL: model.url } : {}), ...(search ? { EXA_API_KEY: "exa", EXA_URL: model.url + "/search" } : {}), ...env }, lessons, log: quiet, timeLimit,
-    services: req => ({ user: async () => (/^dev-(\w+)$/.exec(req.headers.authorization || "") || [])[1] || "", email: async () => { const n = (/^dev-(\w+)$/.exec(req.headers.authorization || "") || [])[1]; return n ? n + "@Example.com" : ""; }, counter, rows, reports: { insert: async r => { reports.push(...r); } }, askModel: model1 })
+    services: req => ({ user: async () => (/^dev-(\w+)$/.exec(req.headers.authorization || "") || [])[1] || "", email: async () => { const n = (/^dev-(\w+)$/.exec(req.headers.authorization || "") || [])[1]; return n ? n + "@Example.com" : ""; }, rename: async n => { renamed.push(n); }, counter, rows, reports: { insert: async r => { reports.push(...r); } }, askModel: model1 })
   });
   const server = http.createServer(app);
   await new Promise(r => server.listen(0, "127.0.0.1", r));
@@ -37,7 +38,7 @@ async function start({ env = {}, timeLimit, counter = memoryCounter(), delay = 0
     const events = (await r.text()).trim().split("\n\n").map(b => { const [e, d] = b.split("\n"); return { event: e.slice(7), ...JSON.parse(d.slice(6)) }; });
     return { status: 200, events, text: events.filter(e => e.event === "text").map(e => e.t).join(""), first: events[0], last: events.at(-1) };
   };
-  return { call, ask, model, rows, reports, stop: () => { server.closeAllConnections(); server.close(); model.close(); } };
+  return { call, ask, model, rows, reports, renamed, stop: () => { server.closeAllConnections(); server.close(); model.close(); } };
 }
 const using = (opts, fn) => async () => { const s = await start(opts); try { await fn(s); } finally { s.stop(); } };
 
@@ -653,10 +654,10 @@ test("a learner's own on and off choices are kept with the memory notes", using(
   assert.deepEqual((await (await s.call("GET", "/memory", null, "ravi")).json()).saved, { updated: 5, on: true, off: ["exam"], notes: [] });
 }));
 
-test("unless the settings say otherwise, the owner is CTD's own address and nobody else", async () => {
+test("unless the settings say otherwise, the owner is one of CTD's own two addresses and nobody else", async () => {
   const { standIn } = await import("../../../dev/stand-in-model.mjs");
   const model = await standIn(), rows = memoryRows();
-  for (const [email, owner] of [["dhayalan.deenu.prem@zohomail.in", true], ["Dhayalan.Deenu.Prem@Zohomail.in", true], ["dheena.dhayalan@example.com", false], ["x-dhayalan.deenu.prem@zohomail.in", false], ["dhayalan.deenu.prem@zohomail.in.example.com", false], ["", false]]) {
+  for (const [email, owner] of [["dhayalan.deenu.prem@zohomail.in", true], ["dhayalan_deenu_prem@zohomail.in", true], ["dhayalan.deenu_prem@zohomail.in", false], ["dhayalandeenuprem@zohomail.in", false], ["dhayalan_deenu_prem@zohomail.com", false], ["Dhayalan.Deenu.Prem@Zohomail.in", true], ["dheena.dhayalan@example.com", false], ["x-dhayalan.deenu.prem@zohomail.in", false], ["dhayalan.deenu.prem@zohomail.in.example.com", false], ["", false]]) {
     const server = http.createServer(createApp({ env: { AMEN_BASE_URL: model.url, AMEN_API_KEY: "k", AMEN_MODEL: "one" }, lessons, log: quiet, services: () => ({ user: async () => "1", email: async () => email, counter: memoryCounter(), rows }) }));
     await new Promise(r => server.listen(0, "127.0.0.1", r));
     assert.equal((await (await fetch(`http://127.0.0.1:${server.address().port}/skills`)).json()).owner, owner, email);
@@ -664,3 +665,28 @@ test("unless the settings say otherwise, the owner is CTD's own address and nobo
   }
   model.close();
 });
+
+/* ---------- the learner's own name ---------- */
+test("a learner changes only their own name", using({}, async s => {
+  assert.equal((await s.call("PUT", "/profile", { age: "adult", first: "A", last: "B" })).status, 401);
+  for (const bad of [{ age: "adult", first: " ", last: "B" }, { age: "adult", first: "A" }, { age: "adult", first: ["A"], last: "B" }, { age: "adult", first: "<>", last: "B" }]) assert.equal((await s.call("PUT", "/profile", bad, "ravi")).status, 400);
+  assert.equal((await s.call("PUT", "/profile", { first: "A", last: "B" }, "ravi")).status, 403);
+  assert.equal(s.renamed.length, 0);
+  const r = await s.call("PUT", "/profile", { age: "adult", first: "  தமிழ்  செல்வன் ", last: "<b>K.</b> http://x.in", role_id: "1", email_id: "other@example.com", user_id: "9" }, "ravi");
+  assert.deepEqual([r.status, await r.json()], [200, { saved: true, first: "தமிழ் செல்வன்", last: "b K. b http x.in" }]);
+  assert.deepEqual(s.renamed, [{ first: "தமிழ் செல்வன்", last: "b K. b http x.in" }]);
+}));
+
+test("Catalyst gets the learner's own address, role and organisation back unchanged", async () => {
+  const sent = [], um = { updateUserDetails: async (...a) => { sent.push(a); } };
+  await rename(um, { user_id: 7, email_id: "r@example.com", org_id: "22", role_details: { role_id: "33", role_name: "App User" }, first_name: "Old", last_name: "Name" }, { first: "Ravi", last: "K" });
+  await rename(um, { user_id: "8", email_id: "s@example.com", zaaid: "44" }, { first: "S", last: "T" });
+  assert.deepEqual(sent, [["7", { email_id: "r@example.com", first_name: "Ravi", last_name: "K", org_id: "22", role_id: "33" }], ["8", { email_id: "s@example.com", first_name: "S", last_name: "T", org_id: "44" }]]);
+  await assert.rejects(rename(um, null, { first: "a", last: "b" }));
+});
+
+test("the time of each message is saved, and an impossible one is left out", using({}, async s => {
+  const at = Date.now(), messages = [{ role: "user", content: "q", at }, { role: "assistant", content: "a", at: at + 9e8 }, { role: "user", content: "b", at: "5" }];
+  await s.call("PUT", "/chats/chat-00002", { age: "adult", title: "t", updated: 5, messages }, "ravi");
+  assert.deepEqual((await (await s.call("GET", "/chats/chat-00002", null, "ravi")).json()).chat.messages, [{ role: "user", content: "q", at }, { role: "assistant", content: "a" }, { role: "user", content: "b" }]);
+}));

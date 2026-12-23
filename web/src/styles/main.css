@@ -57,7 +57,7 @@ button:disabled{cursor:default;opacity:.45}
 .btn.small{min-height:2.4rem;padding:.35rem .95rem;font-size:.95rem}
 .btn .ic{width:1.05rem;height:1.05rem}
 
-/* layout: the conversation, the side panel beside it, and the bar below both */
+/* layout: the conversation, the side panel beside it, and the bar: at the left on a computer, below both on a phone */
 .app{height:100dvh;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr)}
 .main{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;padding:0 env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)}
 .si{stroke:var(--accent)}.si .b{stroke:var(--c-fn)}.si .c{fill:var(--bad);stroke:none}
@@ -152,7 +152,10 @@ button:disabled{cursor:default;opacity:.45}
 /* messages */
 .mine{align-self:flex-end;max-width:min(85%,38rem);display:flex;flex-direction:column;align-items:flex-end}
 .mine:has(.editbox){width:100%;max-width:100%}
-.bubble{background:var(--surface);border:1px solid var(--line);border-radius:20px 20px 6px 20px;padding:.65rem 1.05rem;white-space:pre-wrap;overflow-wrap:anywhere}
+/* who wrote it, and when */
+.by{display:flex;align-items:center;gap:.55rem;margin-bottom:.5rem}.by h3{font-size:1rem}.by time{color:var(--muted);font-size:.86rem}
+.by img{border-radius:30%;flex:none}.by .face{width:2.1rem;height:2.1rem;margin:0}.amen .by h3{color:var(--accent)}
+.bubble{background:linear-gradient(var(--accent-soft),var(--accent-soft)),var(--surface);border:1px solid var(--line-strong);border-radius:20px 6px 20px 20px;padding:.65rem 1.05rem;white-space:pre-wrap;overflow-wrap:anywhere}
 .editbox{width:100%;display:flex;flex-direction:column;gap:.5rem}
 .editbox textarea{width:100%;border-radius:16px;border:1.5px solid var(--accent);background:var(--raised);padding:.7rem .9rem;resize:vertical}
 .editbox div{display:flex;justify-content:flex-end;gap:.5rem}
@@ -161,6 +164,8 @@ button:disabled{cursor:default;opacity:.45}
 .acts button:hover{background:var(--accent-soft);color:var(--ink)}
 .acts .ic{width:1rem;height:1rem}
 @media (hover:hover){.mine .acts button{opacity:0}.mine:hover .acts button,.mine .acts button:focus-visible{opacity:1}}
+/* the buttons under a question show on hover, so their empty line takes less room */
+@media (hover:hover){.mine .acts{margin-bottom:-1.1rem}}
 .amen{min-width:0}
 .amen .acts{margin-left:-.65rem}
 /* The CTD mark draws itself: the green curve, the blue one that closes into a chat bubble, then the two sparks.
@@ -318,11 +323,15 @@ button.filechip:hover{border-color:var(--accent);background:var(--accent-soft)}
 .projectchat.add{color:var(--accent);font-weight:600}
 .looks{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
 .looks button{display:flex;align-items:center;justify-content:space-between;gap:1rem;width:100%;min-height:3.1rem;border-bottom:1px solid var(--line)}
+.looks .into{justify-content:flex-start;padding:.55rem 0}.looks .into>span{flex:1;min-width:0}.looks .into .si{width:1.6rem;height:1.6rem}.looks .into>.ic:last-child{transform:rotate(-90deg);color:var(--muted)}
+.looks .into b,.looks .into small{display:block;line-height:1.4}.looks .into small{color:var(--muted);font-size:.92rem}.looks .into:hover b{text-decoration:underline}
+.profile{display:flex;align-items:center;flex-wrap:wrap;gap:.8rem}.profile .face{width:3.2rem;height:3.2rem;margin:0;font-size:1.4rem}
+.profile p{flex:1 1 12rem;min-width:0;overflow-wrap:anywhere}.profile b,.profile p .quiet{display:block;line-height:1.4}
 .looks i{position:relative;width:2.8rem;height:1.6rem;border-radius:1rem .45rem 1rem .45rem;border:1.5px solid var(--line-strong);background:var(--surface);flex:none}
 .looks i::after{content:"";position:absolute;top:.18rem;left:.2rem;width:1.05rem;height:1.05rem;border-radius:.6rem .25rem .6rem .25rem;background:var(--muted);transition:transform .15s ease}
 .looks [aria-checked="true"] i{background:var(--accent);border-color:var(--accent)}.looks [aria-checked="true"] i::after{transform:translateX(1.15rem);background:var(--accent-ink)}
 .backbtn{display:inline-flex;align-items:center;gap:.5rem;align-self:flex-start;min-height:2.75rem;padding:0 .9rem 0 .5rem;margin-left:-.5rem;border-radius:999px;color:var(--accent);font-weight:600}.backbtn:hover{background:var(--accent-soft)}
-/* the bar at the foot of the page, from edge to edge */
+/* the bar at the foot of a phone, from edge to edge */
 .tabbar{grid-column:1/-1;container-type:inline-size;padding:0 env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);border-top:1px solid var(--line-strong);background:var(--surface)}
 .tabrow{position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .tabrow button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1rem;min-width:0;height:3.9rem;color:var(--muted);font:600 .8rem/1.25 var(--display);text-align:center}
@@ -335,8 +344,18 @@ button.filechip:hover{border-color:var(--accent);background:var(--accent-soft)}
 .app:has(.tabbar) .dock,.app:has(.tabbar) .welcome{padding-bottom:.5rem}
 /* with the room for it, the bar is slimmer, and each name stands beside its icon */
 @container (min-width:37rem){.tabrow button{flex-direction:row;gap:.6rem;height:3.5rem;font-size:1rem}}
+/* on a computer the bar stands at the left, under the line at the top, so that signing in keeps the corner */
+@media (min-width:861px){
+  .app{--rail:calc(6.5rem + env(safe-area-inset-left,0px));position:relative}
+  .app:has(.tabbar) .main{padding-left:var(--rail)}.app:has(.tabbar) .topbar{margin-left:calc(-1*var(--rail));padding-left:calc(.7rem + env(safe-area-inset-left,0px))}
+  .tabbar{position:absolute;left:0;top:calc(3.5rem + env(safe-area-inset-top,0px));bottom:0;width:var(--rail);padding-right:0;overflow-y:auto;border-top:0;border-right:1px solid var(--line-strong)}
+  .tabrow{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(var(--n),4.9rem);touch-action:pan-y}
+  .tabrow button{height:auto;gap:.25rem;font-size:.92rem}.tabrow .ic{width:1.7rem;height:1.7rem}
+  .leaf{right:0;bottom:auto;width:auto;height:calc(100%/var(--n))}
+}
+@media (min-width:861px) and (max-height:430px){.tabrow{grid-template-rows:repeat(var(--n),3.6rem)}}
 @media (max-width:640px){.skillset.owner small{display:none}}
 @media (max-height:480px){.tabrow button{height:2.75rem}}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
-@media print{.tabbar,.dock,.topbar,.panel,.acts{display:none!important}body,.scroller{overflow:visible}.app,html,body,#app{height:auto;display:block}}
+@media print{.main{padding:0!important}.tabbar,.dock,.topbar,.panel,.acts{display:none!important}body,.scroller{overflow:visible}.app,html,body,#app{height:auto;display:block}}

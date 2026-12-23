@@ -59,7 +59,7 @@ export const useChats = defineStore("chats", () => {
   /* ---------- the learner's account ---------- */
   let timer = 0, pushing = null;
   function pushSoon() { if (!owner.value) return; clearTimeout(timer); timer = setTimeout(push, 800); }
-  const clean = c => ({ age: settings.age, title: c.title, mode: c.mode, ...(c.skill ? { skill: c.skill } : {}), updated: c.updated, messages: c.messages.map(({ role, content, files, sources, web, stopped, help }) => ({ role, content, ...(files?.length ? { files } : {}), ...(sources?.length ? { sources } : {}), ...(web?.length ? { web } : {}), ...(stopped ? { stopped } : {}), ...(help ? { help } : {}) })) });
+  const clean = c => ({ age: settings.age, title: c.title, mode: c.mode, ...(c.skill ? { skill: c.skill } : {}), updated: c.updated, messages: c.messages.map(({ role, content, at, files, sources, web, stopped, help }) => ({ role, content, ...(at ? { at } : {}), ...(files?.length ? { files } : {}), ...(sources?.length ? { sources } : {}), ...(web?.length ? { web } : {}), ...(stopped ? { stopped } : {}), ...(help ? { help } : {}) })) });
 
   function push() {
     if (!owner.value) return Promise.resolve();
@@ -215,7 +215,7 @@ export const useChats = defineStore("chats", () => {
     const gate = new AbortController();
     live.value = { chatId: chat.id, stop: () => gate.abort() };
     let msg = resume;
-    if (!msg) { chat.messages.push({ role: "assistant", content: "", busy: true }); msg = chat.messages[chat.messages.length - 1]; }
+    if (!msg) { chat.messages.push({ role: "assistant", content: "", at: Date.now(), busy: true }); msg = chat.messages[chat.messages.length - 1]; }
     msg.busy = true; delete msg.cut; delete msg.error; delete msg.stopped;
     save();
     let finish = resume ? "time" : "";
@@ -273,7 +273,7 @@ export const useChats = defineStore("chats", () => {
       currentId.value = chat.id;
     }
     dropFailed(chat);
-    chat.messages.push({ role: "user", content: text, ...(files.length ? { files } : {}) });
+    chat.messages.push({ role: "user", content: text, at: Date.now(), ...(files.length ? { files } : {}) });
     answer(chat);
     return true;
   }
@@ -289,7 +289,7 @@ export const useChats = defineStore("chats", () => {
     if (index === 0 && chat.title === titleOf(chat.messages[0].content)) chat.title = titleOf(text);
     const { files } = chat.messages[index];
     chat.messages.splice(index);
-    chat.messages.push({ role: "user", content: text.trim(), ...(files?.length ? { files } : {}) });
+    chat.messages.push({ role: "user", content: text.trim(), at: Date.now(), ...(files?.length ? { files } : {}) });
     answer(chat);
   }
   function resume() { const chat = current.value, m = chat?.messages?.[chat.messages.length - 1]; if (m?.role === "assistant") answer(chat, { resume: m }); }

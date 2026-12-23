@@ -2,6 +2,7 @@
 /* Amen on Zoho Catalyst (Advanced I/O function), reached at /server/amen. */
 const catalyst = require("zcatalyst-sdk-node");
 const { createApp } = require("./app");
+const { rename } = require("./lib/account");
 const lessons = require("./data/lessons.json");
 
 const TABLE = "AmenChats", REPORTS = "AmenReports";
@@ -17,6 +18,7 @@ function services(req) {
     /* Guests may chat, so not being signed in is normal here and is not an error. */
     async user() { return safe((await current())?.user_id); },
     async email() { return String((await current())?.email_id || ""); },
+    async rename(names) { await rename(db().userManagement(), await current(), names); },
     counter: {
       async get(key) { return Number(await db().cache().segment().getValue(key)) || 0; },
       /* expiry is in hours: a day's count is not needed the day after */

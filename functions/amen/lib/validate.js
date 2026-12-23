@@ -140,6 +140,7 @@ function savedChat(id, body) {
     if (Array.isArray(m.sources)) out.sources = m.sources.slice(0, 4).map(s => ({ id: String(s?.id || "").slice(0, 40), title: String(s?.title || "").slice(0, 200), titleTa: String(s?.titleTa || "").slice(0, 200), courseName: String(s?.courseName || "").slice(0, 100), href: String(s?.href || "").replace(/[^\w-]/g, "").slice(0, 60), text: String(s?.text || "").slice(0, 3000) }));
     /* these become links on the page, so only real web addresses are kept */
     if (Array.isArray(m.web)) out.web = m.web.slice(0, 5).filter(w => /^https?:\/\//i.test(String(w?.url))).map(w => ({ n: Number(w.n) || 0, title: String(w.title || "").slice(0, 160), url: String(w.url).slice(0, 1000), site: String(w.site || "").slice(0, 100), date: String(w.date || "").slice(0, 10) }));
+    if (Number.isSafeInteger(m.at) && m.at > 0 && m.at < Date.now() + 86400000) out.at = m.at;
     if (m.stopped === true) out.stopped = true;
     if (HELP.includes(m.help)) out.help = m.help;
     return out;
@@ -176,6 +177,16 @@ function savedMemory(body) {
   return { updated, on: b.on !== false, off: (Array.isArray(b.off) ? b.off : []).filter(s => SKILL_ID.test(s)).slice(0, 40), notes: b.notes.map(n => ({ id: chatId(n && n.id), text: String((n && n.text) || "").replace(/\s+/g, " ").trim().slice(0, MAX_NOTE) })).filter(n => n.text) };
 }
 
+/** A learner's own name. Signs that could turn into a link or a tag in an email are left out. */
+function savedName(body) {
+  const b = body && typeof body === "object" ? body : {};
+  if (b.age !== "adult") throw new Refusal(403, "adults_only", "Accounts are for learners aged 18 or over.");
+  const name = v => (typeof v === "string" ? v : "").replace(/[\u0000-\u001f\u007f<>"\\/@:]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80).trim();
+  const first = name(b.first), last = name(b.last);
+  if (!first || !last) throw new Refusal(400, "bad_request", "Both names are needed.");
+  return { first, last };
+}
+
 /** The owner's list of skills, for everyone. */
 function savedSkills(body) {
   const b = body && typeof body === "object" ? body : {}, bad = m => { throw new Refusal(400, "bad_request", m); };
@@ -193,4 +204,4 @@ function savedSkills(body) {
   return { base: b.base, skills };
 }
 
-module.exports = { savedSkills, SKILL_ID, MAX_GUIDE, savedMemory, size, ROOM, FREE_ROOM, savedProjects, Refusal, chatRequest, trimHistory, chatId, savedChat, report };
+module.exports = { savedName, savedSkills, SKILL_ID, MAX_GUIDE, savedMemory, size, ROOM, FREE_ROOM, savedProjects, Refusal, chatRequest, trimHistory, chatId, savedChat, report };

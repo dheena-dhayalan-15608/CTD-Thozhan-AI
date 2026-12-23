@@ -13,7 +13,7 @@ export async function startAccount() {
   if (account.available) {
     try {
       const u = (await within(sdk().isUserAuthenticated(), 10000))?.content;
-      if (/^[\w-]+$/.test(String(u?.user_id ?? ""))) account.user = { id: String(u.user_id), name: [u.first_name, u.last_name].filter(Boolean).join(" ").trim(), first: u.first_name || "", email: u.email_id || "" };
+      if (/^[\w-]+$/.test(String(u?.user_id ?? ""))) account.user = { id: String(u.user_id), name: [u.first_name, u.last_name].filter(Boolean).join(" ").trim(), first: u.first_name || "", last: u.last_name || "", email: u.email_id || "" };
     } catch { /* not signed in */ }
   }
   account.ready = true;
@@ -22,6 +22,9 @@ export async function startAccount() {
 let kept = "", until = 0, asking = null;
 /** Under 18 there are no accounts, so an old sign-in in this browser is not used either. */
 export function noAccount() { account.available = false; account.user = null; account.ready = true; }
+
+/** After a new name has been saved. */
+export function named({ first, last }) { Object.assign(account.user, { first, last, name: [first, last].filter(Boolean).join(" ") }); }
 
 /** The learner's token, or "" for a guest. */
 export async function token() {

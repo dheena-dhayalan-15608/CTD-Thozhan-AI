@@ -30,15 +30,16 @@ const chat = computed(() => chats.current);
 const messages = computed(() => chat.value?.messages || []);
 
 /* Everything but the chat is a page of its own. The bar at the foot has History, Projects and Settings; Memory and Skills
-   are opened from the + menu, so they count as part of the chat there. Projects, Memory and Skills need an account, and
+   are opened from the + menu or from Settings, and count there as part of the one they were opened from. Projects, Memory and Skills need an account, and
    accounts are for 18 and over, so under-18s are not shown them. */
 const PAGES = ["history", "projects", "memory", "skills", "settings"], MEMBERS = ["projects", "memory", "skills"];
-const view = ref("chat"), memoryDraft = ref("");
+const view = ref("chat"), from = ref("chat"), memoryDraft = ref("");
 const tabs = computed(() => ["chat", "history", ...(settings.age === "adult" ? ["projects"] : []), "settings"]);
 const page = computed(() => (MEMBERS.includes(view.value) && !account.user ? "chat" : view.value));
 function go(to, draft = "") {
   if (MEMBERS.includes(to) && !account.user) return show({ kind: "account" });
   memoryDraft.value = draft;
+  from.value = view.value === "settings" ? "settings" : "chat";
   view.value = to;
 }
 
@@ -129,12 +130,12 @@ function onEsc() { if (!dialog.value && panel.value) closePanel(); }
       <div v-if="chats.full" class="banner" role="alert">{{ t("storageFull") }}</div>
 
       <div v-if="page !== 'chat'" class="page">
-        <button v-if="page === 'memory' || page === 'skills'" type="button" class="backbtn" @click="go('chat')"><Ic n="back" />{{ t("backToChat") }}</button>
+        <button v-if="page === 'memory' || page === 'skills'" type="button" class="backbtn" @click="go(from)"><Ic n="back" />{{ t(from === "settings" ? "backToSettings" : "backToChat") }}</button>
         <HistoryPage v-if="page === 'history'" @open="openChat" @dialog="show" />
         <ProjectsPage v-else-if="page === 'projects'" @new="newChat" @open="openChat" @dialog="show" />
         <MemoryPanel v-else-if="page === 'memory'" :key="memoryDraft" :draft="memoryDraft" />
         <SkillsPanel v-else-if="page === 'skills'" :listed="health?.can?.skills" @changed="check" />
-        <SettingsPage v-else @removeall="dialog = { kind: 'removeall' }" @about="show({ kind: 'about' })" />
+        <SettingsPage v-else :can="can" @page="go" @removeall="dialog = { kind: 'removeall' }" @about="show({ kind: 'about' })" />
       </div>
       <!-- kept while another page is open, so that a half-written question is still there afterwards -->
       <div v-show="page === 'chat'" class="talk">
@@ -162,7 +163,7 @@ function onEsc() { if (!dialog.value && panel.value) closePanel(); }
       <p class="sr" role="status">{{ chats.live ? t(messages[messages.length - 1]?.searching ? "searching" : "thinking") : "" }}</p>
     </main>
     <SidePanel v-if="panel" :panel="panel" :message="panel.kind === 'code' ? messages[panel.at] : null" @close="closePanel" />
-    <TabBar v-if="settings.age" :tabs="tabs" :now="tabs.includes(page) ? page : 'chat'" @go="go" />
+    <TabBar v-if="settings.age" :tabs="tabs" :now="tabs.includes(page) ? page : from" @go="go" />
 
     <AgeGate v-if="!settings.age" @done="begin" />
     <ReportDialog v-if="dialog?.kind === 'report'" :question="dialog.question" :answer="dialog.answer" @close="dialog = null" />

@@ -3,7 +3,7 @@
    comes in through `services`, so the same app runs on Catalyst, on a laptop and in tests. */
 const express = require("express");
 const { systemPrompt, isTanglish } = require("./lib/persona");
-const { chatRequest, chatId, savedChat, savedProjects, savedMemory, savedSkills, report, Refusal, ROOM, FREE_ROOM } = require("./lib/validate");
+const { chatRequest, chatId, savedChat, savedProjects, savedMemory, savedSkills, savedName, report, Refusal, ROOM, FREE_ROOM } = require("./lib/validate");
 const { createSkills } = require("./lib/skills");
 const { createSearch } = require("./lib/lessons");
 const { createLimits } = require("./lib/limits");
@@ -18,13 +18,14 @@ const { createChats } = require("./lib/chats");
    answer. A host that sends its answer word by word keeps what it wrote, and the page asks for the rest. */
 const TIME_LIMIT_MS = 24000;
 
-/* The account that may change what everyone gets (Settings > Skills). The address opens nothing by itself: the learner must
+/* The accounts that may change what everyone gets (Settings > Skills). Both are Deenu's: he signs in with the one with
+   underscores. Each is compared as a whole, letter for letter. An address opens nothing by itself: the learner must
    be signed in to it, and an account is set up only through a link sent to its address. AMEN_OWNER in the function's
    settings replaces it; commas between several. */
-const OWNER = "dhayalan.deenu.prem@zohomail.in";
+const OWNER = "dhayalan_deenu_prem@zohomail.in, dhayalan.deenu.prem@zohomail.in";
 
 /**
- * services(req) returns { user(): the signed-in learner's id or "", email(): their address or "", counter, rows,
+ * services(req) returns { user(): the signed-in learner's id or "", email(): their address or "", rename({ first, last }), counter, rows,
  * reports: { insert(rows) }, askModel(endpointKey, prompt) }.
  */
 function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit = TIME_LIMIT_MS }) {
@@ -72,7 +73,7 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
 
   app.get("/health", route(async (req, res, s) => res.json({ ok: true, name: "Amen", ready: provider.ready, base: provider.base, host: provider.host, maker: provider.maker, web: web.ready, limits: { guest: limits.guest, member: limits.member },
     /* the page shows only what is listed here, so an older copy of either side still works with the other */
-    can: { memory: true, files: room.file, skills: (await skills.list(s.rows)).filter(k => k.on).map(({ guide, on, ...k }) => k) } })));
+    can: { memory: true, profile: true, files: room.file, skills: (await skills.list(s.rows)).filter(k => k.on).map(({ guide, on, ...k }) => k) } })));
 
   app.post("/chat", route(async (req, res, s) => {
     const started = Date.now();
@@ -158,6 +159,7 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
   app.get("/skills", signedIn(async (req, res) => { const s = services(req); res.json(await isOwner(s) ? { owner: true, ...(await skills.doc(s.rows)) } : { owner: false }); }));
   app.put("/skills", owner(async (req, res, rows) => res.json(await skills.save(rows, savedSkills(req.body)))));
   app.delete("/skills", owner(async (req, res, rows) => res.json(await skills.restore(rows))));
+  app.put("/profile", signedIn(async (req, res) => { const name = savedName(req.body); await services(req).rename(name); res.json({ saved: true, ...name }); }));
   app.get("/projects", signedIn(async (req, res, chats, uid) => res.json({ saved: await chats.projects(uid) })));
   app.put("/projects", signedIn(async (req, res, chats, uid) => res.json(await chats.saveProjects(uid, savedProjects(req.body)))));
   app.get("/memory", signedIn(async (req, res, chats, uid) => res.json({ saved: await chats.memory(uid) })));

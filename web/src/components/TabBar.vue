@@ -1,5 +1,5 @@
 <script setup>
-/* The bar at the foot of the page. A tab is chosen by a tap or a click, or by dragging the palm leaf that marks the
+/* The bar of the site's parts: down the left side on a computer, along the foot on a phone. A tab is chosen by a tap or a click, or by dragging the palm leaf that marks the
    current one on to it. The bar goes away while a phone's keyboard is up, so that there is room to write. */
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import SideIcon from "./SideIcon.vue";
@@ -8,8 +8,10 @@ const props = defineProps({ tabs: { type: Array, required: true }, now: { type: 
 const emit = defineEmits(["go"]);
 const ICONS = { chat: "chat", history: "history", projects: "project", settings: "settings" };
 const row = ref(null), shift = ref(0), dragging = ref(false);
+const side = matchMedia("(min-width: 861px)"), upright = ref(side.matches);      // the same width as in main.css
 const at = computed(() => props.tabs.indexOf(props.now));
-const step = () => row.value.clientWidth / props.tabs.length;
+const step = () => (upright.value ? row.value.clientHeight : row.value.clientWidth) / props.tabs.length;
+const place = e => (upright.value ? e.clientY : e.clientX);
 /* the tab the leaf would settle on: a third of the way, and never more than 90 pixels, is enough to reach the next one */
 const aim = computed(() => {
   if (!dragging.value) return at.value;
@@ -21,11 +23,11 @@ let from = null, justDragged = false;
 function down(e) {
   justDragged = false;
   if (e.button || e.target.closest("button")?.dataset.tab !== props.now) return;
-  from = { x: e.clientX, id: e.pointerId };
+  from = { p: place(e), id: e.pointerId };
 }
 function drag(e) {
   if (!from || e.pointerId !== from.id) return;
-  const d = e.clientX - from.x;
+  const d = place(e) - from.p;
   if (!dragging.value) { if (Math.abs(d) < 6) return; dragging.value = true; row.value.setPointerCapture(from.id); }
   const w = step();
   shift.value = Math.min((props.tabs.length - 1 - at.value) * w, Math.max(-at.value * w, d));
@@ -46,18 +48,18 @@ function measure() {
   const v = window.visualViewport;
   if (!v) return;
   if (innerWidth !== width) { width = innerWidth; tallest = 0; }
-  /* a computer's window that is made shorter is not a keyboard */
-  if (innerWidth > 860 && !matchMedia("(pointer:coarse)").matches) { typing.value = false; return; }
+  if (upright.value) { typing.value = false; return; }
   tallest = Math.max(tallest, v.height);
   typing.value = v.height < tallest * 0.75 && /^(TEXTAREA|INPUT)$/.test(document.activeElement?.tagName || "");
 }
-onMounted(() => { measure(); window.visualViewport?.addEventListener("resize", measure); });
-onBeforeUnmount(() => window.visualViewport?.removeEventListener("resize", measure));
+const turned = () => { stop(); upright.value = side.matches; measure(); };
+onMounted(() => { side.addEventListener("change", turned); measure(); window.visualViewport?.addEventListener("resize", measure); });
+onBeforeUnmount(() => { side.removeEventListener("change", turned); window.visualViewport?.removeEventListener("resize", measure); });
 </script>
 <template>
   <nav v-show="!typing" class="tabbar" :aria-label="t('tabs')">
     <div ref="row" :class="['tabrow', { dragging }]" :style="{ '--n': tabs.length }" @pointerdown="down" @pointermove="drag" @pointerup="up" @pointercancel="stop">
-      <span v-if="at >= 0" class="leaf" :style="{ transform: `translateX(calc(${at * 100}% + ${shift}px))` }" aria-hidden="true" />
+      <span v-if="at >= 0" :key="String(upright)" class="leaf" :style="{ transform: `translate${upright ? 'Y' : 'X'}(calc(${at * 100}% + ${shift}px))` }" aria-hidden="true" />
       <button v-for="(k, i) in tabs" :key="k" type="button" :data-tab="k" :class="{ on: i === aim }" :aria-current="k === now ? 'page' : null" @click="tap(k)"><SideIcon :n="ICONS[k]" /><span>{{ t("tab_" + k) }}</span></button>
     </div>
   </nav>

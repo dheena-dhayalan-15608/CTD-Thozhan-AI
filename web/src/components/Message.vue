@@ -7,10 +7,15 @@ import { render, PANEL_LINES } from "../lib/markdown.js";
 import { useChats } from "../stores/chats.js";
 import { useSettings } from "../stores/settings.js";
 import { partName } from "../lib/part.js";
+import { clock } from "../lib/when.js";
+import { account } from "../account.js";
 import { t } from "../i18n.js";
 const props = defineProps({ m: { type: Object, required: true }, index: { type: Number, required: true }, last: Boolean, mode: { type: String, default: "answer" }, memory: Boolean });
 const emit = defineEmits(["code", "lesson", "autocode", "signin", "report", "file", "remember"]);
 const chats = useChats(), settings = useSettings();
+
+/* chats from before times were kept have none */
+const time = computed(() => (props.m.at ? { iso: new Date(props.m.at).toISOString(), text: clock(props.m.at, settings.lang) } : null));
 
 const shown = ref(props.m.content);
 let frame = 0;
@@ -55,7 +60,7 @@ function saveEdit() { if (!draft.value.trim()) return; editing.value = false; ch
 </script>
 <template>
   <article v-if="m.role === 'user'" class="msg mine">
-    <h3 class="sr">{{ t("you") }}</h3>
+    <header class="by"><h3>{{ t("you") }}</h3><time v-if="time" :datetime="time.iso">{{ time.text }}</time><span class="face" aria-hidden="true"><template v-if="account.user">{{ (account.user.name || account.user.email || "?").slice(0, 1).toUpperCase() }}</template><Ic v-else n="user" /></span></header>
     <form v-if="editing" class="editbox" @submit.prevent="saveEdit" @keydown.esc="editing = false">
       <textarea ref="box" v-model="draft" rows="4" maxlength="8000" :aria-label="t('edit')" />
       <div><button type="button" class="btn quiet small" @click="editing = false">{{ t("cancel") }}</button><button class="btn small" :disabled="!draft.trim()">{{ t("save") }}</button></div>
@@ -67,7 +72,7 @@ function saveEdit() { if (!draft.value.trim()) return; editing.value = false; ch
     </template>
   </article>
   <article v-else class="msg amen" :aria-busy="!!m.busy">
-    <h3 class="sr">{{ t("amen") }}</h3>
+    <header class="by"><img src="/logo-mark.webp" alt="" width="34" height="34"><h3>{{ t("amen") }}</h3><time v-if="time" :datetime="time.iso">{{ time.text }}</time></header>
     <div v-if="m.content" class="prose" @click="click" v-html="out.html" />
     <Thinking v-if="m.busy && !m.content" :mode="mode" :searching="!!m.searching" />
     <template v-if="!m.busy">

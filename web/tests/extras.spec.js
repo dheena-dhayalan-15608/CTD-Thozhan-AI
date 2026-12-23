@@ -282,14 +282,89 @@ test("the owner adds, edits, moves and deletes a skill for everyone", async ({ p
   await expect(page.getByRole("button", { name: "Restore the original skills" })).toHaveCount(0);
 });
 
+/* ---------- who wrote what, and when ---------- */
+test("each message says who wrote it and when, here and in the account", async ({ page }) => {
+  await signedIn(page, "timed");
+  await page.goto("/");
+  const saved = page.waitForRequest(r => /\/chats\/[\w-]+$/.test(r.url()) && r.method() === "PUT");
+  await ask(page, "what is java");
+  const mine = page.locator(".mine .by"), amen = page.locator(".amen .by");
+  await expect(mine).toContainText(/You\s*\d{1,2}:\d{2}\s*[ap]m\s*R/i);
+  await expect(amen).toContainText(/Amen\s*\d{1,2}:\d{2}\s*[ap]m/i);
+  await expect(amen.locator("img")).toBeVisible();
+  const sent = (await saved).postDataJSON().messages;
+  expect(sent.every(m => Math.abs(Date.now() - m.at) < 60000)).toBe(true);
+  await page.reload();
+  await expect(mine.locator("time")).toHaveCount(1);
+});
+
+test("an older message shows its date, and one from before times were kept shows none", async ({ page }) => {
+  await page.goto("/");
+  await ask(page, "what is java");
+  await page.evaluate(() => { const k = "thozhan-chats-v1", d = JSON.parse(localStorage.getItem(k)); d.chats[0].messages[0].at = new Date(2025, 0, 5, 9, 7).getTime(); delete d.chats[0].messages[1].at; localStorage.setItem(k, JSON.stringify(d)); });
+  await page.reload();
+  await expect(page.locator(".mine time")).toContainText(/5 Jan 2025.*9:07/);
+  await expect(page.locator(".amen time")).toHaveCount(0);
+  await expect(page.locator(".amen .by")).toContainText("Amen");
+});
+
+/* ---------- Settings ---------- */
+test("a learner changes their name in Settings", async ({ page }) => {
+  await signedIn(page, "namer");
+  await page.goto("/");
+  await page.locator(".who").click();
+  await page.getByRole("button", { name: "Edit profile" }).click();
+  await expect(page.getByLabel("First name")).toHaveValue("Ravi");
+  await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();
+  await page.getByLabel("First name").fill("Kavin");
+  await page.getByLabel("Last name").fill("M");
+  await page.route("**/server/amen/profile", r => r.fulfill({ status: 500, json: { error: "server" } }));
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator(".page .bad")).toContainText("could not be changed");
+  await expect(page.locator(".who")).toContainText("Ravi");
+  await page.unroute("**/server/amen/profile");
+  const sent = page.waitForRequest(r => r.url().endsWith("/profile"));
+  await page.getByRole("button", { name: "Save" }).click();
+  expect((await sent).postDataJSON()).toEqual({ age: "adult", first: "Kavin", last: "M" });
+  await expect(page.locator(".page")).toContainText("Signed in as Kavin M");
+  await expect(page.locator(".page")).toContainText("Your name was changed");
+  await expect(page.locator(".who")).toContainText("Kavin");
+});
+
+for (const owner of [true, false]) test("Settings opens Memory and Skills, " + (owner ? "with the editor for the owner" : "without the editor for a learner"), async ({ page }) => {
+  await signedIn(page, owner ? "owner" : "plain");
+  await page.goto("/");
+  await tab(page, "Settings");
+  await page.locator(".into").filter({ hasText: "Memory" }).click();
+  await expect(page.getByLabel("Add a note")).toBeVisible();
+  await expect(current(page)).toHaveText("Settings");
+  await page.getByRole("button", { name: "Back to Settings" }).click();
+  const row = page.locator(".into").filter({ hasText: "Skills" });
+  await expect(row).toContainText(owner ? "for everyone" : "Choose which skills");
+  await row.click();
+  await expect(page.locator(".skillset li")).toHaveCount(6);
+  await expect(page.getByRole("button", { name: "Add a skill" })).toHaveCount(owner ? 1 : 0);
+});
+
+test("with an older function there is no profile editing", async ({ page }) => {
+  await page.route("**/server/amen/health", async r => { const d = await (await r.fetch()).json(); delete d.can.profile; await r.fulfill({ json: d }); });
+  await signedIn(page, "oldfn");
+  await page.goto("/");
+  await tab(page, "Settings");
+  await expect(page.locator(".page")).toContainText("Signed in as Ravi");
+  await expect(page.getByRole("button", { name: "Edit profile" })).toHaveCount(0);
+});
+
 /* ---------- the bar ---------- */
 const phone = async (page, user, height = 740) => { await page.setViewportSize({ width: 360, height }); if (user) await signedIn(page, user); await page.goto("/"); };
 const current = page => page.locator(".tabbar [aria-current=page]");
-async function dragLeaf(page, dx, steps = 8) {
+/* along the bar: sideways on a phone, up and down on a computer */
+const upright = page => page.viewportSize().width > 860;
+async function dragLeaf(page, by, steps = 8) {
   const b = await page.locator(".tabrow [aria-current=page]").boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
-  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y, { steps }); await page.mouse.up();
+  await page.mouse.move(x, y); await page.mouse.down(); await (upright(page) ? page.mouse.move(x, y + by, { steps }) : page.mouse.move(x + by, y, { steps })); await page.mouse.up();
 }
-const tabWidth = async page => (await page.locator(".tabrow button").first().boundingBox()).width;
+const tabSize = async page => (await page.locator(".tabrow button").first().boundingBox())[upright(page) ? "height" : "width"];
 
 for (const wide of [false, true]) test("the bar: tap a tab, or drag the leaf to it, on a " + (wide ? "computer" : "phone"), async ({ page }) => {
   if (wide) { await signedIn(page, "bar1w"); await page.goto("/"); } else await phone(page, "bar1");
@@ -302,7 +377,7 @@ for (const wide of [false, true]) test("the bar: tap a tab, or drag the leaf to 
   await tab(page, "Chat");
   await expect(box(page)).toHaveValue("half a question");
 
-  const w = await tabWidth(page), near = Math.min(w * 0.4, 100);
+  const w = await tabSize(page), near = Math.min(w * 0.4, 100);
   await dragLeaf(page, w); await expect(current(page)).toHaveText("History");
   await dragLeaf(page, near); await expect(current(page)).toHaveText("Projects");
   await dragLeaf(page, near / 2); await expect(current(page)).toHaveText("Projects");
@@ -310,7 +385,7 @@ for (const wide of [false, true]) test("the bar: tap a tab, or drag the leaf to 
   await dragLeaf(page, -w * 3); await expect(current(page)).toHaveText("Chat");
   /* a drag that starts on another tab is not a drag of the leaf */
   const other = await page.locator(".tabrow button").nth(2).boundingBox();
-  await page.mouse.move(other.x + 9, other.y + 9); await page.mouse.down(); await page.mouse.move(other.x + 9 - w, other.y + 9, { steps: 5 }); await page.mouse.up();
+  await page.mouse.move(other.x + 9, other.y + 9); await page.mouse.down(); await (wide ? page.mouse.move(other.x + 9, other.y + 9 - w, { steps: 5 }) : page.mouse.move(other.x + 9 - w, other.y + 9, { steps: 5 })); await page.mouse.up();
   await expect(current(page)).toHaveText("Chat");
   /* and the next tap still works */
   await tab(page, "History");
@@ -364,7 +439,7 @@ test("a guest: sign-in only at the top left, Projects opens it, History and Sett
   await expect(page.getByRole("button", { name: "Sign in" })).toHaveCount(1);
   const who = await page.locator(".who").boundingBox();
   expect(who.x).toBeLessThan(30); expect(who.y).toBeLessThan(30);
-  await dragLeaf(page, await tabWidth(page) * 2);
+  await dragLeaf(page, await tabSize(page) * 2);
   await expect(page.locator(".modal")).toContainText("Sign in");
   await page.keyboard.press("Escape");
   await expect(current(page)).toHaveText("Chat");
@@ -375,27 +450,32 @@ test("a guest: sign-in only at the top left, Projects opens it, History and Sett
   await expect(page.locator(".modal")).toContainText("Sign in");
 });
 
-test("there is no sidebar, and the bar goes from edge to edge, with code open beside the chat too", async ({ page }) => {
+test("the bar is along the foot of a phone, and down the left side of a computer under the sign-in", async ({ page }) => {
   await signedIn(page, "edge");
-  for (const width of [360, 900, 1440, 1920]) {
+  await page.goto("/");
+  for (const width of [360, 860]) {
     await page.setViewportSize({ width, height: 800 });
-    await page.goto("/");
-    await expect(page.locator(".side")).toHaveCount(0);
-    const bar = await page.locator(".tabbar").boundingBox();
-    expect([bar.x, bar.width, bar.y + bar.height]).toEqual([0, width, 800]);
+    await expect.poll(() => page.locator(".tabbar").boundingBox().then(b => [b.x, b.width, b.y + b.height])).toEqual([0, width, 800]);
+  }
+  for (const width of [861, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect.poll(() => page.locator(".tabbar").boundingBox().then(b => [b.x, b.width, b.y + b.height])).toEqual([0, 104, 800]);
+    const bar = await page.locator(".tabbar").boundingBox(), top = await page.locator(".topbar").boundingBox(), who = await page.locator(".who").boundingBox(), text = await page.locator(".composer").boundingBox();
+    expect([top.x, top.width]).toEqual([0, width]);
+    expect(Math.abs(bar.y - top.y - top.height)).toBeLessThanOrEqual(1);
+    expect(who.x + who.y).toBeLessThan(40);
+    expect(text.x).toBeGreaterThan(bar.x + bar.width);
   }
   await page.setViewportSize({ width: 1440, height: 800 });
   await ask(page, "Write a number guessing game in Python");
   await expect(page.locator(".panel")).toBeVisible();
-  const bar = await page.locator(".tabbar").boundingBox(), panel = await page.locator(".panel").boundingBox();
-  expect(bar.width).toBe(1440);
-  expect(panel.y + panel.height).toBeLessThanOrEqual(bar.y + 1);
   await tab(page, "History");
   await expect(page.locator(".panel")).toHaveCount(0);
-  /* a shorter window is not a keyboard: the bar stays */
+  /* a shorter window is not a keyboard: the bar stays, with every tab in reach */
   await tab(page, "Chat"); await box(page).focus();
-  await page.setViewportSize({ width: 1440, height: 480 });
+  await page.setViewportSize({ width: 1440, height: 400 });
   await expect(page.locator(".tabbar")).toBeVisible();
+  await expect(page.locator(".tabrow button").last()).toBeInViewport({ ratio: 1 });
 });
 
 for (const lang of ["en", "ta"]) test("nothing is cut off or wider than the screen, at any width: " + lang, async ({ page }) => {
