@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="24 18 548 548">
+<!-- The CTD Thozhan AI mark, drawn from CTD's logo picture, with nothing behind it -->
+<g fill="none" stroke-linejoin="round">
+<path d="M98 398A225 225 0 0 1 416 102" stroke="#16211E" stroke-width="75" stroke-linecap="round"/>
+<path d="M98 398A225 225 0 0 1 416 102" stroke="#0E9F4B" stroke-width="61" stroke-linecap="round"/>
+<path d="M484 440C492 490 505 520 525 540V557C485 556 450 542 422 512z" fill="#16211E" stroke="#16211E" stroke-width="12"/>
+<path d="M481 165A225 225 0 0 1 222 504" stroke="#16211E" stroke-width="75" stroke-linecap="round"/>
+<path d="M480 440C488 492 503 522 522 543V553C487 551 452 536 424 508z" fill="#2470B8"/>
+<path d="M481 165A225 225 0 0 1 222 504" stroke="#2470B8" stroke-width="61" stroke-linecap="round"/>
+<path d="M257 256V210M205 204a31 31 0 0 0-31 31V328a31 31 0 0 0 31 31H226a31 31 0 0 0 31-31V296" stroke="#16211E" stroke-width="37"/>
+<path d="M257 251V210M205 204a31 31 0 0 0-31 31V328a31 31 0 0 0 31 31H226a31 31 0 0 0 31-31V296" stroke="#0E9F4B" stroke-width="27"/>
+<path d="M155 462C155 431 171 416 196 416H313C347 408 381 375 381 339C381 303 354 277 322 277C288 277 264 298 239 319" stroke="#16211E" stroke-width="37"/>
+<path d="M155 457C155 431 171 416 196 416H313C347 408 381 375 381 339C381 303 354 277 322 277C288 277 266 297 243 316" stroke="#2470B8" stroke-width="27"/>
+<g stroke="#16211E" stroke-width="6"><circle cx="313" cy="411" r="21" fill="#2470B8"/><circle cx="381" cy="339" r="21" fill="#2470B8"/><circle cx="313" cy="411" r="12" fill="#F4F1EC"/><circle cx="381" cy="339" r="12" fill="#F4F1EC"/>
+<path fill="#E8292F" d="M192 217C193 200 201 188 217 188H327L344 202L327 217zM320 145L391 185V209L320 248V217L355 198L320 179z"/>
+<path fill="#E8292F" d="M414 204Q421 244 461 251Q421 258 414 298Q407 258 367 251Q407 244 414 204z"/><path fill="#2470B8" d="M320 309Q325 334 350 339Q325 344 320 369Q315 344 290 339Q315 334 320 309z"/></g>
+<circle cx="538" cy="474" r="14" stroke="#7F8C86" stroke-width="7"/>
+</g></svg>

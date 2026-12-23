@@ -72,7 +72,7 @@ function saveEdit() { if (!draft.value.trim()) return; editing.value = false; ch
     </template>
   </article>
   <article v-else class="msg amen" :aria-busy="!!m.busy">
-    <header class="by"><img src="/logo-mark.webp" alt="" width="34" height="34"><h3>{{ t("amen") }}</h3><time v-if="time" :datetime="time.iso">{{ time.text }}</time></header>
+    <header class="by"><img src="/logo-mark.svg" alt="" width="34" height="34"><h3>{{ t("amen") }}</h3><time v-if="time" :datetime="time.iso">{{ time.text }}</time></header>
     <div v-if="m.content" class="prose" @click="click" v-html="out.html" />
     <Thinking v-if="m.busy && !m.content" :mode="mode" :searching="!!m.searching" />
     <template v-if="!m.busy">

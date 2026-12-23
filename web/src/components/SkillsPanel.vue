@@ -81,6 +81,7 @@ const turn = (s, on) => save(data.value.skills.map(x => (x.id === s.id ? { ...x,
   </form>
   <template v-else>
     <p>{{ t("skillsOwner") }}</p>
+    <p v-if="!data.skills.some(s => s.on)" class="notice bad" role="status">{{ t(data.skills.length ? "skillsNoneOn" : "skillsNone") }}</p>
     <p v-if="problem" class="bad" role="alert">{{ problem }}</p><p v-else-if="note" class="quiet" role="status">{{ note }}</p>
     <ul class="skillset owner" :aria-busy="state === 'saving'">
       <li v-for="(s, i) in data.skills" :key="s.id" :class="{ off: !s.on }">

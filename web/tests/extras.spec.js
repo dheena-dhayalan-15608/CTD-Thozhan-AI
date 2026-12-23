@@ -479,14 +479,53 @@ test("every choice in the + menu has its own icon, and a small box says what it 
   expect(drawn.length).toBeGreaterThanOrEqual(16);
   expect(drawn.every(Boolean)).toBe(true);
   expect(new Set(drawn).size).toBe(drawn.length);
-  await page.getByRole("menuitemradio", { name: /Quiz me/ }).hover();
-  await expect(page.locator(".tip")).toHaveText("One question at a time, with a score");
-  const tip = await page.locator(".tip").boundingBox(), row = await page.getByRole("menuitemradio", { name: /Quiz me/ }).boundingBox();
-  expect(tip.y + tip.height).toBeLessThanOrEqual(row.y);
-  await page.keyboard.press("ArrowDown");
-  await expect(page.locator(".tip")).toBeVisible();
+  const quiz = page.getByRole("menuitemradio", { name: /Quiz me/ }), tip = page.locator(".tip"), boxOf = l => l.boundingBox();
+  /* only icons, in one row, under the box and away from the greeting */
+  expect((await boxOf(quiz)).width).toBeLessThan(50);
+  const menu = await boxOf(page.locator(".plusmenu")), typed = await boxOf(page.locator(".cbox"));
+  expect(menu.height).toBeLessThan(65);
+  expect(menu.y).toBeGreaterThanOrEqual(typed.y + typed.height);
+  await quiz.hover();
+  await expect(tip).toHaveText("Quiz meOne question at a time, with a score");
+  expect((await boxOf(tip)).y).toBeGreaterThanOrEqual((await boxOf(quiz)).y + (await boxOf(quiz)).height);
+  await page.keyboard.press("ArrowRight");
+  await expect(tip).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(tip).toHaveCount(0);
+  /* in a chat the box is at the foot, so the icons and their words open over it */
+  await ask(page, "hello");
+  await openPlus(page);
+  const over = await boxOf(page.locator(".plusmenu")), at = await boxOf(page.locator(".cbox"));
+  expect(Math.abs(over.y + over.height - at.y + 7)).toBeLessThan(3);
+  await page.getByRole("menuitem", { name: "Manage skills" }).hover();
+  await expect(tip).toHaveText("Manage skills");
+  const last = await boxOf(tip), whole = await boxOf(page.locator(".composer"));
+  expect(last.x + last.width).toBeLessThanOrEqual(whole.x + whole.width + 1);
+  expect(last.y + last.height).toBeLessThanOrEqual((await boxOf(page.getByRole("menuitem", { name: "Manage skills" }))).y);
+});
+
+test("on a touch screen the icons have their names under them, since nothing can hover", async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true })).newPage();
+  await page.addInitScript(() => localStorage.setItem("thozhan-age", "adult"));
+  await page.route(/^https:\/\//, r => r.abort());
+  await page.route("**/__catalyst/**", r => r.fulfill({ status: 404, body: "" }));
+  await page.goto("http://127.0.0.1:4180/");
+  await page.getByRole("button", { name: "Ways to help, files and skills" }).tap();
+  const word = page.getByRole("menuitemradio", { name: /Quiz me/ }).locator("b");
+  await expect(word).toBeInViewport();
+  expect((await word.boundingBox()).width).toBeGreaterThan(30);
   await expect(page.locator(".tip")).toHaveCount(0);
+  await page.getByRole("menuitemradio", { name: /Quiz me/ }).tap();
+  await expect(page.locator(".modechip")).toContainText("Quiz me");
+});
+
+test("the owner is told when no skill is shown to anyone", async ({ page }) => {
+  await signedIn(page, "owner");
+  await page.goto("/");
+  await plus(page, "Manage skills");
+  await page.route("**/server/amen/skills", async r => { if (r.request().method() !== "GET") return r.continue(); const d = await (await r.fetch()).json(); d.skills.forEach(s => { s.on = false; }); await r.fulfill({ json: d }); });
+  await page.reload();
+  await expect(page.locator(".page .notice")).toContainText("No learner can see any skill now");
 });
 
 /* ---------- the bar ---------- */

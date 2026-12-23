@@ -65,13 +65,17 @@ function makeProject() { open.value = false; emit("newproject"); }
 /* CTD's "Project review" skill has the id "project" */
 const iconOf = s => (s.id === "project" ? "review" : s.id);
 
-/* What a choice does, in a small box over it, for a mouse or the keyboard. A touch screen shows the words in the list. */
-const tip = ref(null);
+/* Only the icons show, so that the page behind stays in sight. The name of a choice, and what it does, come up in a small
+   box when a mouse or the keyboard reaches it. A touch screen cannot point without choosing, so there each icon has its
+   name under it. */
+const tip = ref(null), tipBox = ref(null);
 function hint(e) {
-  const b = e.target.closest?.(".plusmenu button"), words = b?.querySelector("small")?.textContent;
-  if (!words || !matchMedia("(hover:hover)").matches) { tip.value = null; return; }
-  const r = b.getBoundingClientRect(), base = root.value.getBoundingClientRect(), above = r.top - 44 > (document.querySelector(".topbar")?.getBoundingClientRect().bottom || 0);
-  tip.value = { words, above, style: { left: r.left - base.left + 10 + "px", top: (above ? r.top - 4 : r.bottom + 4) - base.top + "px" } };
+  const b = e.target.closest?.(".plusmenu .set button");
+  if (!b || !matchMedia("(hover:hover)").matches || (e.type === "focusin" && !b.matches(":focus-visible"))) { tip.value = null; return; }
+  const r = b.getBoundingClientRect(), base = root.value.querySelector(".cbox").getBoundingClientRect(), mid = r.left + r.width / 2 - base.left;
+  const at = below.value ? { top: r.bottom + 8 - base.top + "px" } : { bottom: base.bottom - r.top + 8 + "px" };
+  tip.value = { name: b.querySelector("b").textContent, words: b.querySelector("small")?.textContent, style: { left: mid + "px", ...at } };
+  nextTick(() => { const w = tipBox.value?.offsetWidth; if (w && tip.value) tip.value.style = { ...at, left: Math.max(0, Math.min(base.width - w, mid - w / 2)) + "px" }; });
 }
 function pickSkill(id) { if (needsAccount()) return; chats.skill = chats.skill === id ? "" : id; open.value = false; area.value?.focus(); }
 
@@ -85,23 +89,24 @@ function key(e) {
 }
 /* one way of helping at a time: a mode takes the place of a skill, and the other way round */
 function choose(m) { if (chats.skill) chats.skill = ""; chats.choose(m); open.value = false; area.value?.focus(); }
-/* the list opens upwards, and must never reach behind the bar at the top */
-const tall = ref(400), over = ref(false), more = ref(false);
-/* an arrow at the foot of the list while there is more of it below */
+/* On the first page the icons open under the box, away from the greeting; in a chat the box is at the foot, so they open
+   over it. They never reach behind the bars. */
+const tall = ref(400), below = ref(false), spot = ref({}), more = ref(false);
+/* an arrow at the foot while there is more below, on a small touch screen */
 function look() { const m = root.value?.querySelector(".plusmenu"); more.value = !!m && m.scrollHeight - m.scrollTop - m.clientHeight > 12; }
 function toggle() {
   open.value = !open.value; choosing.value = false; tip.value = null;
   if (!open.value) return;
-  const under = (document.querySelector(".topbar")?.getBoundingClientRect().bottom || 0) + 14;
-  tall.value = root.value.getBoundingClientRect().top - under;
-  /* on a small screen there is too little room above the box, so there the list covers the box down to the + */
-  over.value = tall.value < 300;
-  if (over.value) tall.value = plusBtn.value.getBoundingClientRect().top - under;
-  nextTick(() => { root.value.querySelector(".plusmenu button")?.focus(); look(); });
+  const edge = (q, k, or) => document.querySelector(q)?.getBoundingClientRect()[k] ?? or, bar = document.querySelector(".tabbar")?.getBoundingClientRect();
+  const box = root.value.querySelector(".cbox").getBoundingClientRect(), foot = bar && bar.width > bar.height ? bar.top : innerHeight;
+  below.value = !props.reply && foot - box.bottom > 120;
+  tall.value = Math.max(120, below.value ? foot - box.bottom - 14 : box.top - edge(".topbar", "bottom", 0) - 14);
+  spot.value = { [below.value ? "top" : "bottom"]: "calc(100% + .45rem)" };
+  nextTick(() => { root.value.querySelector(".plusmenu button")?.focus({ preventScroll: true }); look(); });
 }
 function move(e) {
   const all = [...root.value.querySelectorAll(".plusmenu button")], i = all.indexOf(document.activeElement);
-  const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: all.length - 1 }[e.key];
+  const to = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1, Home: 0, End: all.length - 1 }[e.key];
   if (to !== undefined) { e.preventDefault(); all[(to + all.length) % all.length].focus(); }
   if (e.key === "Escape") { e.stopPropagation(); open.value = false; plusBtn.value.focus(); }
   if (e.key === "Tab") open.value = false;
@@ -128,30 +133,29 @@ defineExpose({ focus: () => { if (!touch.matches) area.value?.focus({ preventScr
       <div class="cbar">
         <div class="plus">
           <button ref="plusBtn" type="button" class="plusbtn" aria-haspopup="menu" :aria-expanded="open" :aria-label="t(can ? 'plus' : 'mode')" :title="t(can ? 'plus' : 'mode')" @click="toggle"><Ic n="plus" /></button>
-          <div v-if="open" :class="['plusmenu', { over, sides: can?.skills }]" :style="{ maxHeight: tall + 'px' }" role="menu" :aria-label="t(can ? 'plus' : 'mode')" @keydown="move" @scroll.passive="look(); tip = null" @pointerover="hint" @pointerleave="tip = null" @focusin="hint" @focusout="tip = null">
-            <div v-if="can || web" class="menutop">
-              <button v-if="can?.files" type="button" role="menuitem" tabindex="-1" class="attach" @click="needsAccount() || picker.click()"><Ic n="clip" /><span><b>{{ t("attach") }}</b><small>{{ t(member ? "attachWhat" : "needAccount") }}</small></span></button>
-              <button v-if="web" type="button" role="menuitemcheckbox" tabindex="-1" class="attach" :aria-checked="chats.web" @click="chats.web = !chats.web; open = false; area.focus()"><Ic n="globe" /><span><b>{{ t("webSearch") }}</b><small>{{ t("webHint") }}</small></span></button>
-              <button v-if="can?.memory" type="button" role="menuitem" tabindex="-1" class="attach" @click="openPage('memory')"><SideIcon n="memory" /><span><b>{{ t("memory") }}</b><small>{{ t(member ? "memoryHint" : "needAccount") }}</small></span></button>
-              <button v-if="can" type="button" role="menuitem" tabindex="-1" class="attach" :aria-expanded="choosing" @click="projectsList"><SideIcon n="project" /><span><b>{{ t("toProject") }}</b><small>{{ !member ? t("needAccount") : chats.project ? t("inProject", { name: chats.project.name }) : t("toProjectHint") }}</small></span><Ic n="chevron" :class="['unfold', { up: choosing }]" /></button>
-              <div v-if="choosing" class="pickproject" role="group" :aria-label="t('toProject')">
-                <button v-for="p in [...chats.projects, ...(chats.project ? [{ id: '', name: t('noProject') }] : [])]" :key="p.id" type="button" role="menuitemradio" tabindex="-1" :aria-checked="(chats.project?.id || '') === p.id" @click="into(p.id)"><span>{{ p.name }}</span><Ic v-if="chats.project?.id === p.id" n="check" /></button>
-                <button type="button" role="menuitem" tabindex="-1" class="manage" @click="makeProject"><span><Ic n="plus" />{{ t("newProject") }}</span></button>
+          <div v-if="open" class="plusmenu" :style="{ maxHeight: tall + 'px', ...spot }" role="menu" :aria-label="t(can ? 'plus' : 'mode')" @keydown="move" @scroll.passive="look(); tip = null" @pointerover="hint" @pointerleave="tip = null" @focusin="hint" @focusout="tip = null">
+            <div class="tray">
+              <div v-if="can || web" class="set" role="group" :aria-label="t('plus')">
+                <button v-if="can?.files" type="button" role="menuitem" tabindex="-1" @click="needsAccount() || picker.click()"><Ic n="clip" /><span class="word"><b>{{ t("attach") }}</b><small>{{ t(member ? "attachWhat" : "needAccount") }}</small></span></button>
+                <button v-if="can?.memory" type="button" role="menuitem" tabindex="-1" @click="openPage('memory')"><SideIcon n="memory" /><span class="word"><b>{{ t("memory") }}</b><small>{{ t(member ? "memoryHint" : "needAccount") }}</small></span></button>
+                <button v-if="can" type="button" role="menuitem" tabindex="-1" :class="{ lit: chats.project }" :aria-expanded="choosing" @click="projectsList"><SideIcon n="project" /><span class="word"><b>{{ t("toProject") }}</b><small>{{ !member ? t("needAccount") : chats.project ? t("inProject", { name: chats.project.name }) : t("toProjectHint") }}</small></span></button>
+                <button v-if="web" type="button" role="menuitemcheckbox" tabindex="-1" :aria-checked="chats.web" @click="chats.web = !chats.web; open = false; area.focus()"><Ic n="globe" /><span class="word"><b>{{ t("webSearch") }}</b><small>{{ t("webHint") }}</small></span></button>
+              </div>
+              <div class="set" role="group" :aria-label="t('mode')">
+                <button v-for="m in MODES" :key="m" type="button" role="menuitemradio" tabindex="-1" :aria-checked="chats.mode === m && !skill" @click="choose(m)"><ChoiceIcon :n="m" /><span class="word"><b>{{ t("m_" + m) }}</b><small>{{ t("d_" + m) }}</small></span></button>
+              </div>
+              <div v-if="can?.skills" class="set" role="group" :aria-label="t('skills')">
+                <button v-for="s in skills" :key="s.id" type="button" role="menuitemradio" tabindex="-1" :aria-checked="chats.skill === s.id" @click="pickSkill(s.id)"><ChoiceIcon :n="iconOf(s)" :name="say(s, 'name')" /><span class="word"><b>{{ say(s, "name") }}</b><small>{{ member ? say(s, "about") : t("needAccount") }}</small></span></button>
+                <button v-if="member" type="button" role="menuitem" tabindex="-1" @click="openPage('skills')"><SideIcon n="settings" /><span class="word"><b>{{ t("skillsManage") }}</b></span></button>
               </div>
             </div>
-            <div>
-              <h3>{{ t("mode") }}</h3>
-              <button v-for="m in MODES" :key="m" type="button" role="menuitemradio" tabindex="-1" :aria-checked="chats.mode === m && !skill" @click="choose(m)"><ChoiceIcon :n="m" /><span><b>{{ t("m_" + m) }}</b><small>{{ t("d_" + m) }}</small></span><Ic v-if="chats.mode === m && !skill" n="check" /></button>
-            </div>
-            <div v-if="can?.skills">
-              <h3><SideIcon n="skill" />{{ t("skills") }}</h3>
-              <p v-if="!member" class="needs">{{ t("needAccount") }}</p>
-              <button v-for="s in skills" :key="s.id" type="button" role="menuitemradio" tabindex="-1" :aria-checked="chats.skill === s.id" @click="pickSkill(s.id)"><ChoiceIcon :n="iconOf(s)" :name="say(s, 'name')" /><span><b>{{ say(s, "name") }}</b><small>{{ say(s, "about") }}</small></span><Ic v-if="chats.skill === s.id" n="check" /></button>
-              <button v-if="member" type="button" role="menuitem" tabindex="-1" class="manage" @click="openPage('skills')"><SideIcon n="settings" /><span>{{ t("skillsManage") }}</span></button>
+            <div v-if="choosing" class="pickproject" role="group" :aria-label="t('toProject')">
+              <button v-for="p in [...chats.projects, ...(chats.project ? [{ id: '', name: t('noProject') }] : [])]" :key="p.id" type="button" role="menuitemradio" tabindex="-1" :aria-checked="(chats.project?.id || '') === p.id" @click="into(p.id)"><span>{{ p.name }}</span><Ic v-if="chats.project?.id === p.id" n="check" /></button>
+              <button type="button" role="menuitem" tabindex="-1" class="make" @click="makeProject"><Ic n="plus" />{{ t("newProject") }}</button>
             </div>
             <span v-if="more" class="more" aria-hidden="true"><Ic n="chevron" /></span>
           </div>
-          <span v-if="open && tip" :class="['tip', { above: tip.above }]" :style="tip.style" aria-hidden="true">{{ tip.words }}</span>
+          <span v-if="open && tip" ref="tipBox" class="tip" :style="tip.style" aria-hidden="true"><b>{{ tip.name }}</b>{{ tip.words }}</span>
           <input v-if="can?.files" ref="picker" type="file" hidden multiple :accept="ACCEPT" @change="attach($event.target.files)">
         </div>
         <textarea ref="area" v-model="text" rows="1" :placeholder="t(files.length ? 'placeholderFile' : reply ? 'placeholderReply' : 'placeholderShort')" :aria-label="t('placeholder')" aria-describedby="cnote" @keydown="key" @paste="paste" />

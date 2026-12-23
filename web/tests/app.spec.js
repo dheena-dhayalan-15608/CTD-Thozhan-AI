@@ -96,8 +96,8 @@ test("every way of helping, and every skill, can be reached on a small phone", a
   const bar = await page.locator(".topbar").boundingBox(), menu = await page.locator(".plusmenu").boundingBox();
   expect(menu.y).toBeGreaterThanOrEqual(bar.y + bar.height);
   expect(menu.x + menu.width).toBeLessThanOrEqual(360);
-  const lefts = await page.locator(".plusmenu button").evaluateAll(all => all.map(b => Math.round(b.getBoundingClientRect().left)));
-  expect(new Set(lefts).size).toBe(1);
+  const greeting = await page.locator(".welcome h2").boundingBox();
+  expect(menu.y).toBeGreaterThan(greeting.y + greeting.height);
   for (let i = 0; i < 11; i++) { await items.nth(i).scrollIntoViewIfNeeded(); await expect(items.nth(i)).toBeInViewport({ ratio: 0.98 }); }
 });
 

@@ -132,7 +132,7 @@ function onEsc() { if (!dialog.value && panel.value) closePanel(); }
         <div>
           <AccountButton v-if="adult && !upright" @click="show({ kind: 'account' })" />
         </div>
-        <h1><img src="/logo-mark.webp" alt="" width="34" height="34"><span>{{ t("brand") }}</span></h1>
+        <h1><img src="/logo-mark.svg" alt="" width="34" height="34"><span>{{ t("brand") }}</span></h1>
         <div>
           <button v-if="chat || page !== 'chat'" type="button" class="topnew" :aria-label="t('newChat')" :title="t('newChat')" @click="newChat()"><SideIcon n="chat" /><span>{{ t("newChat") }}</span></button>
           <!-- on a phone these are in Settings; the language stays at hand until the first question -->
@@ -169,7 +169,7 @@ function onEsc() { if (!dialog.value && panel.value) closePanel(); }
       </template>
       <div v-else class="welcome">
         <div class="welcome-in">
-          <img src="/logo-mark.webp" alt="" width="72" height="72">
+          <img src="/logo-mark.svg" alt="" width="72" height="72">
           <h2>{{ account.user?.first ? t("helloName", { name: account.user.first }) : t("hello") }}</h2>
           <p class="lede">{{ t("ask") }}</p>
           <p v-if="chats.project" class="inwhich"><SideIcon n="project" /><span>{{ chats.project.name }}</span><button type="button" class="linkbtn" @click="newChat()">{{ t("leaveProject") }}</button></p>
