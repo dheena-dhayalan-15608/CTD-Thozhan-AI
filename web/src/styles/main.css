@@ -127,7 +127,7 @@ button:disabled{cursor:default;opacity:.45}
 .toend:hover{background:var(--surface)}
 
 .composer{position:relative}
-/* The shape is a palm leaf, two opposite corners round and two nearly square. The bar at the foot of a phone has it too. */
+/* The shape is a palm leaf, two opposite corners round and two nearly square. The bar at the foot of the page has it too. */
 :root{--leaf:1.8rem .8rem 1.8rem .8rem}
 .cbox{position:relative;background:var(--raised);border:1.5px solid var(--line-strong);border-radius:var(--leaf);padding:.4rem;box-shadow:var(--shadow)}
 .cbox:focus-within{border-color:var(--accent)}
@@ -313,14 +313,6 @@ button.filechip:hover{border-color:var(--accent);background:var(--accent-soft)}
 .notes .iconbtn{color:var(--muted)}.notes .iconbtn:hover{color:var(--bad)}.notes .ic{width:1.1rem;height:1.1rem}
 
 /* Settings */
-.modal.wide{width:min(48rem,calc(100vw - 2rem))}
-.settings{display:grid;grid-template-columns:11rem minmax(0,1fr);gap:1.4rem;min-height:min(30rem,calc(100dvh - 9rem))}
-.settabs{display:flex;flex-direction:column;gap:.15rem;border-right:1px solid var(--line);padding-right:.9rem}
-.settabs button{display:flex;align-items:center;gap:.7rem;min-height:2.75rem;padding:0 .8rem;border-radius:12px;font:600 1rem/1.25 var(--display)}
-.settabs button:hover{background:var(--accent-soft)}.settabs [aria-selected="true"]{background:var(--surface)}
-.settabs .ic{width:1.35rem;height:1.35rem}
-.setpanel{display:flex;flex-direction:column;gap:.9rem;min-width:0}.setpanel>*{margin:0}
-.setpanel>.btn{align-self:flex-start}
 .skillset{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
 .skillset li{display:flex;align-items:center;gap:.2rem;border-bottom:1px solid var(--line);min-height:3.6rem}
 .skillset b,.skillset small{display:block;line-height:1.35}.skillset small{color:var(--muted);font-size:.9rem}
@@ -334,14 +326,12 @@ button.filechip:hover{border-color:var(--accent);background:var(--accent-soft)}
 .stack textarea[aria-invalid="true"]{border-color:var(--bad)}
 .pair .first{margin-right:auto}.pair .ask{flex:1 1 12rem;align-self:center}
 @media (max-width:640px){
-  .settings{grid-template-columns:minmax(0,1fr);gap:1rem;align-content:start;min-height:calc(100dvh - 9rem)}
-  .settabs{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:0 0 .6rem}.settabs button{flex:none}
   .two{grid-template-columns:minmax(0,1fr)}
 }
 
-/* the parts of the main column: the chat, or on a phone one of the pages in the bar */
+/* the parts of the main column: the chat, or one of the other pages in the bar */
 .talk{flex:1;min-height:0;display:flex;flex-direction:column}
-.page{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:.9rem;padding:1.1rem 1.1rem 2rem}
+.page{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:.9rem;padding:1.1rem max(1.1rem,(100% - 46rem)/2) 2rem}
 .page>*{flex:none;margin:0}.page>.btn{align-self:flex-start}
 .projectcard{border:1px solid var(--line-strong);border-radius:var(--leaf);background:var(--surface);padding:.5rem .7rem .6rem 1rem}
 .projectcard header{display:flex;align-items:center;gap:.6rem}.projectcard h3{flex:1;min-width:0;font-size:1.08rem;overflow-wrap:anywhere}
@@ -353,8 +343,8 @@ button.filechip:hover{border-color:var(--accent);background:var(--accent-soft)}
 .looks i{position:relative;width:2.8rem;height:1.6rem;border-radius:1rem .45rem 1rem .45rem;border:1.5px solid var(--line-strong);background:var(--surface);flex:none}
 .looks i::after{content:"";position:absolute;top:.18rem;left:.2rem;width:1.05rem;height:1.05rem;border-radius:.6rem .25rem .6rem .25rem;background:var(--muted);transition:transform .15s ease}
 .looks [aria-checked="true"] i{background:var(--accent);border-color:var(--accent)}.looks [aria-checked="true"] i::after{transform:translateX(1.15rem);background:var(--accent-ink)}
-/* the bar at the foot of a phone */
-.tabbar{display:flex;gap:.6rem;padding:.4rem .7rem calc(.6rem + env(safe-area-inset-bottom,0px))}
+/* the bar at the foot of the page */
+.tabbar{container-type:inline-size;display:flex;justify-content:center;gap:.6rem;padding:.4rem .7rem calc(.6rem + env(safe-area-inset-bottom,0px))}
 .tabrow{position:relative;flex:1;min-width:0;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));border:1px solid var(--line-strong);border-radius:var(--leaf);background:var(--surface);box-shadow:var(--shadow);touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .tabrow button,.tabme{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1rem;min-width:0;height:3.7rem;color:var(--muted);font:600 .76rem/1.25 var(--display);text-align:center}
 .tabrow button span,.tabme>span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -364,11 +354,20 @@ button.filechip:hover{border-color:var(--accent);background:var(--accent-soft)}
 .leaf{position:absolute;top:0;bottom:0;left:0;width:calc(100%/var(--n));transition:transform .28s cubic-bezier(.3,1.2,.5,1);pointer-events:none}
 .leaf::before{content:"";position:absolute;inset:.3rem;border-radius:1.5rem .55rem 1.5rem .55rem;background:var(--raised);border:1.5px solid var(--accent)}
 .tabrow.dragging .leaf{transition:none}.tabrow.dragging .leaf::before{background:var(--accent-soft)}
-.tabme{width:4.4rem;flex:none;padding:0 .2rem;border:1px solid var(--line-strong);border-radius:.8rem 1.8rem .8rem 1.8rem;background:var(--surface);box-shadow:var(--shadow)}
+.tabme{width:4.4rem;flex:none;align-self:stretch;height:auto;padding:0 .2rem;border:1px solid var(--line-strong);border-radius:.8rem 1.8rem .8rem 1.8rem;background:var(--surface);box-shadow:var(--shadow)}
 .tabme.on{border-color:var(--accent);background:var(--raised)}.tabme .face{margin:0;width:1.6rem;height:1.6rem;font-size:.9rem}
 .app:has(.tabbar) .dock,.app:has(.tabbar) .welcome{padding-bottom:.2rem}
+/* with the room for it, the bar is slimmer, and each name stands beside its icon */
+@container (min-width:37rem){
+  .tabrow{flex:0 1 35rem}
+  .tabrow button,.tabme{flex-direction:row;gap:.55rem;font-size:.98rem}
+  .tabrow button{height:3.2rem}
+  :root:lang(ta) .tabbar button{font-size:.9rem}
+  .tabrow button:hover,.tabme:hover{color:var(--ink)}
+  .tabme{width:auto;padding:0 1.2rem 0 .8rem}
+}
 @media (max-width:640px){.skillset.owner small{display:none}}
-@media (max-height:480px){.tabrow button,.tabme{height:2.6rem}.tabrow button span,.tabme>span:last-child{display:none}}
+@media (max-height:480px){.tabrow button{height:2.6rem}.tabrow button span,.tabme>span:last-child{display:none}}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
 @media print{.side,.dock,.topbar,.panel,.acts{display:none!important}body,.scroller{overflow:visible}.app,html,body,#app{height:auto;display:block}}

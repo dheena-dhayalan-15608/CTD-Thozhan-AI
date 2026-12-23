@@ -1,5 +1,5 @@
 <script setup>
-/* Settings on a phone: the account, and how the site looks. Memory and Skills have their own tabs there. */
+/* Settings: the account, and how the site looks. Memory and Skills have their own tabs in the bar. */
 import AccountPanel from "./AccountPanel.vue";
 import { useSettings } from "../stores/settings.js";
 import { t } from "../i18n.js";

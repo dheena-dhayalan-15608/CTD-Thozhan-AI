@@ -13,7 +13,6 @@ import ProjectsPage from "./components/ProjectsPage.vue";
 import SettingsPage from "./components/SettingsPage.vue";
 import MemoryPanel from "./components/MemoryPanel.vue";
 import SkillsPanel from "./components/SkillsPanel.vue";
-import SettingsDialog from "./components/SettingsDialog.vue";
 import ReportDialog from "./components/ReportDialog.vue";
 import Ic from "./components/Ic.vue";
 import { useChats } from "./stores/chats.js";
@@ -38,12 +37,12 @@ function setSide(open) {
 }
 const onResize = () => { isSmall.value = small.matches; drawer.value = false; };
 
-/* On a phone, Projects, Memory, Skills and Settings are pages of their own, chosen in the bar at the foot. A wider screen
-   has them in the sidebar and in the Settings box. Accounts are for 18 and over, so under-18s have no bar: only the chat. */
+/* Projects, Memory, Skills and Settings are pages of their own, chosen in the bar at the foot, on phones and computers
+   alike. Accounts are for 18 and over, so under-18s have no bar: only the chat. */
 const PAGES = ["projects", "memory", "skills", "settings"];
 const view = ref("chat"), memoryDraft = ref("");
 const tabs = computed(() => ["chat", "projects", ...(health.value?.can?.memory ? ["memory"] : []), ...(health.value?.can?.skills ? ["skills"] : [])]);
-const barred = computed(() => isSmall.value && settings.age === "adult");
+const barred = computed(() => settings.age === "adult");
 const page = computed(() => (barred.value && account.user ? view.value : "chat"));
 function go(to) {
   if (to !== "chat" && !account.user) return show({ kind: "account" });
@@ -62,7 +61,7 @@ function fromAddress() {
 watch([() => chats.currentId, page], ([id, shown], [before]) => {
   const want = shown !== "chat" ? "#" + shown : id ? "#chat-" + id : "";
   if (account.ready && location.hash !== want) history.pushState(null, "", want || location.pathname + location.search);
-  if (id !== before) panel.value = null;
+  if (id !== before || shown !== "chat") panel.value = null;
   if (shown === "chat") nextTick(toEnd);
 });
 
@@ -121,7 +120,7 @@ function onEsc() { if (dialog.value) return; if (drawer.value) setSide(false); e
 <template>
   <div :class="['app', { 'side-open': sideOpen, 'panel-open': panel }]" @keydown.esc="onEsc">
     <div v-if="isSmall && drawer" class="scrim" @click="setSide(false)" />
-    <Sidebar v-show="sideOpen" :can="health?.can" @new="newChat" @open="openChat" @close="setSide(false)" @dialog="show" />
+    <Sidebar v-show="sideOpen" @new="newChat" @open="openChat" @close="setSide(false)" @dialog="show" />
     <main class="main" :inert="isSmall && drawer">
       <header class="topbar">
         <button v-show="!sideOpen" ref="menuBtn" type="button" class="iconbtn" :aria-label="t('openMenu')" @click="setSide(true)"><Ic n="menu" /></button>
@@ -168,7 +167,6 @@ function onEsc() { if (dialog.value) return; if (drawer.value) setSide(false); e
 
     <AgeGate v-if="!settings.age" @done="begin" />
     <ReportDialog v-if="dialog?.kind === 'report'" :question="dialog.question" :answer="dialog.answer" @close="dialog = null" />
-    <SettingsDialog v-else-if="account.user && ['account', 'memory', 'skills'].includes(dialog?.kind)" :section="dialog.kind" :draft="dialog.draft" :can="can" @close="dialog = null" @changed="check" @removeall="dialog = { kind: 'removeall' }" />
     <AccountDialog v-else-if="dialog?.kind === 'account'" @close="dialog = null" @removeall="dialog = { kind: 'removeall' }" />
     <Modal v-else-if="dialog?.kind === 'about'" :title="t('about')" @close="dialog = null">
       <p>{{ t("aboutWhat") }}</p>

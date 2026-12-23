@@ -1,5 +1,5 @@
 <script setup>
-/* For a guest: sign in or create an account. For an under-18: what is kept on this device. Once signed in, see SettingsDialog.vue. */
+/* For a guest: sign in or create an account. For an under-18: what is kept on this device. Once signed in, see SettingsPage.vue. */
 import { nextTick, onMounted, ref } from "vue";
 import Modal from "./Modal.vue";
 import { account, showSignIn, signUp } from "../account.js";

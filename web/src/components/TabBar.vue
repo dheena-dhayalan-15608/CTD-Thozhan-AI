@@ -1,6 +1,6 @@
 <script setup>
-/* The bar at the foot of a phone. A tab is chosen by tapping it, or by dragging the palm leaf that marks the current one
-   on to it. The bar goes away while the keyboard is up, so that there is room to write. */
+/* The bar at the foot of the page. A tab is chosen by a tap or a click, or by dragging the palm leaf that marks the
+   current one on to it. The bar goes away while a phone's keyboard is up, so that there is room to write. */
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import SideIcon from "./SideIcon.vue";
 import Ic from "./Ic.vue";
@@ -48,6 +48,8 @@ function measure() {
   const v = window.visualViewport;
   if (!v) return;
   if (innerWidth !== width) { width = innerWidth; tallest = 0; }
+  /* a computer's window that is made shorter is not a keyboard */
+  if (innerWidth > 860 && !matchMedia("(pointer:coarse)").matches) { typing.value = false; return; }
   tallest = Math.max(tallest, v.height);
   typing.value = v.height < tallest * 0.75 && /^(TEXTAREA|INPUT)$/.test(document.activeElement?.tagName || "");
 }

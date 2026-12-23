@@ -1,5 +1,5 @@
 <script setup>
-/* Projects on a phone. On a wider screen they are in the sidebar. */
+/* Every project, as a card with its chats. The sidebar lists them too. */
 import SideIcon from "./SideIcon.vue";
 import Ic from "./Ic.vue";
 import { useChats } from "../stores/chats.js";
