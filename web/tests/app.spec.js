@@ -76,12 +76,25 @@ test("maths is drawn, and money is left alone", async ({ page }) => {
 
 test("a quiz can be answered by tapping", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Quiz me", exact: true }).click();
+  await page.getByRole("button", { name: /Just answer/ }).click();
+  await page.getByRole("menuitemradio", { name: /Quiz me/ }).click();
   await ask(page, "quiz on memory");
   await idle(page);
   await page.getByRole("button", { name: "Answer B" }).click();
   await expect(page.locator(".bubble").last()).toHaveText("B");
   await idle(page);
+});
+
+test("every way of helping can be reached on a small phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.addInitScript(() => localStorage.setItem("eaas-lang", "ta"));
+  await page.goto("/");
+  await page.locator(".modebtn").first().click();
+  const items = page.getByRole("menuitemradio");
+  await expect(items).toHaveCount(5);
+  const bar = await page.locator(".topbar").boundingBox(), first = await items.first().boundingBox();
+  expect(first.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  for (let i = 0; i < 5; i++) await expect(items.nth(i)).toBeInViewport({ ratio: 0.99 });
 });
 
 test("an answer cut off by the size limit is finished by itself", async ({ page }) => {
@@ -95,7 +108,8 @@ test("while Amen thinks, the line fits the mode, changes if it takes long, and g
   let release;
   await page.route("**/server/amen/chat", async r => { await new Promise(ok => { release = ok; }); await r.continue(); });
   await page.goto("/");
-  await page.locator(".modes button").filter({ hasText: "Quiz me" }).click();
+  await page.getByRole("button", { name: /Just answer/ }).click();
+  await page.getByRole("menuitemradio", { name: /Quiz me/ }).click();
   await ask(page, "quiz me on files");
   const line = page.locator(".thinking");
   await expect(line).toHaveText("Preparing a question…");
@@ -182,7 +196,8 @@ test("Tamil, on a phone, with nothing wider than the screen", async ({ page }) =
   await expect(page.locator(".welcome h2")).toHaveText("வணக்கம்");
   const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(".welcome,.scroller,.side")].every(e => e.scrollWidth <= e.clientWidth + 1));
   expect(await fits()).toBe(true);
-  await page.locator(".modes button").nth(1).click();
+  await page.locator(".modebtn").first().click();
+  await page.getByRole("menuitemradio").nth(2).click();
   expect(await page.locator(".cbar button").evaluateAll(all => all.every(b => b.scrollWidth <= b.clientWidth + 1))).toBe(true);
   await page.getByRole("button", { name: "இணையத்தில் தேடு" }).click();
   await page.getByRole("button", { name: "இணையத்தில் தேடு" }).click();

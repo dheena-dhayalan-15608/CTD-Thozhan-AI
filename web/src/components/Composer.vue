@@ -25,7 +25,9 @@ function key(e) {
   send();
 }
 function choose(m) { chats.mode = m; open.value = false; area.value?.focus(); }
-function toggle() { open.value = !open.value; if (open.value) nextTick(() => root.value.querySelector('.modemenu [aria-checked="true"]')?.focus()); }
+/* the list opens upwards, and must never reach behind the bar at the top */
+const room = ref(400);
+function toggle() { open.value = !open.value; room.value = modeBtn.value.getBoundingClientRect().top - (document.querySelector(".topbar")?.getBoundingClientRect().bottom || 0) - 14; if (open.value) nextTick(() => root.value.querySelector('.modemenu [aria-checked="true"]')?.focus()); }
 function move(e) {
   const all = [...root.value.querySelectorAll(".modemenu button")], i = all.indexOf(document.activeElement);
   const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: all.length - 1 }[e.key];
@@ -36,7 +38,7 @@ function move(e) {
 const away = e => { if (open.value && !root.value.contains(e.target)) open.value = false; };
 onMounted(() => { document.addEventListener("pointerdown", away); fit(); });
 onBeforeUnmount(() => document.removeEventListener("pointerdown", away));
-defineExpose({ focus: () => { if (!touch.matches) area.value?.focus({ preventScroll: true }); }, put: s => { text.value = s; nextTick(send); } });
+defineExpose({ focus: () => { if (!touch.matches) area.value?.focus({ preventScroll: true }); } });
 </script>
 <template>
   <form ref="root" class="composer" @submit.prevent="send">
@@ -45,7 +47,7 @@ defineExpose({ focus: () => { if (!touch.matches) area.value?.focus({ preventScr
       <div class="cbar">
         <div class="modewrap">
           <button ref="modeBtn" type="button" class="modebtn" aria-haspopup="menu" :aria-expanded="open" :aria-label="t('mode') + ' ' + t('m_' + chats.mode)" @click="toggle">{{ t("m_" + chats.mode) }}<Ic n="chevron" /></button>
-          <div v-if="open" class="modemenu" role="menu" :aria-label="t('mode')" @keydown="move">
+          <div v-if="open" class="modemenu" :style="{ maxHeight: room + 'px' }" role="menu" :aria-label="t('mode')" @keydown="move">
             <button v-for="m in MODES" :key="m" type="button" role="menuitemradio" tabindex="-1" :aria-checked="chats.mode === m" @click="choose(m)"><span><b>{{ t("m_" + m) }}</b><small>{{ t("d_" + m) }}</small></span><Ic v-if="chats.mode === m" n="check" /></button>
           </div>
         </div>

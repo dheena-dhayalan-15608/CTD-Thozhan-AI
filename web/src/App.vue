@@ -13,7 +13,6 @@ import { useChats } from "./stores/chats.js";
 import { useSettings } from "./stores/settings.js";
 import { account, startAccount, noAccount } from "./account.js";
 import { request } from "./api.js";
-import { MODES } from "./config.js";
 import { t } from "./i18n.js";
 
 const chats = useChats(), settings = useSettings();
@@ -24,7 +23,6 @@ const health = ref(null), problem = ref("");
 const composer = ref(null), scroller = ref(null), menuBtn = ref(null), panel = ref(null), dialog = ref(null), failed = ref(false), nameDraft = ref("");
 const chat = computed(() => chats.current);
 const messages = computed(() => chat.value?.messages || []);
-const starters = [["s1", "answer"], ["s2", "answer"], ["s3", "quiz"], ["s4", "answer"]];
 
 function setSide(open) {
   if (isSmall.value) drawer.value = open; else settings.setSidebar(open);
@@ -76,7 +74,6 @@ watch(() => messages.value.length, () => nextTick(toEnd));
 
 function newChat() { chats.startNew(); drawer.value = false; nextTick(() => composer.value?.focus()); }
 function openChat(id) { chats.open(id); drawer.value = false; }
-function start([key, mode]) { chats.mode = mode; composer.value.put(t(key)); }
 
 let opener = null;
 function openPanel(p) { opener = document.activeElement; panel.value = p; if (!wide.matches) nextTick(() => document.querySelector(".panel [data-close]")?.focus()); }
@@ -117,8 +114,6 @@ function onEsc() { if (dialog.value) return; if (drawer.value) setSide(false); e
           <h2>{{ account.user?.first ? t("helloName", { name: account.user.first }) : t("hello") }}</h2>
           <p class="lede">{{ t("ask") }}</p>
           <Composer ref="composer" :web="adult && !!health?.web" />
-          <div class="modes" role="group" :aria-label="t('mode')"><button v-for="m in MODES.slice(1)" :key="m" type="button" :aria-pressed="chats.mode === m" @click="chats.mode = chats.mode === m ? 'answer' : m; composer.focus()">{{ t("m_" + m) }}</button></div>
-          <ul class="starters"><li v-for="s in starters" :key="s[0]"><button type="button" :disabled="!account.ready" @click="start(s)">{{ t(s[0]) }}</button></li></ul>
         </div>
       </div>
       <p class="sr" role="status">{{ chats.live ? t(messages[messages.length - 1]?.searching ? "searching" : "thinking") : "" }}</p>
