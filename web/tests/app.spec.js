@@ -175,7 +175,10 @@ test("a signed-in learner finds the chat on another device, and signing out clea
   await expect(a.locator(".welcome h2")).toHaveText("Vanakkam, Ravi");
   await ask(a, "வணக்கம் 😀 RAM என்றால் என்ன?");
   await idle(a);
-  await a.waitForResponse(r => r.request().method() === "PUT" && r.ok());
+  const kept = a.waitForResponse(r => /\/chats\//.test(r.url()) && r.request().method() === "PUT" && r.ok());
+  await tab(a, "Settings");      // sends at once what is still to be saved
+  await kept;
+  await tab(a, "Chat");
   const b = await open();
   await tab(b, "History");
   await b.locator(".chatname").click();

@@ -7,6 +7,7 @@ import AccountDialog from "./components/AccountDialog.vue";
 import SideIcon from "./components/SideIcon.vue";
 import Modal from "./components/Modal.vue";
 import AgeGate from "./components/AgeGate.vue";
+import AccountButton from "./components/AccountButton.vue";
 import TabBar from "./components/TabBar.vue";
 import HistoryPage from "./components/HistoryPage.vue";
 import ProjectsPage from "./components/ProjectsPage.vue";
@@ -17,13 +18,15 @@ import ReportDialog from "./components/ReportDialog.vue";
 import Ic from "./components/Ic.vue";
 import { useChats } from "./stores/chats.js";
 import { useSettings } from "./stores/settings.js";
-import { account, startAccount, noAccount } from "./account.js";
+import { account, startAccount, noAccount, signOut } from "./account.js";
 import { request } from "./api.js";
-import { pageLink } from "./config.js";
+import { loadAvatar, forgetAvatar } from "./avatar.js";
+import { pageLink, CONTACT_EMAIL } from "./config.js";
 import { t } from "./i18n.js";
 
 const chats = useChats(), settings = useSettings();
-const wide = matchMedia("(min-width: 1180px)");
+const wide = matchMedia("(min-width: 1180px)"), side = matchMedia("(min-width: 861px)"), upright = ref(side.matches);      // as in main.css: a side bar from 861 on
+const turned = () => { upright.value = side.matches; };
 const health = ref(null), problem = ref("");
 const composer = ref(null), scroller = ref(null), panel = ref(null), dialog = ref(null), failed = ref(false), nameDraft = ref("");
 const chat = computed(() => chats.current);
@@ -63,6 +66,7 @@ async function check() {
   catch (e) { problem.value = e.code === "not_ready" ? "notReady" : "unreachable"; }
 }
 onMounted(async () => {
+  side.addEventListener("change", turned);
   addEventListener("popstate", fromAddress);
   addEventListener("hashchange", fromAddress);
   check();
@@ -70,6 +74,7 @@ onMounted(async () => {
 });
 async function begin() {
   if (settings.age === "adult") await startAccount(); else noAccount();
+  loadAvatar();
   chats.load();
   fromAddress();
   composer.value?.focus();
@@ -79,7 +84,7 @@ function toUnder18() { settings.setAge("minor"); location.reload(); }
 const adult = computed(() => settings.age === "adult");
 /* files and skills need an account, and accounts are for 18 and over */
 const can = computed(() => (adult.value ? health.value?.can : null));
-onBeforeUnmount(() => { removeEventListener("popstate", fromAddress); removeEventListener("hashchange", fromAddress); });
+onBeforeUnmount(() => { side.removeEventListener("change", turned); removeEventListener("popstate", fromAddress); removeEventListener("hashchange", fromAddress); });
 watch(() => [settings.lang, chat.value?.title], () => { document.title = (chat.value?.title ? chat.value.title + " · " : "") + t("brand"); }, { immediate: true });
 
 /* follow the answer as it grows, unless the learner has scrolled up to read */
@@ -98,15 +103,25 @@ function closePanel() { panel.value = null; nextTick(() => opener?.isConnected &
 
 function show(d) {
   if (d.kind === "account" && account.user) return go("settings");
-  failed.value = false; nameDraft.value = d.title || ""; dialog.value = d;
+  failed.value = false; sure.value = false; nameDraft.value = d.title || ""; dialog.value = d;
 }
 function saveName() {
-  const { kind, id } = dialog.value;
+  const { kind, id, assign } = dialog.value;
   dialog.value = null;
-  if (kind === "project") { const made = chats.addProject(nameDraft.value); if (made) newChat(made); }
+  if (kind === "project") { const made = chats.addProject(nameDraft.value); if (made && assign) chats.assign(made); else if (made) newChat(made); }
   else if (kind === "renameproject") chats.renameProject(id, nameDraft.value);
   else chats.rename(id, nameDraft.value);
 }
+const sure = ref(false), leaving = ref(false);
+async function removeAccount() {
+  failed.value = ""; leaving.value = true;
+  try { await chats.erase(); } catch (e) { failed.value = e.code === "account_kept" ? "accountKept" : "accountFailed"; leaving.value = false; return; }
+  forgetAvatar();
+  try { sessionStorage.setItem("thozhan-goodbye", "1"); } catch { /* storage blocked */ }
+  try { await signOut(); } catch { location.replace(location.pathname); }
+}
+const goodbye = ref(false);
+try { goodbye.value = !!sessionStorage.getItem("thozhan-goodbye"); sessionStorage.removeItem("thozhan-goodbye"); } catch { /* storage blocked */ }
 async function removeAll() { failed.value = false; try { await chats.removeAll(); dialog.value = null; } catch { failed.value = true; } }
 function onEsc() { if (!dialog.value && panel.value) closePanel(); }
 </script>
@@ -115,27 +130,29 @@ function onEsc() { if (!dialog.value && panel.value) closePanel(); }
     <main class="main">
       <header class="topbar">
         <div>
-          <button v-if="adult" type="button" class="who" @click="show({ kind: 'account' })"><span class="face" aria-hidden="true"><template v-if="account.user">{{ (account.user.name || account.user.email || "?").slice(0, 1).toUpperCase() }}</template><Ic v-else n="user" /></span><span class="who-name">{{ account.user ? account.user.first || account.user.name || account.user.email : t("signIn") }}</span></button>
+          <AccountButton v-if="adult && !upright" @click="show({ kind: 'account' })" />
         </div>
-        <h1>{{ page !== "chat" ? t(page) : chat ? chat.title : t("brand") }}</h1>
+        <h1><img src="/logo-mark.webp" alt="" width="34" height="34"><span>{{ t("brand") }}</span></h1>
         <div>
           <button v-if="chat || page !== 'chat'" type="button" class="topnew" :aria-label="t('newChat')" :title="t('newChat')" @click="newChat()"><SideIcon n="chat" /><span>{{ t("newChat") }}</span></button>
-          <!-- on a phone these two are in Settings only -->
+          <!-- on a phone these are in Settings; the language stays at hand until the first question -->
           <button type="button" class="iconbtn roomy" :aria-label="t('theme')" :title="t('theme')" @click="settings.toggleTheme()"><Ic :n="settings.theme === 'dark' ? 'sun' : 'moon'" /></button>
           <button type="button" :class="['iconbtn', 'roomy', 'doodlebtn', { on: settings.doodles }]" :aria-label="t('doodles')" :title="t('doodles')" :aria-pressed="settings.doodles" @click="settings.toggleDoodles()"><SideIcon n="kolam" /></button>
-          <button type="button" class="langbtn" :lang="settings.lang === 'ta' ? 'en' : 'ta'" @click="settings.chooseLang(settings.lang === 'ta' ? 'en' : 'ta')">{{ t("language") }}</button>
+          <button type="button" :class="['langbtn', { roomy: chat || page !== 'chat' }]" :lang="settings.lang === 'ta' ? 'en' : 'ta'" @click="settings.chooseLang(settings.lang === 'ta' ? 'en' : 'ta')">{{ t("language") }}</button>
         </div>
       </header>
       <div v-if="problem" class="banner" role="status">{{ t(problem) }} <button v-if="problem === 'unreachable'" type="button" class="linkbtn" @click="check">{{ t("retry") }}</button></div>
+      <div v-if="goodbye" class="banner" role="status">{{ t("accountGone") }} <button type="button" class="linkbtn" @click="goodbye = false">{{ t("close") }}</button></div>
       <div v-if="chats.full" class="banner" role="alert">{{ t("storageFull") }}</div>
 
       <div v-if="page !== 'chat'" class="page">
         <button v-if="page === 'memory' || page === 'skills'" type="button" class="backbtn" @click="go(from)"><Ic n="back" />{{ t(from === "settings" ? "backToSettings" : "backToChat") }}</button>
+        <h2>{{ t(page) }}</h2>
         <HistoryPage v-if="page === 'history'" @open="openChat" @dialog="show" />
         <ProjectsPage v-else-if="page === 'projects'" @new="newChat" @open="openChat" @dialog="show" />
         <MemoryPanel v-else-if="page === 'memory'" :key="memoryDraft" :draft="memoryDraft" />
         <SkillsPanel v-else-if="page === 'skills'" :listed="health?.can?.skills" @changed="check" />
-        <SettingsPage v-else :can="can" @page="go" @removeall="dialog = { kind: 'removeall' }" @about="show({ kind: 'about' })" />
+        <SettingsPage v-else :can="can" @page="go" @removeaccount="show({ kind: 'removeaccount' })" @removeall="dialog = { kind: 'removeall' }" @about="show({ kind: 'about' })" />
       </div>
       <!-- kept while another page is open, so that a half-written question is still there afterwards -->
       <div v-show="page === 'chat'" class="talk">
@@ -148,7 +165,7 @@ function onEsc() { if (!dialog.value && panel.value) closePanel(); }
               @code="n => openPanel({ kind: 'code', at: i, i: n })" @autocode="n => { if (wide.matches && !panel) panel = { kind: 'code', at: i, i: n }; }" @lesson="l => openPanel({ kind: 'lesson', lesson: l })" @file="f => openPanel({ kind: 'file', file: f })" @remember="text => go('memory', text)" @signin="show({ kind: 'account' })" @report="show({ kind: 'report', question: messages[i - 1]?.content, answer: m.content })" />
           </div>
         </div>
-        <div class="dock"><button v-if="!atEnd" type="button" class="iconbtn toend" :aria-label="t('scrollDown')" @click="toEnd"><Ic n="down" /></button><Composer ref="composer" reply :web="adult && !!health?.web" :can="can" @page="go" @signin="show({ kind: 'account' })" @sent="toEnd" @file="f => openPanel({ kind: 'file', file: f })" /></div>
+        <div class="dock"><button v-if="!atEnd" type="button" class="iconbtn toend" :aria-label="t('scrollDown')" @click="toEnd"><Ic n="down" /></button><Composer ref="composer" reply :web="adult && !!health?.web" :can="can" @page="go" @newproject="show({ kind: 'project', assign: true })" @signin="show({ kind: 'account' })" @sent="toEnd" @file="f => openPanel({ kind: 'file', file: f })" /></div>
       </template>
       <div v-else class="welcome">
         <div class="welcome-in">
@@ -156,14 +173,14 @@ function onEsc() { if (!dialog.value && panel.value) closePanel(); }
           <h2>{{ account.user?.first ? t("helloName", { name: account.user.first }) : t("hello") }}</h2>
           <p class="lede">{{ t("ask") }}</p>
           <p v-if="chats.project" class="inwhich"><SideIcon n="project" /><span>{{ chats.project.name }}</span><button type="button" class="linkbtn" @click="newChat()">{{ t("leaveProject") }}</button></p>
-          <Composer ref="composer" :web="adult && !!health?.web" :can="can" @page="go" @signin="show({ kind: 'account' })" @file="f => openPanel({ kind: 'file', file: f })" />
+          <Composer ref="composer" :web="adult && !!health?.web" :can="can" @page="go" @newproject="show({ kind: 'project', assign: true })" @signin="show({ kind: 'account' })" @file="f => openPanel({ kind: 'file', file: f })" />
         </div>
       </div>
       </div>
       <p class="sr" role="status">{{ chats.live ? t(messages[messages.length - 1]?.searching ? "searching" : "thinking") : "" }}</p>
     </main>
     <SidePanel v-if="panel" :panel="panel" :message="panel.kind === 'code' ? messages[panel.at] : null" @close="closePanel" />
-    <TabBar v-if="settings.age" :tabs="tabs" :now="tabs.includes(page) ? page : from" @go="go" />
+    <TabBar v-if="settings.age" :tabs="tabs" :now="tabs.includes(page) ? page : from" @go="go"><AccountButton v-if="adult && upright" @click="show({ kind: 'account' })" /></TabBar>
 
     <AgeGate v-if="!settings.age" @done="begin" />
     <ReportDialog v-if="dialog?.kind === 'report'" :question="dialog.question" :answer="dialog.answer" @close="dialog = null" />
@@ -191,6 +208,12 @@ function onEsc() { if (!dialog.value && panel.value) closePanel(); }
     </Modal>
     <Modal v-else-if="dialog?.kind === 'remove'" :title="t('deleteOne')" @close="dialog = null">
       <p>{{ t("deleteOneText", { title: dialog.title }) }}</p><div class="pair"><button type="button" class="btn quiet" autofocus @click="dialog = null">{{ t("cancel") }}</button><button type="button" class="btn danger" @click="chats.remove(dialog.id); dialog = null">{{ t("remove") }}</button></div>
+    </Modal>
+    <Modal v-else-if="dialog?.kind === 'removeaccount'" :title="t('accountDelete')" @close="dialog = null">
+      <p>{{ t("accountDeleteWhat") }}</p><p>{{ t("accountDeleteOther") }}</p>
+      <label class="tick"><input v-model="sure" type="checkbox"><span>{{ t("accountDeleteSure") }}</span></label>
+      <p v-if="failed" class="bad" role="alert">{{ t(failed) }} <a :href="'mailto:' + CONTACT_EMAIL">{{ CONTACT_EMAIL }}</a></p>
+      <div class="pair"><button type="button" class="btn quiet" autofocus @click="dialog = null">{{ t("cancel") }}</button><button type="button" class="btn danger" :disabled="!sure || leaving" @click="removeAccount">{{ t("accountDelete") }}</button></div>
     </Modal>
     <Modal v-else-if="dialog?.kind === 'removeall'" :title="t('deleteAll')" @close="dialog = null">
       <p>{{ t("deleteAllSure") }}</p><p v-if="failed" class="bad" role="alert">{{ t("deleteFailed") }}</p><div class="pair"><button type="button" class="btn quiet" autofocus @click="dialog = null">{{ t("cancel") }}</button><button type="button" class="btn danger" @click="removeAll">{{ t("deleteAll") }}</button></div>

@@ -187,6 +187,14 @@ function savedName(body) {
   return { first, last };
 }
 
+const AVATARS = ["owl", "elephant", "peacock", "robot", "tiger"];      // the same as in web/src/components/Face.vue
+function savedAvatar(body) {
+  const b = body && typeof body === "object" ? body : {};
+  if (b.age !== "adult") throw new Refusal(403, "adults_only", "Accounts are for learners aged 18 or over.");
+  if (b.avatar !== "" && !AVATARS.includes(b.avatar)) throw new Refusal(400, "bad_request", "There is no such picture.");
+  return b.avatar;
+}
+
 /** The owner's list of skills, for everyone. */
 function savedSkills(body) {
   const b = body && typeof body === "object" ? body : {}, bad = m => { throw new Refusal(400, "bad_request", m); };
@@ -204,4 +212,4 @@ function savedSkills(body) {
   return { base: b.base, skills };
 }
 
-module.exports = { savedName, savedSkills, SKILL_ID, MAX_GUIDE, savedMemory, size, ROOM, FREE_ROOM, savedProjects, Refusal, chatRequest, trimHistory, chatId, savedChat, report };
+module.exports = { savedAvatar, savedName, savedSkills, SKILL_ID, MAX_GUIDE, savedMemory, size, ROOM, FREE_ROOM, savedProjects, Refusal, chatRequest, trimHistory, chatId, savedChat, report };

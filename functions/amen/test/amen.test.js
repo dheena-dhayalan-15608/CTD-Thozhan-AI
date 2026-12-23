@@ -21,12 +21,12 @@ const quiet = { error() {} };
 async function start({ env = {}, timeLimit, counter = memoryCounter(), delay = 0, askModel, search, claude } = {}) {
   const { standIn } = await import("../../../dev/stand-in-model.mjs");
   const model = await standIn({ delay });
-  const rows = memoryRows(), reports = [], renamed = [];
+  const rows = memoryRows(), reports = [], renamed = [], removed = [];
   /* the checks are answered "OK" here, so that a test sees only the prompts it is about */
   const model1 = askModel && ((key, prompt) => (/^You check messages/.test(prompt) ? Promise.resolve({ status: "success", result: [{ content: "OK" }] }) : askModel(key, prompt)));
   const app = createApp({
     env: { AMEN_BASE_URL: model.url, AMEN_API_KEY: "k", AMEN_MODEL: "one", AMEN_FALLBACK_MODEL: "two", ...(claude ? { AMEN_CLAUDE_API_KEY: "ck", AMEN_CLAUDE_URL: model.url } : {}), ...(search ? { EXA_API_KEY: "exa", EXA_URL: model.url + "/search" } : {}), ...env }, lessons, log: quiet, timeLimit,
-    services: req => ({ user: async () => (/^dev-(\w+)$/.exec(req.headers.authorization || "") || [])[1] || "", email: async () => { const n = (/^dev-(\w+)$/.exec(req.headers.authorization || "") || [])[1]; return n ? n + "@Example.com" : ""; }, rename: async n => { renamed.push(n); }, counter, rows, reports: { insert: async r => { reports.push(...r); } }, askModel: model1 })
+    services: req => ({ user: async () => (/^dev-(\w+)$/.exec(req.headers.authorization || "") || [])[1] || "", email: async () => { const n = (/^dev-(\w+)$/.exec(req.headers.authorization || "") || [])[1]; return n ? n + "@Example.com" : ""; }, rename: async n => { renamed.push(n); }, removeUser: async () => { if (env.STUCK) throw new Error("no"); removed.push((/^dev-(\w+)$/.exec(req.headers.authorization || "") || [])[1]); }, counter, rows, reports: { insert: async r => { reports.push(...r); } }, askModel: model1 })
   });
   const server = http.createServer(app);
   await new Promise(r => server.listen(0, "127.0.0.1", r));
@@ -38,7 +38,7 @@ async function start({ env = {}, timeLimit, counter = memoryCounter(), delay = 0
     const events = (await r.text()).trim().split("\n\n").map(b => { const [e, d] = b.split("\n"); return { event: e.slice(7), ...JSON.parse(d.slice(6)) }; });
     return { status: 200, events, text: events.filter(e => e.event === "text").map(e => e.t).join(""), first: events[0], last: events.at(-1) };
   };
-  return { call, ask, model, rows, reports, renamed, stop: () => { server.closeAllConnections(); server.close(); model.close(); } };
+  return { call, ask, model, rows, reports, renamed, removed, stop: () => { server.closeAllConnections(); server.close(); model.close(); } };
 }
 const using = (opts, fn) => async () => { const s = await start(opts); try { await fn(s); } finally { s.stop(); } };
 
@@ -157,9 +157,9 @@ test("ids that could reach the database query are refused", using({}, async s =>
   assert.equal((await s.call("PUT", "/chats/chat-0001", chat({ updated: "1; DROP" }), "ravi")).status, 400);
 }));
 
-test("long Tamil chats with emoji come back exactly, and old copies are cleared", async () => {
+test("long Tamil chats with emoji come back exactly, and an old copy of many rows is cleared", async () => {
   const rows = memoryRows(), chats = createChats(rows);
-  const c = { id: "chat-0001", ...chat({ title: "நிரல் 😀", messages: [{ role: "user", content: "வணக்கம் 😀 ".repeat(3000) }] }) };
+  const c = { id: "chat-0001", ...chat({ title: "நிரல் 😀", messages: [{ role: "user", content: "வணக்கம் 😀 ".repeat(30000) }] }) };
   await chats.save("1", c);
   const saved = await rows.chat("1", c.id);
   assert.ok(saved.length > 2);
@@ -689,4 +689,76 @@ test("the time of each message is saved, and an impossible one is left out", usi
   const at = Date.now(), messages = [{ role: "user", content: "q", at }, { role: "assistant", content: "a", at: at + 9e8 }, { role: "user", content: "b", at: "5" }];
   await s.call("PUT", "/chats/chat-00002", { age: "adult", title: "t", updated: 5, messages }, "ravi");
   assert.deepEqual((await (await s.call("GET", "/chats/chat-00002", null, "ravi")).json()).chat.messages, [{ role: "user", content: "q", at }, { role: "assistant", content: "a" }, { role: "user", content: "b" }]);
+}));
+
+/* ---------- the picture, and what is in the Data Store ---------- */
+test("the picture is kept with the account, only from the five, and is no chat", using({}, async s => {
+  const get = async who => (await (await s.call("GET", "/avatar", null, who)).json()).avatar, put = async (body, who = "ravi") => (await s.call("PUT", "/avatar", body, who)).status;
+  assert.equal((await s.call("GET", "/avatar")).status, 401);
+  assert.equal((await s.call("PUT", "/avatar", { age: "adult", avatar: "owl" })).status, 401);
+  assert.equal(await get("ravi"), "");
+  assert.deepEqual([await put({ avatar: "owl" }), await put({ age: "adult", avatar: "x.svg" }), await put({ age: "adult" }), await put({ age: "adult", avatar: ["owl"] })], [403, 400, 400, 400]);
+  assert.equal(await put({ age: "adult", avatar: "owl" }), 200);
+  assert.deepEqual([await get("ravi"), await get("mala")], ["owl", ""]);
+  assert.deepEqual((await (await s.call("GET", "/chats", null, "ravi")).json()).chats, []);
+  await s.call("DELETE", "/chats", null, "ravi");
+  assert.equal(await get("ravi"), "owl");
+  await new Promise(r => setTimeout(r, 3));
+  assert.equal(await put({ age: "adult", avatar: "" }), 200);
+  assert.equal(await get("ravi"), "");
+}));
+
+test("everything a signed-in learner makes is in the Data Store, under their own id", using({}, async s => {
+  const age = "adult", id = "chat-00009", pid = "proj-00001";
+  assert.equal((await s.call("GET", "/saved")).status, 401);
+  await s.call("PUT", "/chats/" + id, { age, title: "Java", updated: 5, messages: [{ role: "user", content: "What is java?", at: 4, files: [{ name: "a.txt", text: "hello" }] }, { role: "assistant", content: "A language.", at: 5 }] }, "ravi");
+  await s.call("PUT", "/projects", { age, updated: 5, projects: [{ id: pid, name: "Class 10" }], chats: { [id]: pid } }, "ravi");
+  await s.call("PUT", "/memory", { age, updated: 5, notes: [{ id: "note-00001", text: "Tamil medium" }], off: ["exam"] }, "ravi");
+  await s.call("PUT", "/avatar", { age, avatar: "robot" }, "ravi");
+  assert.deepEqual(await (await s.call("GET", "/saved", null, "ravi")).json(), { chats: 1, projects: 1, notes: 1, avatar: "robot" });
+  assert.deepEqual(await (await s.call("GET", "/saved", null, "mala")).json(), { chats: 0, projects: 0, notes: 0, avatar: "" });
+  const all = [];
+  for (const k of [id, "_projects", "_memory", "_profile"]) all.push(...await s.rows.chat("ravi", k));
+  assert.equal(all.length, 4);
+  assert.equal(s.rows.size, 4);
+  const text = all.map(r => r.body).join("\n");
+  for (const part of ["What is java?", "A language.", "hello", "Class 10", "Tamil medium", "exam", "robot"]) assert.ok(text.includes(part), part);
+}));
+
+/* ---------- fewer deletes, and leaving for good ---------- */
+test("older copies of a chat are cleared a few at a time, and never seen", async () => {
+  const rows = memoryRows();
+  let deletes = 0;
+  const book = createChats({ ...rows, remove: ids => { deletes++; return rows.remove(ids); } });
+  const save = n => book.save("7", { id: "chat-00001", title: "v" + n, updated: n, messages: [{ role: "user", content: "text " + n }] });
+  for (let n = 1; n <= 50; n++) {
+    assert.deepEqual(await save(n), { saved: true });
+    assert.equal((await book.load("7", "chat-00001")).messages[0].content, "text " + n);
+    assert.deepEqual(await book.list("7"), [{ id: "chat-00001", title: "v" + n, updated: n }]);
+    assert.ok((await rows.chat("7", "chat-00001")).length <= 6);
+  }
+  assert.ok(deletes <= 10, String(deletes));
+  /* an older copy sent late still loses */
+  assert.equal((await save(3)).saved, false);
+  await book.remove("7", "chat-00001");
+  assert.equal(rows.size, 0);
+  /* a long chat never has more rows than one query can see */
+  for (let n = 1; n <= 8; n++) { await book.save("7", { id: "chat-00002", title: "long", updated: n, messages: [{ role: "user", content: "x".repeat(190000) }] }); assert.ok((await rows.chat("7", "chat-00002")).length < 100); assert.equal((await book.load("7", "chat-00002")).updated, n); }
+});
+
+test("a learner deletes their own account, with everything in it, and nobody else's", using({}, async s => {
+  const age = "adult", chat = { age, title: "t", updated: 5, messages: [{ role: "user", content: "q" }] };
+  for (const who of ["ravi", "mala"]) { await s.call("PUT", "/chats/chat-00001", chat, who); await s.call("PUT", "/avatar", { age, avatar: "owl" }, who); await s.call("PUT", "/memory", { age, updated: 5, notes: [{ id: "note-00001", text: who }] }, who); }
+  assert.equal((await s.call("DELETE", "/account", { confirm: "DELETE" })).status, 401);
+  assert.equal((await s.call("DELETE", "/account", {}, "ravi")).status, 400);
+  assert.deepEqual([s.rows.size, s.removed], [6, []]);
+  assert.equal((await s.call("DELETE", "/account", { confirm: "DELETE", user_id: "mala" }, "ravi")).status, 200);
+  assert.deepEqual(s.removed, ["ravi"]);
+  assert.equal(s.rows.size, 3);
+  assert.deepEqual(await (await s.call("GET", "/saved", null, "mala")).json(), { chats: 1, projects: 0, notes: 1, avatar: "owl" });
+}));
+
+test("when the account cannot be deleted, the page is told so", using({ env: { STUCK: "1" } }, async s => {
+  const r = await s.call("DELETE", "/account", { confirm: "DELETE" }, "ravi");
+  assert.deepEqual([r.status, (await r.json()).error], [502, "account_kept"]);
 }));

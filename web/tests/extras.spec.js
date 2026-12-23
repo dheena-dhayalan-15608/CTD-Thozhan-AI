@@ -292,7 +292,9 @@ test("each message says who wrote it and when, here and in the account", async (
   await expect(mine).toContainText(/You\s*\d{1,2}:\d{2}\s*[ap]m\s*R/i);
   await expect(amen).toContainText(/Amen\s*\d{1,2}:\d{2}\s*[ap]m/i);
   await expect(amen.locator("img")).toBeVisible();
+  await tab(page, "Settings");
   const sent = (await saved).postDataJSON().messages;
+  await tab(page, "Chat");
   expect(sent.every(m => Math.abs(Date.now() - m.at) < 60000)).toBe(true);
   await page.reload();
   await expect(mine.locator("time")).toHaveCount(1);
@@ -306,6 +308,18 @@ test("an older message shows its date, and one from before times were kept shows
   await expect(page.locator(".mine time")).toContainText(/5 Jan 2025.*9:07/);
   await expect(page.locator(".amen time")).toHaveCount(0);
   await expect(page.locator(".amen .by")).toContainText("Amen");
+});
+
+for (const lang of ["en", "ta"]) test("the logo and the name fit the top of a small phone, for a guest too: " + lang, async ({ page }) => {
+  await page.addInitScript(l => localStorage.setItem("eaas-lang", l), lang);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/");
+  const cut = () => page.locator(".topbar h1 span, .who-name").evaluateAll(all => all.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent));
+  await expect(page.locator(".topbar h1 img")).toBeVisible();
+  expect(await cut()).toEqual([]);
+  await ask(page, "what is java");
+  await expect(page.locator(".topnew")).toBeVisible();
+  expect(await cut()).toEqual([]);
 });
 
 /* ---------- Settings ---------- */
@@ -327,7 +341,7 @@ test("a learner changes their name in Settings", async ({ page }) => {
   await page.getByRole("button", { name: "Save" }).click();
   expect((await sent).postDataJSON()).toEqual({ age: "adult", first: "Kavin", last: "M" });
   await expect(page.locator(".page")).toContainText("Signed in as Kavin M");
-  await expect(page.locator(".page")).toContainText("Your name was changed");
+  await expect(page.locator(".page")).toContainText("Your profile was changed");
   await expect(page.locator(".who")).toContainText("Kavin");
 });
 
@@ -353,6 +367,126 @@ test("with an older function there is no profile editing", async ({ page }) => {
   await tab(page, "Settings");
   await expect(page.locator(".page")).toContainText("Signed in as Ravi");
   await expect(page.getByRole("button", { name: "Edit profile" })).toHaveCount(0);
+});
+
+test("a learner chooses one of five pictures; it is in the account and on every message", async ({ page, browser }) => {
+  await signedIn(page, "facer");
+  await page.goto("/");
+  await page.locator(".who").click();
+  await page.getByRole("button", { name: "Edit profile" }).click();
+  await expect(page.locator(".faces input")).toHaveCount(6);
+  await page.locator(".faces label").nth(3).click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator(".page")).toContainText("Your profile was changed");
+  await expect(page.locator(".who [data-avatar=peacock]")).toBeVisible();
+  await expect(page.locator(".kept")).toContainText("picture: Peacock");
+  await tab(page, "Chat");
+  await ask(page, "hello");
+  await expect(page.locator(".mine [data-avatar=peacock]")).toBeVisible();
+  const other = await (await browser.newContext()).newPage();
+  await other.addInitScript(() => localStorage.setItem("thozhan-age", "adult"));
+  await other.route(/^https:\/\//, r => r.abort());
+  await other.route("**/__catalyst/**", r => r.fulfill({ status: 404, body: "" }));
+  await signedIn(other, "facer");
+  await other.goto(page.url().split("#")[0]);
+  await expect(other.locator(".who [data-avatar=peacock]")).toBeVisible();
+});
+
+test("a chat is sent to the account after a pause, not at every answer, and at once when the page is left", async ({ page }) => {
+  await signedIn(page, "thrifty");
+  await page.goto("/");
+  const puts = [];
+  page.on("request", r => { if (r.method() === "PUT" && /\/chats\//.test(r.url())) puts.push(r.postDataJSON().messages.length); });
+  for (const q of ["one", "two", "three"]) await ask(page, q);
+  await page.waitForTimeout(1500);
+  expect(puts).toEqual([]);
+  await page.evaluate(() => { Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); document.dispatchEvent(new Event("visibilitychange")); });
+  await expect.poll(() => puts).toEqual([6]);
+  await page.evaluate(() => { delete document.hidden; });
+  await tab(page, "Settings");
+  await expect(page.locator(".kept")).toContainText("chats 1,");
+  await expect(page.locator(".page")).toContainText("Your chats are saved to your account");
+  expect(puts).toEqual([6]);
+});
+
+test("a learner deletes their own account from Settings", async ({ page }) => {
+  await signedIn(page, "leaver");
+  await page.goto("/");
+  await ask(page, "hello");
+  await tab(page, "Settings");
+  await expect(page.locator(".kept")).toContainText("chats 1,");
+  const open = page.locator(".page").getByRole("button", { name: "Delete my account" }), sure = page.locator(".modal").getByRole("button", { name: "Delete my account" });
+  await open.click();
+  await expect(page.locator(".modal")).toContainText("Your accounts on other CTD sites stay as they are");
+  await expect(sure).toBeDisabled();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await open.click();
+  await expect(sure).toBeDisabled();
+  await page.getByLabel(/I understand/).check();
+  await page.route("**/server/amen/account", r => r.fulfill({ status: 502, json: { error: "account_kept" } }));
+  await sure.click();
+  await expect(page.locator(".modal .bad")).toContainText("the account itself is still there");
+  await page.unroute("**/server/amen/account");
+  /* the pretend Catalyst has no signOut, so the page goes back to its start by itself */
+  await page.addInitScript(() => { window.catalyst.auth.isUserAuthenticated = async () => ({ content: {} }); });
+  const sent = page.waitForRequest(r => r.url().endsWith("/account"));
+  await sure.click();
+  expect((await sent).postDataJSON()).toEqual({ confirm: "DELETE" });
+  await expect(page.locator(".banner")).toContainText("have been deleted");
+  await expect(page.locator(".who")).toContainText("Sign in");
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.includes(":leaver")))).toEqual([]);
+  await page.reload();
+  await expect(page.locator(".welcome")).toBeVisible();
+  await expect(page.locator(".banner")).toHaveCount(0);
+});
+
+/* ---------- the + menu ---------- */
+const openPlus = page => page.getByRole("button", { name: "Ways to help, files and skills" }).click();
+test("a new chat is put in a project from the + menu, and an open one is moved", async ({ page }) => {
+  await signedIn(page, "picker");
+  await page.goto("/");
+  await openPlus(page);
+  await page.getByRole("menuitem", { name: /Add to a project/ }).click();
+  await page.getByRole("menuitem", { name: "New project" }).click();
+  await box(page).evaluate(b => { b.value = "half"; b.dispatchEvent(new Event("input")); });
+  await page.getByLabel("Project name").fill("Science");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(page.locator(".inwhich")).toContainText("Science");
+  await expect(box(page)).toHaveValue("half");
+  await page.getByRole("button", { name: "Leave" }).click();
+  await openPlus(page);
+  await page.getByRole("menuitem", { name: /Add to a project/ }).click();
+  await page.getByRole("menuitemradio", { name: "Science" }).click();
+  await expect(page.locator(".plusmenu")).toHaveCount(0);
+  await expect(page.locator(".inwhich")).toContainText("Science");
+  await ask(page, "what is light");
+  await openPlus(page);
+  await page.getByRole("menuitem", { name: /This chat is in Science/ }).click();
+  await expect(page.getByRole("menuitemradio", { name: "Science" })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("menuitemradio", { name: "No project" }).click();
+  await expect(page.getByRole("menuitemradio", { name: "Science" })).toHaveAttribute("aria-checked", "false");
+  await page.keyboard.press("Escape");
+  await tab(page, "History");
+  await expect(page.locator(".chatname")).toHaveCount(1);
+  await expect(page.locator(".chatname small")).toHaveCount(0);
+});
+
+test("every choice in the + menu has its own icon, and a small box says what it does", async ({ page }) => {
+  await signedIn(page, "tipper");
+  await page.goto("/");
+  await openPlus(page);
+  const drawn = await page.locator(".plusmenu button").evaluateAll(all => all.map(b => b.querySelector("svg")?.innerHTML.replace(/ data-v-\w+=""/g, "") || ""));
+  expect(drawn.length).toBeGreaterThanOrEqual(16);
+  expect(drawn.every(Boolean)).toBe(true);
+  expect(new Set(drawn).size).toBe(drawn.length);
+  await page.getByRole("menuitemradio", { name: /Quiz me/ }).hover();
+  await expect(page.locator(".tip")).toHaveText("One question at a time, with a score");
+  const tip = await page.locator(".tip").boundingBox(), row = await page.getByRole("menuitemradio", { name: /Quiz me/ }).boundingBox();
+  expect(tip.y + tip.height).toBeLessThanOrEqual(row.y);
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator(".tip")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".tip")).toHaveCount(0);
 });
 
 /* ---------- the bar ---------- */
@@ -414,7 +548,7 @@ test("the pages on a phone: projects, history, notes and settings", async ({ pag
   await expect(page.locator(".inwhich")).toContainText("Science");
   await ask(page, "what is light");
   await page.locator(".mine .acts").getByRole("button", { name: "Remember this" }).click({ force: true });
-  await expect(page.locator(".topbar h1")).toHaveText("Memory");
+  await expect(page.locator(".page h2")).toHaveText("Memory");
   await expect(page.getByLabel("Add a note")).toHaveValue("what is light");
   await page.getByRole("button", { name: "Back to the chat" }).click();
   await expect(page.locator(".mine")).toBeVisible();
@@ -434,11 +568,18 @@ test("the pages on a phone: projects, history, notes and settings", async ({ pag
   await expect(current(page)).toHaveText("Settings");
 });
 
-test("a guest: sign-in only at the top left, Projects opens it, History and Settings do not", async ({ page }) => {
+test("a guest: one sign-in, at the foot of the side bar, or at the top left of a phone; Projects opens it, History and Settings do not", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Sign in" })).toHaveCount(1);
-  const who = await page.locator(".who").boundingBox();
+  let who = await page.locator(".tabbar .who").boundingBox();
+  expect(who.x).toBe(0); expect(Math.abs(who.y + who.height - 720)).toBeLessThan(2);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await expect(page.locator(".topbar .who")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in" })).toHaveCount(1);
+  who = await page.locator(".topbar .who").boundingBox();
   expect(who.x).toBeLessThan(30); expect(who.y).toBeLessThan(30);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(page.locator(".tabbar .who")).toBeVisible();
   await dragLeaf(page, await tabSize(page) * 2);
   await expect(page.locator(".modal")).toContainText("Sign in");
   await page.keyboard.press("Escape");
@@ -450,7 +591,7 @@ test("a guest: sign-in only at the top left, Projects opens it, History and Sett
   await expect(page.locator(".modal")).toContainText("Sign in");
 });
 
-test("the bar is along the foot of a phone, and down the left side of a computer under the sign-in", async ({ page }) => {
+test("the bar is along the foot of a phone, and down the left side of a computer with the account at its foot", async ({ page }) => {
   await signedIn(page, "edge");
   await page.goto("/");
   for (const width of [360, 860]) {
@@ -460,10 +601,11 @@ test("the bar is along the foot of a phone, and down the left side of a computer
   for (const width of [861, 1440, 1920]) {
     await page.setViewportSize({ width, height: 800 });
     await expect.poll(() => page.locator(".tabbar").boundingBox().then(b => [b.x, b.width, b.y + b.height])).toEqual([0, 104, 800]);
-    const bar = await page.locator(".tabbar").boundingBox(), top = await page.locator(".topbar").boundingBox(), who = await page.locator(".who").boundingBox(), text = await page.locator(".composer").boundingBox();
+    const bar = await page.locator(".tabbar").boundingBox(), top = await page.locator(".topbar").boundingBox(), who = await page.locator(".tabbar .who").boundingBox(), brand = await page.locator(".topbar h1").boundingBox(), text = await page.locator(".composer").boundingBox();
     expect([top.x, top.width]).toEqual([0, width]);
     expect(Math.abs(bar.y - top.y - top.height)).toBeLessThanOrEqual(1);
-    expect(who.x + who.y).toBeLessThan(40);
+    expect(Math.abs(who.y + who.height - 800)).toBeLessThan(2);
+    expect(Math.abs(brand.x + brand.width / 2 - width / 2)).toBeLessThan(2);
     expect(text.x).toBeGreaterThan(bar.x + bar.width);
   }
   await page.setViewportSize({ width: 1440, height: 800 });
@@ -476,6 +618,7 @@ test("the bar is along the foot of a phone, and down the left side of a computer
   await page.setViewportSize({ width: 1440, height: 400 });
   await expect(page.locator(".tabbar")).toBeVisible();
   await expect(page.locator(".tabrow button").last()).toBeInViewport({ ratio: 1 });
+  await expect(page.locator(".tabbar .who")).toBeInViewport({ ratio: 1 });
 });
 
 for (const lang of ["en", "ta"]) test("nothing is cut off or wider than the screen, at any width: " + lang, async ({ page }) => {
@@ -486,7 +629,7 @@ for (const lang of ["en", "ta"]) test("nothing is cut off or wider than the scre
     await page.setViewportSize({ width, height: 720 });
     for (const n of [1, 2, 3, 0]) {
       await page.locator(".tabrow button").nth(n).click();
-      const cut = await page.locator(".tabrow button > span, .topbar h1").evaluateAll(all => all.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent));
+      const cut = await page.locator(".tabrow button > span, .topbar h1 span, .who-name").evaluateAll(all => all.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent));
       expect(cut, String(width)).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(".page,.main,.topbar,.tabbar")].every(e => e.scrollWidth <= e.clientWidth + 1)), String(width)).toBe(true);
     }

@@ -22,7 +22,7 @@ if (!env.AMEN_API_KEY && !env.AMEN_CLAUDE_API_KEY && env.AMEN_STAND_IN !== "off"
 }
 const counter = memoryCounter(), rows = memoryRows();
 const reports = { insert: async list => console.log("Saved to AmenReports:", JSON.stringify(list)) };
-const services = req => ({ user: async () => (/^dev-([a-z0-9]+)$/.exec(req.headers.authorization || "") || [])[1] || "", email: async () => { const n = (/^dev-([a-z0-9]+)$/.exec(req.headers.authorization || "") || [])[1]; return n ? n + "@example.com" : ""; }, rename: async n => console.log("Renamed:", JSON.stringify(n)), counter, rows, reports });
+const services = req => ({ user: async () => (/^dev-([a-z0-9]+)$/.exec(req.headers.authorization || "") || [])[1] || "", email: async () => { const n = (/^dev-([a-z0-9]+)$/.exec(req.headers.authorization || "") || [])[1]; return n ? n + "@example.com" : ""; }, rename: async n => console.log("Renamed:", JSON.stringify(n)), removeUser: async () => console.log("Removed a user"), counter, rows, reports });
 const port = Number(process.env.PORT) || 9100;
 express().use("/server/amen", createApp({ env, services, lessons: require("../functions/amen/data/lessons.json") }))
   .listen(port, "127.0.0.1", () => console.log(`Amen is at http://127.0.0.1:${port}/server/amen (${env.AMEN_CLAUDE_API_KEY ? "Claude" : env.AMEN_MODEL || "default model"})`));

@@ -39,7 +39,7 @@ export const useChats = defineStore("chats", () => {
       full.value = false;
     } catch (e) { full.value = e?.name === "QuotaExceededError"; }
   }
-  function touch(chat) { chat.updated = Math.max(Date.now(), chat.updated + 1); chat.dirty = !!owner.value; save(); if (!live.value) pushSoon(); }
+  function touch(chat) { chat.updated = Math.max(Date.now(), chat.updated + 1); chat.dirty = !!owner.value; save(); if (!live.value) pushLater(); }
 
   /** Loads what this browser has. Call again after the sign-in check. */
   function load() {
@@ -57,8 +57,15 @@ export const useChats = defineStore("chats", () => {
   }
 
   /* ---------- the learner's account ---------- */
-  let timer = 0, pushing = null;
+  let timer = 0, pushing = null, since = 0;
   function pushSoon() { if (!owner.value) return; clearTimeout(timer); timer = setTimeout(push, 800); }
+  /* Every save writes the whole chat, and Zoho's free plan allows only so many writes a month. So a chat is sent when the
+     learner pauses for a minute, after five minutes at the latest, and at once when they leave the page, open Settings or
+     sign out. It is in this browser from the first moment. */
+  function pushLater() { if (!owner.value) return; since ||= Date.now(); clearTimeout(timer); timer = setTimeout(push, Math.max(800, Math.min(60000, since + 300000 - Date.now()))); }
+  const waiting = computed(() => !!owner.value && (at.dirty || !!gone.value.length || list.value.some(c => c.dirty)));
+  const flush = () => (waiting.value && !live.value ? push() : undefined);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
   const clean = c => ({ age: settings.age, title: c.title, mode: c.mode, ...(c.skill ? { skill: c.skill } : {}), updated: c.updated, messages: c.messages.map(({ role, content, at, files, sources, web, stopped, help }) => ({ role, content, ...(at ? { at } : {}), ...(files?.length ? { files } : {}), ...(sources?.length ? { sources } : {}), ...(web?.length ? { web } : {}), ...(stopped ? { stopped } : {}), ...(help ? { help } : {}) })) });
 
   function push() {
@@ -67,6 +74,7 @@ export const useChats = defineStore("chats", () => {
   }
   async function pushAll() {
     const who = owner.value;
+    clearTimeout(timer); since = 0;
     sync.value = "busy";
     let ok = true;
     for (const id of [...gone.value]) {
@@ -137,6 +145,8 @@ export const useChats = defineStore("chats", () => {
     if (projects.value.some(p => p.id === projectId)) c.project = projectId; else delete c.project;
     touchProjects();
   }
+  /** The project of the open chat, or of the new one that is about to be written. */
+  function assign(projectId) { if (current.value) moveChat(current.value.id, projectId); else draftProject.value = projects.value.some(p => p.id === projectId) ? projectId : ""; }
   const project = computed(() => projects.value.find(p => p.id === (current.value ? current.value.project : draftProject.value)) || null);
 
   async function pull() {
@@ -199,6 +209,18 @@ export const useChats = defineStore("chats", () => {
     try { localStorage.removeItem(KEY); } catch { /* storage blocked */ }
     guestChats.value = 0;
     push();
+  }
+  /** The learner's account and everything in it, here and on the server. */
+  async function erase() {
+    stop();
+    clearTimeout(timer);
+    await pushing;
+    await request("DELETE", "/account", { confirm: "DELETE" });
+    clearTimeout(timer);
+    try { localStorage.removeItem(key()); } catch { /* storage blocked */ }
+    memory.forget();
+    list.value = []; gone.value = []; projects.value = [];
+    at = { updated: 0, base: 0, dirty: false };
   }
   /** Before signing out: send what is left, then clear this browser's copy, which others may use. */
   async function leave() {
@@ -294,5 +316,5 @@ export const useChats = defineStore("chats", () => {
   }
   function resume() { const chat = current.value, m = chat?.messages?.[chat.messages.length - 1]; if (m?.role === "assistant") answer(chat, { resume: m }); }
 
-  return { list, sorted, projects, project, addProject, renameProject, removeProject, moveChat, current, currentId, mode, skill, choose, web, live, left, sync, full, opening, openFailed, guestChats, load, open, startNew, rename, remove, removeAll, importGuest, leave, stop, send, retry, edit, resume };
+  return { list, sorted, projects, project, addProject, renameProject, removeProject, moveChat, assign, current, currentId, mode, skill, choose, web, live, left, sync, full, opening, openFailed, guestChats, load, open, startNew, rename, remove, removeAll, importGuest, leave, erase, flush, waiting, stop, send, retry, edit, resume };
 });

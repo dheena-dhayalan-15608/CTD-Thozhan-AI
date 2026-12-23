@@ -19,6 +19,8 @@ function services(req) {
     async user() { return safe((await current())?.user_id); },
     async email() { return String((await current())?.email_id || ""); },
     async rename(names) { await rename(db().userManagement(), await current(), names); },
+    /** Takes the learner out of this site's own list of users. Their rows are removed before this. */
+    async removeUser() { await db().userManagement().deleteUser(String((await current()).user_id)); },
     counter: {
       async get(key) { return Number(await db().cache().segment().getValue(key)) || 0; },
       /* expiry is in hours: a day's count is not needed the day after */
@@ -29,7 +31,16 @@ function services(req) {
     },
     /* owner and id are limited to letters, digits, - and _ before they get here */
     rows: {
-      list: owner => query(`SELECT chat_id, title, rev FROM ${TABLE} WHERE owner = '${safe(owner)}' AND part = 0 ORDER BY rev DESC LIMIT 0, 300`),
+      /* one query gives 300 rows at most, and a chat can have a few older copies */
+      async list(owner) {
+        const all = [];
+        for (let from = 0; from < 1500; from += 300) {
+          const some = await query(`SELECT chat_id, title, rev FROM ${TABLE} WHERE owner = '${safe(owner)}' AND part = 0 ORDER BY rev DESC LIMIT ${from}, 300`);
+          all.push(...some);
+          if (some.length < 300) break;
+        }
+        return all;
+      },
       chat: (owner, id) => query(`SELECT ROWID, rev, part, parts, body FROM ${TABLE} WHERE owner = '${safe(owner)}' AND chat_id = '${safe(id)}' LIMIT 0, 300`),
       page: owner => query(`SELECT ROWID FROM ${TABLE} WHERE owner = '${safe(owner)}' LIMIT 0, 100`),
       insert: rows => table().insertRows(rows),

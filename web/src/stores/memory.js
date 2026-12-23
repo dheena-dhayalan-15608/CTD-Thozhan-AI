@@ -77,5 +77,8 @@ export const useMemory = defineStore("memory", () => {
   function again() { if (account.user && (notes.value.length || off.value.length)) { at.dirty = true; touch(); } }
   async function leave() { if (!account.user) return; await push(); if (!at.dirty) { try { localStorage.removeItem(key()); } catch { /* storage blocked */ } } }
 
-  return { notes, on, off, turn, active, saved, fits, load, add, change, remove, removeAll, use, again, leave };
+  /** The account is gone: nothing is sent any more, and this browser's copy goes too. */
+  function forget() { clearTimeout(timer); at = { updated: 0, base: 0, dirty: false }; try { localStorage.removeItem(key()); } catch { /* storage blocked */ } notes.value = []; off.value = []; }
+
+  return { notes, on, off, turn, active, saved, fits, load, add, change, remove, removeAll, use, again, leave, forget };
 });

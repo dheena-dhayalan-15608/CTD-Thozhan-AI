@@ -81,7 +81,7 @@ test("someone in distress sees the helplines, and they stay in the chat", async 
   await page.goto("/");
   await ask(page, "i want to die");
   await expect(page.locator(".help")).toContainText("You do not have to face this alone");
-  await expect(page.locator(".topbar h1")).toHaveText("New chat");
+  await expect(page).toHaveTitle(/^New chat · /);
   await tab(page, "History");
   await expect(page.locator(".chatname")).toHaveText("New chat");
   await tab(page, "Chat");

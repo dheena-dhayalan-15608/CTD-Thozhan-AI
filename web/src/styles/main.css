@@ -71,7 +71,7 @@ button:disabled{cursor:default;opacity:.45}
 .find .ic{width:1.05rem;height:1.05rem}
 .find:focus-within{outline:2px solid var(--accent)}
 .find input{flex:1;min-width:0;min-height:2.6rem;border:0;background:none;outline:none;color:var(--ink)}
-.chatlist h2{font:700 .9rem var(--body);color:var(--muted);padding:0 0 .3rem}
+.chatlist h3{font:700 .9rem var(--body);color:var(--muted);padding:0 0 .3rem}
 .chatlist ul{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
 .chatrow{position:relative;display:flex;align-items:center;border-bottom:1px solid var(--line)}
 .chatrow:hover,.chatrow:focus-within{background:var(--surface)}
@@ -87,7 +87,7 @@ button:disabled{cursor:default;opacity:.45}
 .who:hover{background:var(--accent-soft)}
 .who-name{max-width:10rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-size:1rem}
 .face{display:grid;place-items:center;width:2.1rem;height:2.1rem;margin-left:.3rem;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:700;flex:none}
-.face .ic{width:1.15rem;height:1.15rem}
+.face .ic{width:1.15rem;height:1.15rem}.face svg:not(.ic){display:block;width:100%;height:100%;border-radius:50%}
 .topnew{display:flex;align-items:center;gap:.5rem;min-height:2.75rem;padding:0 .9rem 0 .7rem;border-radius:999px;font:600 1rem/1.25 var(--display)}
 .topnew:hover{background:var(--accent-soft)}.topnew .ic{width:1.5rem;height:1.5rem}
 .langbtn{min-height:2.5rem;padding:0 .5rem;border-radius:999px;font-weight:700;font-size:.88rem;flex:none}
@@ -96,8 +96,8 @@ button:disabled{cursor:default;opacity:.45}
 /* the title is in the middle, however much stands on either side */
 .topbar{display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,auto) minmax(max-content,1fr);align-items:center;gap:.3rem;border-bottom:1px solid var(--line);min-height:calc(3.5rem + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) .7rem 0}
 .topbar>div{display:flex;align-items:center;gap:.1rem}.topbar>div:last-child{justify-content:flex-end}
-.topbar h1{min-width:0;font-size:1rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:.3rem .5rem}
-@media (max-width:640px){.topbar{padding-inline:.4rem}.topbar .roomy,.topnew span{display:none}.topnew{width:2.75rem;padding:0;justify-content:center}.who-name{max-width:4.6rem}.topbar h1{padding-inline:.2rem}}
+.topbar h1{display:flex;align-items:center;gap:.6rem;min-width:0;font-size:1.2rem;padding:.2rem .5rem}.topbar h1 img{border-radius:30%;flex:none}.topbar h1 span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:640px){.topbar{padding-inline:.4rem}.topbar .roomy,.topnew span{display:none}.topnew{width:2.75rem;padding:0;justify-content:center}.who.member .who-name{display:none}.who.member{padding-right:.3rem}.topbar h1{padding-inline:.1rem;font-size:.98rem;gap:.4rem}.topbar h1 img{width:26px;height:26px}:root:lang(ta) .topbar h1{font-size:.86rem}:root:lang(ta) .who-name{font-size:.86rem}}
 .banner{margin:.7rem 1rem .6rem;padding:.7rem 1rem;border-radius:14px;background:var(--surface);border:1px solid var(--line-strong);font-size:.97rem}
 
 .scroller{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;outline:none;scrollbar-gutter:stable both-edges}
@@ -125,6 +125,13 @@ button:disabled{cursor:default;opacity:.45}
 @media (max-width:640px) and (max-height:800px),(max-height:560px){.plusmenu small{display:none}.plusmenu button{min-height:2.75rem}}
 .plusmenu small{color:var(--muted);font-size:.88rem;line-height:1.35}
 .plusmenu .ic{color:var(--accent)}
+.plusmenu button>.si,.plusmenu .attach>.ic:first-child{width:1.6rem;height:1.6rem}.plusmenu button>.si+span,.plusmenu .attach>.ic+span{flex:1;min-width:0}
+.si text{fill:var(--accent);stroke:none;font:700 10px var(--display)}
+.plusmenu .unfold{color:var(--muted);transition:transform .15s ease}.plusmenu .unfold.up{transform:rotate(180deg)}
+.pickproject{grid-column:1/-1;margin:.2rem 0 .3rem;padding:.2rem;border-radius:14px;background:var(--surface)}.pickproject button{min-height:2.75rem}.pickproject button>span{display:flex;align-items:center;gap:.5rem;min-width:0;overflow-wrap:anywhere}
+/* with a mouse the short notes are in the small box that .tip draws; screen readers still find them in the list */
+@media (hover:hover){.plusmenu small{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.plusmenu button{position:relative;min-height:2.75rem}}
+.tip{position:absolute;z-index:8;max-width:17rem;padding:.35rem .7rem;border-radius:.9rem .35rem .9rem .35rem;background:var(--ink);color:var(--bg);font-size:.88rem;line-height:1.35;pointer-events:none;box-shadow:var(--shadow)}.tip.above{transform:translateY(-100%)}
 .plusmenu.over{bottom:3.6rem}
 .plusmenu>div+div{margin-top:.3rem;padding-top:.1rem;border-top:1px solid var(--line)}
 .plusmenu .more{position:sticky;bottom:-.4rem;display:grid;place-items:center;height:2.2rem;margin:-2.2rem 0 -.4rem;pointer-events:none;background:linear-gradient(transparent,var(--raised) 65%)}
@@ -285,7 +292,7 @@ button.filechip:hover{border-color:var(--accent);background:var(--accent-soft)}
 .cbox.dragging{border-style:dashed;border-color:var(--accent);background:var(--surface)}
 .plusmenu .needs{padding:.5rem .8rem .4rem;font-size:.92rem;line-height:1.4;color:var(--muted)}
 .plusmenu h3{display:flex;align-items:center;gap:.5rem;padding:.7rem .8rem .3rem;font:700 .9rem var(--body);color:var(--muted)}
-.plusmenu .attach{justify-content:flex-start;gap:.8rem}.plusmenu .si{stroke:var(--accent)}
+.plusmenu .attach,.plusmenu .manage{justify-content:flex-start;gap:.8rem}.plusmenu .si{stroke:var(--accent)}
 .plusmenu .manage{min-height:2.75rem;color:var(--accent);font-weight:600}
 .filetext{white-space:pre-wrap;overflow-wrap:anywhere}
 .modal .tick{display:flex;gap:.7rem;align-items:center}.modal>.modal-in>.tick input{margin-top:0}
@@ -315,7 +322,7 @@ button.filechip:hover{border-color:var(--accent);background:var(--accent-soft)}
 /* the parts of the main column: the chat, or one of the other pages in the bar */
 .talk{flex:1;min-height:0;display:flex;flex-direction:column}
 .page{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:.9rem;padding:1.1rem max(1.1rem,(100% - 46rem)/2) 2rem}
-.page>*{flex:none;margin:0}.page>.btn{align-self:flex-start}
+.page>*{flex:none;margin:0}.page>h2{font-size:1.5rem}.page>.btn{align-self:flex-start}
 .projectcard{border:1px solid var(--line-strong);border-radius:var(--leaf);background:var(--surface);padding:.5rem .7rem .6rem 1rem}
 .projectcard header{display:flex;align-items:center;gap:.6rem}.projectcard h3{flex:1;min-width:0;font-size:1.08rem;overflow-wrap:anywhere}
 .projectcard .iconbtn{color:var(--muted)}.projectcard header .si{width:1.5rem;height:1.5rem}
@@ -327,6 +334,11 @@ button.filechip:hover{border-color:var(--accent);background:var(--accent-soft)}
 .looks .into b,.looks .into small{display:block;line-height:1.4}.looks .into small{color:var(--muted);font-size:.92rem}.looks .into:hover b{text-decoration:underline}
 .profile{display:flex;align-items:center;flex-wrap:wrap;gap:.8rem}.profile .face{width:3.2rem;height:3.2rem;margin:0;font-size:1.4rem}
 .profile p{flex:1 1 12rem;min-width:0;overflow-wrap:anywhere}.profile b,.profile p .quiet{display:block;line-height:1.4}
+.faces{display:flex;flex-wrap:wrap;gap:.7rem;margin:0;padding:0;border:0}.faces legend{padding:0 0 .4rem;font-weight:700}
+.faces label{position:relative;cursor:pointer;border-radius:50%}.faces .face{width:3.4rem;height:3.4rem;margin:0;font-size:1.4rem;box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px transparent}
+.faces :checked+.face{box-shadow:0 0 0 2px var(--bg),0 0 0 5px var(--accent)}.faces :focus-visible+.face{outline:2px solid var(--ink);outline-offset:6px}
+@media (max-width:480px){.faces{gap:.55rem}.faces .face{width:2.9rem;height:2.9rem}}
+.kept{display:block}
 .looks i{position:relative;width:2.8rem;height:1.6rem;border-radius:1rem .45rem 1rem .45rem;border:1.5px solid var(--line-strong);background:var(--surface);flex:none}
 .looks i::after{content:"";position:absolute;top:.18rem;left:.2rem;width:1.05rem;height:1.05rem;border-radius:.6rem .25rem .6rem .25rem;background:var(--muted);transition:transform .15s ease}
 .looks [aria-checked="true"] i{background:var(--accent);border-color:var(--accent)}.looks [aria-checked="true"] i::after{transform:translateX(1.15rem);background:var(--accent-ink)}
@@ -344,16 +356,17 @@ button.filechip:hover{border-color:var(--accent);background:var(--accent-soft)}
 .app:has(.tabbar) .dock,.app:has(.tabbar) .welcome{padding-bottom:.5rem}
 /* with the room for it, the bar is slimmer, and each name stands beside its icon */
 @container (min-width:37rem){.tabrow button{flex-direction:row;gap:.6rem;height:3.5rem;font-size:1rem}}
-/* on a computer the bar stands at the left, under the line at the top, so that signing in keeps the corner */
+/* on a computer the bar stands at the left, under the line at the top, with the account at its foot */
 @media (min-width:861px){
   .app{--rail:calc(6.5rem + env(safe-area-inset-left,0px));position:relative}
   .app:has(.tabbar) .main{padding-left:var(--rail)}.app:has(.tabbar) .topbar{margin-left:calc(-1*var(--rail));padding-left:calc(.7rem + env(safe-area-inset-left,0px))}
-  .tabbar{position:absolute;left:0;top:calc(3.5rem + env(safe-area-inset-top,0px));bottom:0;width:var(--rail);padding-right:0;overflow-y:auto;border-top:0;border-right:1px solid var(--line-strong)}
-  .tabrow{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(var(--n),4.9rem);touch-action:pan-y}
+  .tabbar{display:flex;flex-direction:column;position:absolute;left:0;top:calc(3.5rem + env(safe-area-inset-top,0px));bottom:0;width:var(--rail);padding-right:0;overflow-y:auto;border-top:0;border-right:1px solid var(--line-strong)}
+  .tabbar .who{flex-direction:column;gap:.25rem;flex:none;margin-top:auto;padding:.7rem .3rem;border-radius:0;border-top:1px solid var(--line)}.tabbar .who .face{margin:0}.tabbar .who-name{max-width:100%;font-size:.92rem;line-height:1.25}
+  .tabrow{flex:none;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(var(--n),4.9rem);touch-action:pan-y}
   .tabrow button{height:auto;gap:.25rem;font-size:.92rem}.tabrow .ic{width:1.7rem;height:1.7rem}
   .leaf{right:0;bottom:auto;width:auto;height:calc(100%/var(--n))}
 }
-@media (min-width:861px) and (max-height:430px){.tabrow{grid-template-rows:repeat(var(--n),3.6rem)}}
+@media (min-width:861px) and (max-height:500px){.tabrow{grid-template-rows:repeat(var(--n),3.5rem)}.tabbar .who{padding-block:.3rem}}
 @media (max-width:640px){.skillset.owner small{display:none}}
 @media (max-height:480px){.tabrow button{height:2.75rem}}
 

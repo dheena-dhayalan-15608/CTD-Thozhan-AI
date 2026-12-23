@@ -3,7 +3,7 @@
    comes in through `services`, so the same app runs on Catalyst, on a laptop and in tests. */
 const express = require("express");
 const { systemPrompt, isTanglish } = require("./lib/persona");
-const { chatRequest, chatId, savedChat, savedProjects, savedMemory, savedSkills, savedName, report, Refusal, ROOM, FREE_ROOM } = require("./lib/validate");
+const { chatRequest, chatId, savedChat, savedProjects, savedMemory, savedSkills, savedName, savedAvatar, report, Refusal, ROOM, FREE_ROOM } = require("./lib/validate");
 const { createSkills } = require("./lib/skills");
 const { createSearch } = require("./lib/lessons");
 const { createLimits } = require("./lib/limits");
@@ -25,7 +25,7 @@ const TIME_LIMIT_MS = 24000;
 const OWNER = "dhayalan_deenu_prem@zohomail.in, dhayalan.deenu.prem@zohomail.in";
 
 /**
- * services(req) returns { user(): the signed-in learner's id or "", email(): their address or "", rename({ first, last }), counter, rows,
+ * services(req) returns { user(): the signed-in learner's id or "", email(): their address or "", rename({ first, last }), removeUser(), counter, rows,
  * reports: { insert(rows) }, askModel(endpointKey, prompt) }.
  */
 function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit = TIME_LIMIT_MS }) {
@@ -73,7 +73,7 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
 
   app.get("/health", route(async (req, res, s) => res.json({ ok: true, name: "Amen", ready: provider.ready, base: provider.base, host: provider.host, maker: provider.maker, web: web.ready, limits: { guest: limits.guest, member: limits.member },
     /* the page shows only what is listed here, so an older copy of either side still works with the other */
-    can: { memory: true, profile: true, files: room.file, skills: (await skills.list(s.rows)).filter(k => k.on).map(({ guide, on, ...k }) => k) } })));
+    can: { memory: true, profile: true, avatars: true, close: true, files: room.file, skills: (await skills.list(s.rows)).filter(k => k.on).map(({ guide, on, ...k }) => k) } })));
 
   app.post("/chat", route(async (req, res, s) => {
     const started = Date.now();
@@ -160,6 +160,17 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
   app.put("/skills", owner(async (req, res, rows) => res.json(await skills.save(rows, savedSkills(req.body)))));
   app.delete("/skills", owner(async (req, res, rows) => res.json(await skills.restore(rows))));
   app.put("/profile", signedIn(async (req, res) => { const name = savedName(req.body); await services(req).rename(name); res.json({ saved: true, ...name }); }));
+  /* The learner's own account and everything in it. The rows go first: if Catalyst then keeps the user, asking again
+     finishes the work, and nothing they wrote is left behind without an owner. */
+  app.delete("/account", signedIn(async (req, res, chats, uid) => {
+    if (!req.body || req.body.confirm !== "DELETE") throw new Refusal(400, "bad_request", "Confirm that the account should be deleted.");
+    await chats.empty(uid);
+    try { await services(req).removeUser(); } catch (e) { log.error("The account could not be deleted:", e && e.message); throw new Refusal(502, "account_kept", "The chats are deleted, but the account is still there."); }
+    res.json({ ok: true });
+  }));
+  app.get("/avatar", signedIn(async (req, res, chats, uid) => res.json({ avatar: await chats.avatar(uid) })));
+  app.put("/avatar", signedIn(async (req, res, chats, uid) => { const avatar = savedAvatar(req.body); await chats.saveAvatar(uid, avatar); res.json({ saved: true, avatar }); }));
+  app.get("/saved", signedIn(async (req, res, chats, uid) => res.json(await chats.counts(uid))));
   app.get("/projects", signedIn(async (req, res, chats, uid) => res.json({ saved: await chats.projects(uid) })));
   app.put("/projects", signedIn(async (req, res, chats, uid) => res.json(await chats.saveProjects(uid, savedProjects(req.body)))));
   app.get("/memory", signedIn(async (req, res, chats, uid) => res.json({ saved: await chats.memory(uid) })));

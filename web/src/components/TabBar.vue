@@ -62,5 +62,6 @@ onBeforeUnmount(() => { side.removeEventListener("change", turned); window.visua
       <span v-if="at >= 0" :key="String(upright)" class="leaf" :style="{ transform: `translate${upright ? 'Y' : 'X'}(calc(${at * 100}% + ${shift}px))` }" aria-hidden="true" />
       <button v-for="(k, i) in tabs" :key="k" type="button" :data-tab="k" :class="{ on: i === aim }" :aria-current="k === now ? 'page' : null" @click="tap(k)"><SideIcon :n="ICONS[k]" /><span>{{ t("tab_" + k) }}</span></button>
     </div>
+    <slot />
   </nav>
 </template>

@@ -23,7 +23,7 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", away));
   <p v-if="!chats.list.length" class="quiet">{{ t("noChats") }}</p>
   <p v-else-if="!shown.length" class="quiet" role="status">{{ t("noMatch") }}</p>
   <section v-for="g in groups" :key="g.key" class="chatlist">
-    <h2>{{ t(g.key) }}</h2>
+    <h3>{{ t(g.key) }}</h3>
     <ul>
       <li v-for="c in g.chats" :key="c.id" class="chatrow" @keydown.esc.stop="esc(c.id)">
         <button type="button" class="chatname" @click="emit('open', c.id)">{{ c.title || t("newChat") }}<small v-if="projectOf(c)">{{ projectOf(c) }}</small></button>

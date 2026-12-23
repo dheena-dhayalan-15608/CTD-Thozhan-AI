@@ -1,6 +1,7 @@
 <script setup>
 /* One message. Amen's text is Markdown and is drawn again as it arrives, at most once per frame. */
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import Face from "./Face.vue";
 import Ic from "./Ic.vue";
 import Thinking from "./Thinking.vue";
 import { render, PANEL_LINES } from "../lib/markdown.js";
@@ -8,7 +9,6 @@ import { useChats } from "../stores/chats.js";
 import { useSettings } from "../stores/settings.js";
 import { partName } from "../lib/part.js";
 import { clock } from "../lib/when.js";
-import { account } from "../account.js";
 import { t } from "../i18n.js";
 const props = defineProps({ m: { type: Object, required: true }, index: { type: Number, required: true }, last: Boolean, mode: { type: String, default: "answer" }, memory: Boolean });
 const emit = defineEmits(["code", "lesson", "autocode", "signin", "report", "file", "remember"]);
@@ -60,7 +60,7 @@ function saveEdit() { if (!draft.value.trim()) return; editing.value = false; ch
 </script>
 <template>
   <article v-if="m.role === 'user'" class="msg mine">
-    <header class="by"><h3>{{ t("you") }}</h3><time v-if="time" :datetime="time.iso">{{ time.text }}</time><span class="face" aria-hidden="true"><template v-if="account.user">{{ (account.user.name || account.user.email || "?").slice(0, 1).toUpperCase() }}</template><Ic v-else n="user" /></span></header>
+    <header class="by"><h3>{{ t("you") }}</h3><time v-if="time" :datetime="time.iso">{{ time.text }}</time><Face /></header>
     <form v-if="editing" class="editbox" @submit.prevent="saveEdit" @keydown.esc="editing = false">
       <textarea ref="box" v-model="draft" rows="4" maxlength="8000" :aria-label="t('edit')" />
       <div><button type="button" class="btn quiet small" @click="editing = false">{{ t("cancel") }}</button><button class="btn small" :disabled="!draft.trim()">{{ t("save") }}</button></div>

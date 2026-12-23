@@ -1,16 +1,18 @@
 "use strict";
 /* Saved chats for signed-in learners, in the Data Store table AmenChats.
    A chat is saved as JSON text cut into pieces, one per row, because a Text column holds 10,000 characters.
-   Data Store has no transactions, so each save writes a complete new copy (its own `rev`) and only then
-   removes the old one. A save that breaks halfway leaves the older complete copy, and loading picks the
-   newest complete one. */
+   Data Store has no transactions, so each save writes a complete new copy (its own `rev`), and loading picks the newest
+   complete one: a save that breaks halfway leaves the copy before it. The free plan has only 1,000 deletes and 1,000
+   updates a month for all projects together, so older copies are cleared a few at a time, in one call, and not at every
+   save. Deleting a chat removes every copy of it. */
 const { Refusal } = require("./validate");
 
 const PIECE = 9000;
 const MAX_CHATS = 200;
-/* The projects and the memory notes are each kept as one more saved text beside the chats. No chat can have these ids:
+const COPIES = 5, ROWS = 60;      // older copies, and rows of one chat, before they are cleared. A query sees 300 rows at most
+/* The projects, the memory notes and the profile picture are each kept as one more saved text beside the chats. No chat can have these ids:
    validate.js allows no "_". */
-const PROJECTS = "_projects", MEMORY = "_memory";
+const PROJECTS = "_projects", MEMORY = "_memory", PROFILE = "_profile";
 
 /* Data Store turns emoji and other 4-byte characters into "?", so they are written as \u escapes. */
 const encode = chat => JSON.stringify(chat).replace(/[\u{10000}-\u{10FFFF}]/gu, c => "\\u" + c.charCodeAt(0).toString(16) + "\\u" + c.charCodeAt(1).toString(16));
@@ -55,7 +57,7 @@ function createChats(rows) {
       for (let i = 0; i < text.length; i += PIECE) pieces.push(text.slice(i, i + PIECE));
       const stale = old.map(r => r.ROWID);
       await rows.insert(pieces.map((body, part) => ({ owner, chat_id: chat.id, title: plainTitle(chat.title), rev: chat.updated, part, parts: pieces.length, body })));
-      if (stale.length) await rows.remove(stale);
+      if (stale.length && (new Set(old.map(r => Number(r.rev))).size >= COPIES || stale.length + pieces.length > ROWS)) await rows.remove(stale);
       return { saved: true };
     },
     async projects(owner) {
@@ -74,11 +76,25 @@ function createChats(rows) {
       const r = await this.save(owner, { id: MEMORY, title: "Memory", ...doc });
       return r.saved ? r : { saved: false, doc: await this.memory(owner) };
     },
+    /** The name of the chosen picture, or "". The learner's name is in Catalyst's own list of users. */
+    async avatar(owner) { const got = newestComplete(await rows.chat(owner, PROFILE)); return (got && got.chat.avatar) || ""; },
+    async saveAvatar(owner, avatar) { await this.save(owner, { id: PROFILE, title: "Profile", avatar, updated: Date.now() }); },
+    /** How much of the learner's is in the Data Store at this moment, counted from the table itself. */
+    async counts(owner) {
+      const [list, projects, memory, avatar] = await Promise.all([this.list(owner), this.projects(owner), this.memory(owner), this.avatar(owner)]);
+      return { chats: list.length, projects: projects ? projects.projects.length : 0, notes: memory ? memory.notes.length : 0, avatar };
+    },
     async remove(owner, id) {
       const ids = (await rows.chat(owner, id)).map(r => r.ROWID);
       if (ids.length) await rows.remove(ids);
     },
+    /** "Delete all my chats" empties the learner's rows. The picture is not a chat, so it is put back. */
     async removeAll(owner) {
+      const avatar = await this.avatar(owner);
+      await this.empty(owner);
+      if (avatar) await this.saveAvatar(owner, avatar);
+    },
+    async empty(owner) {
       for (let i = 0; i < 100; i++) {
         const ids = (await rows.page(owner)).map(r => r.ROWID);
         if (!ids.length) return;

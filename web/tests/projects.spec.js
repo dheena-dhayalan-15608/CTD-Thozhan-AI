@@ -70,7 +70,9 @@ test("a signed-in learner finds projects on another device", async ({ page, brow
   const saved = page.waitForResponse(r => r.url().endsWith("/projects") && r.request().method() === "PUT" && Object.keys(r.request().postDataJSON().chats).length === 1);
   await ask(page, "what is force");
   await idle(page);
-  await saved;
+  const chat = page.waitForResponse(r => /\/chats\//.test(r.url()) && r.request().method() === "PUT" && r.ok());
+  await tab(page, "Settings");      // sends at once what is still to be saved
+  await Promise.all([chat, saved]);
   const other = await (await browser.newContext()).newPage();
   await other.addInitScript(() => localStorage.setItem("thozhan-age", "adult"));
   await other.route(/^https:\/\//, r => r.abort());
