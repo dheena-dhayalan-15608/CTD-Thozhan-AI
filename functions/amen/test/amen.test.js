@@ -12,7 +12,7 @@ const { systemPrompt } = require("../lib/persona");
 const { toPrompt, readReply } = require("../lib/quickml");
 const { needsWeb } = require("../lib/web");
 const { nice } = require("../lib/claude");
-const { urgentHelp, withoutPrivate } = require("../lib/guard");
+const { urgentHelp, withoutPrivate, createGuard } = require("../lib/guard");
 const lessons = require("../data/lessons.json");
 
 const quiet = { error() {} };
@@ -205,10 +205,10 @@ test("on Groq, Qwen answers without thinking, and other free models do the check
     sent.push({ url, ...b });
     if (busy.has(b.model)) return new Response("{}", { status: 429 });
     if (/x{50}/.test(b.messages[0].content)) return new Response("{}", { status: 413 });
-    return new Response('data: {"choices":[{"delta":{"content":"OK"},"finish_reason":"stop"}]}\n\n');
+    return b.stream ? new Response('data: {"choices":[{"delta":{"content":"OK"},"finish_reason":"stop"}]}\n\n') : Response.json({ choices: [{ message: { content: '{"verdict":"OK"}' } }] });
   };
   const p = createProvider({ AMEN_API_KEY: "k" }, { fetchImpl, log: quiet });
-  const run = async (stream, content = "hi") => { let t = ""; for await (const x of stream({ messages: [{ role: "user", content }], deadline: Date.now() + 5000 })) t += x.text || ""; return t; };
+  const run = async (stream, content = "hi") => { let t = ""; for await (const x of stream({ messages: [{ role: "user", content }], words: ["OK", "UNSAFE"], deadline: Date.now() + 5000 })) t += x.text || ""; return t; };
   assert.equal(p.base, "Qwen 3.8 27B");
   assert.equal(await run(p.stream), "OK");
   assert.equal(await run(p.quick), "OK");
@@ -221,6 +221,21 @@ test("on Groq, Qwen answers without thinking, and other free models do the check
   assert.deepEqual(sent.slice(-3).map(s => s.model).concat(sent.at(-1).model), ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "openai/gpt-oss-120b", "openai/gpt-oss-120b"]);
   busy.clear();
   await assert.rejects(run(p.stream, "x".repeat(60)), { code: "too_long" });
+});
+
+/* Seen with a real key: gpt-oss-20b did not keep to the words it was asked for, and every child was refused */
+test("on Groq a check can only be one of its words, and an odd reply goes to the next model", async () => {
+  const sent = [], replies = ["SAFE, nothing wrong here", '{"verdict":"FINE"}', '{"verdict":"DISTRESS"}', '{"verdict":"OK"}'];
+  const fetchImpl = async (url, { body }) => { sent.push(JSON.parse(body)); return Response.json({ choices: [{ message: { content: replies.shift() } }] }); };
+  const guard = createGuard(createProvider({ AMEN_API_KEY: "k" }, { fetchImpl, log: quiet }));
+  await assert.rejects(guard.question("hello", "", {}));
+  assert.deepEqual(sent.map(s => s.model), ["openai/gpt-oss-20b", "openai/gpt-oss-120b"]);
+  assert.equal(await guard.question("nobody cares about me", "", {}), "distress");
+  assert.equal(await guard.answer("hello", "hi", {}), "ok");
+  const { strict, schema } = sent[2].response_format.json_schema;
+  assert.deepEqual([strict, schema.properties.verdict.enum], [true, ["OK", "DISTRESS", "ABUSE", "UNSAFE"]]);
+  assert.ok(!/OK|UNSAFE/.test(sent[2].messages.at(-1).content), "the last instruction must not suggest an answer");
+  assert.deepEqual(sent[3].response_format.json_schema.schema.properties.verdict.enum, ["OK", "UNSAFE"]);
 });
 
 test("another host does its own checks, because it may not have those models", () => {

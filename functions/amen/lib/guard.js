@@ -46,9 +46,10 @@ function createGuard(provider, { timeout = 4000 } = {}) {
   async function word(system, content, allowed, { signal, ask }) {
     let text = "";
     const stream = provider.quick || provider.stream;
-    for await (const p of stream({ messages: [{ role: "system", content: system }, { role: "user", content }], signal, deadline: Date.now() + timeout, ask })) text += p.text || "";
+    for await (const p of stream({ messages: [{ role: "system", content: system }, { role: "user", content }], signal, deadline: Date.now() + timeout, ask, words: allowed })) text += p.text || "";
     const found = new RegExp(`\\b(${allowed.join("|")})\\b`).exec(text.toUpperCase());
-    if (!found) throw new Error("The check gave no clear answer.");
+    /* the first word only: the rest could repeat what a learner wrote, and that does not belong in a log */
+    if (!found) throw new Error(`The check gave no clear answer: ${text.length} characters, starting "${text.trim().split(/\s+/)[0].slice(0, 20)}".`);
     return found[1].toLowerCase();
   }
   return {

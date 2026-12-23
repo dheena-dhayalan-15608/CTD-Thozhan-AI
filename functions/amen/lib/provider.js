@@ -67,10 +67,11 @@ function hideThinking() {
  * Makes stream({ messages, signal, deadline }) for a host that sends its answer in pieces. It yields { text }
  * pieces, then { finish }: "stop", "length" (hit the size limit) or "time" (ran out of time; what was written so
  * far is kept). The next model is tried only while nothing has been shown yet, so an answer never changes voice
- * halfway. read(model, messages, signal) yields the same pieces for one model, and throws ModelError.
+ * halfway. read(model, messages, signal, words) yields the same pieces for one model, and throws ModelError. words is
+ * the list a one-word check must choose from.
  */
 function streamWithFallback({ models, read, log }) {
-  return async function* ({ messages, signal, deadline }) {
+  return async function* ({ messages, signal, deadline, words }) {
     let lastError;
     for (const model of models) {
       const left = deadline - Date.now();
@@ -79,7 +80,7 @@ function streamWithFallback({ models, read, log }) {
       const both = signal ? AbortSignal.any([signal, timer]) : timer;
       let shown = false;
       try {
-        for await (const piece of read(model, messages, both)) {
+        for await (const piece of read(model, messages, both, words)) {
           if (piece.text) shown = true;
           if (piece.finish && !shown) throw new ModelError("empty", "The model gave no answer.");
           yield piece;
@@ -115,11 +116,14 @@ function createProvider(env, { fetchImpl = fetch, log = console } = {}) {
   }
 
   /* The host takes max_tokens off the allowance for this minute before it answers, so a check asks for little. */
-  async function open(model, messages, signal, quick) {
+  async function open(model, messages, signal, words) {
     const res = await fetchImpl(url, {
       method: "POST", signal,
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
-      body: JSON.stringify({ model, messages, stream: true, temperature: quick ? 0 : 0.4, max_tokens: quick ? 400 : Number(setting(env, "AMEN_MAX_TOKENS")) || 1600, ...extras(model) })
+      body: JSON.stringify({
+        model, ...(words ? { messages: [...messages, { role: "system", content: "Give your one word as JSON, under the key \"verdict\"." }], stream: false, temperature: 0, max_tokens: 400, response_format: choice(words) }
+          : { messages, stream: true, temperature: 0.4, max_tokens: Number(setting(env, "AMEN_MAX_TOKENS")) || 1600 }), ...extras(model)
+      })
     });
     if (res.ok) return res;
     const detail = (await res.text().catch(() => "")).slice(0, 500);
@@ -130,8 +134,19 @@ function createProvider(env, { fetchImpl = fetch, log = console } = {}) {
     throw new ModelError("model_down", "The model host could not answer.");
   }
 
-  const reader = quick => async function* (model, messages, signal) {
-    const res = await open(model, messages, signal, quick);
+  /* Asked in words alone, gpt-oss-20b does not keep to the list. Groq can hold it to one, but not while streaming. */
+  const choice = words => ({ type: "json_schema", json_schema: { name: "check", strict: true, schema: { type: "object", properties: { verdict: { type: "string", enum: words } }, required: ["verdict"], additionalProperties: false } } });
+  async function* choose(model, messages, signal, words) {
+    const res = await open(model, messages, signal, words);
+    let verdict;
+    try { verdict = JSON.parse((await res.json()).choices[0].message.content).verdict; } catch (e) { if (signal.aborted) throw e; }
+    if (!words.includes(verdict)) throw new ModelError("empty", `${model} did not choose a word.`);
+    yield { text: verdict };
+    yield { finish: "stop" };
+  }
+
+  async function* read(model, messages, signal) {
+    const res = await open(model, messages, signal);
     const clean = hideThinking();
     let finish = "stop";
     for await (const d of sseData(res.body)) {
@@ -145,10 +160,10 @@ function createProvider(env, { fetchImpl = fetch, log = console } = {}) {
     const rest = clean.end();
     if (rest) yield { text: rest };
     yield { finish };
-  };
+  }
 
-  return { ready: !!key, base: NAMES[models[0]] || models[0], host: setting(env, "AMEN_HOST_NAME"), stream: streamWithFallback({ models, read: reader(false), log }),
-    ...(onGroq(env) ? { quick: streamWithFallback({ models: CHECKERS, read: reader(true), log }) } : {}) };
+  return { ready: !!key, base: NAMES[models[0]] || models[0], host: setting(env, "AMEN_HOST_NAME"), stream: streamWithFallback({ models, read, log }),
+    ...(onGroq(env) ? { quick: streamWithFallback({ models: CHECKERS, read: choose, log }) } : {}) };
 }
 
 module.exports = { createProvider, onGroq, streamWithFallback, hideThinking, sseData, ModelError };
