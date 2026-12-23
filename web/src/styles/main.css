@@ -127,26 +127,34 @@ button:disabled{cursor:default;opacity:.45}
 .toend:hover{background:var(--surface)}
 
 .composer{position:relative}
-.cbox{background:var(--raised);border:1.5px solid var(--line-strong);border-radius:22px;padding:.35rem .5rem .5rem;box-shadow:var(--shadow)}
+/* The shape is a palm leaf, two opposite corners round and two nearly square. The bar at the foot of a phone has it too. */
+:root{--leaf:1.8rem .8rem 1.8rem .8rem}
+.cbox{position:relative;background:var(--raised);border:1.5px solid var(--line-strong);border-radius:var(--leaf);padding:.4rem;box-shadow:var(--shadow)}
 .cbox:focus-within{border-color:var(--accent)}
-.cbox textarea{display:block;width:100%;min-height:3rem;max-height:40dvh;resize:none;border:0;outline:none;background:none;padding:.7rem .7rem .4rem;line-height:1.5}
+.cbox textarea{display:block;flex:1;min-width:0;min-height:2.75rem;max-height:40dvh;resize:none;appearance:none;border:0;border-radius:0;outline:none;background:none;color:var(--ink);padding:.6rem .35rem .5rem;line-height:1.5}
 .cbox textarea::placeholder{color:var(--muted);opacity:1}
-.cbar{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
-.modewrap{position:relative;min-width:0}
-.modebtn{display:flex;align-items:center;white-space:nowrap;gap:.25rem;min-height:2.5rem;padding:0 .55rem 0 .8rem;border-radius:999px;font:500 1rem var(--display);color:var(--muted)}
-.modebtn:hover,.modebtn[aria-expanded="true"]{background:var(--accent-soft);color:var(--ink)}
-.modebtn .ic{width:1.05rem;height:1.05rem}
-.webbtn{gap:.4rem;padding:0 .8rem;margin-right:auto;flex:none}.modewrap:has(+.webbtn){margin-right:0!important}
-.webbtn[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
-.modemenu{position:absolute;left:0;bottom:calc(100% + .4rem);z-index:6;width:min(20rem,calc(100vw - 3rem));padding:.4rem;overflow-y:auto;border-radius:18px;background:var(--raised);border:1px solid var(--line);box-shadow:var(--shadow)}
-.modemenu button{display:flex;align-items:center;justify-content:space-between;gap:.6rem;width:100%;padding:.5rem .8rem;border-radius:12px}
-.modemenu button:hover,.modemenu button:focus-visible{background:var(--accent-soft)}
-.modemenu b,.modemenu small{display:block}
+.cbar{display:flex;align-items:flex-end;gap:.35rem}
+.plusbtn{display:grid;place-items:center;width:2.75rem;height:2.75rem;border-radius:50%;background:var(--surface);flex:none}
+.plusbtn .ic{width:1.35rem;height:1.35rem;transition:transform .15s ease}.plusbtn:hover,.plusbtn[aria-expanded="true"]{background:var(--accent-soft)}.plusbtn[aria-expanded="true"] .ic{transform:rotate(45deg)}
+.plusmenu{position:absolute;left:0;bottom:calc(100% + .4rem);z-index:6;width:min(20rem,calc(100vw - 3rem));padding:.4rem;overflow-y:auto;border-radius:18px;background:var(--raised);border:1px solid var(--line);box-shadow:var(--shadow)}
+.plusmenu button{display:flex;align-items:center;justify-content:space-between;gap:.6rem;width:100%;padding:.5rem .8rem;border-radius:12px}
+.plusmenu button:hover,.plusmenu button:focus-visible{background:var(--accent-soft)}
+.plusmenu b,.plusmenu small{display:block}
 /* on a small phone the five names fit without their notes */
-@media (max-width:640px) and (max-height:800px),(max-height:560px){.modemenu small{display:none}.modemenu button{min-height:2.75rem}}
-.modemenu small{color:var(--muted);font-size:.88rem;line-height:1.35}
-.modemenu .ic{color:var(--accent)}
-.sendbtn{display:grid;place-items:center;width:2.75rem;height:2.75rem;border-radius:50%;background:var(--accent);color:var(--accent-ink);flex:none}
+@media (max-width:640px) and (max-height:800px),(max-height:560px){.plusmenu small{display:none}.plusmenu button{min-height:2.75rem}}
+.plusmenu small{color:var(--muted);font-size:.88rem;line-height:1.35}
+.plusmenu .ic{color:var(--accent)}
+.plusmenu.over{bottom:3.6rem}
+.plusmenu>div+div{margin-top:.3rem;padding-top:.1rem;border-top:1px solid var(--line)}
+.plusmenu .more{position:sticky;bottom:-.4rem;display:grid;place-items:center;height:2.2rem;margin:-2.2rem 0 -.4rem;pointer-events:none;background:linear-gradient(transparent,var(--raised) 65%)}
+/* with the room for it, the ways to help and the skills stand side by side */
+@container (min-width:38rem){
+  .plusmenu.sides{display:grid;grid-template-columns:1fr 1fr;gap:0 .4rem;width:38rem}
+  .plusmenu.sides .menutop,.plusmenu.sides .more{grid-column:1/-1}.plusmenu.sides .menutop{display:grid;grid-template-columns:1fr 1fr;gap:0 .4rem;margin:0}
+  .plusmenu.sides .menutop~div{margin-top:.3rem}.plusmenu.sides>div:not(.menutop)+div{border-left:1px solid var(--line);padding-left:.4rem}
+}
+@media (max-height:820px){.plusmenu>div:not(.menutop) small{display:none}.plusmenu>div:not(.menutop) button{min-height:2.75rem}}
+.sendbtn{display:grid;place-items:center;width:3rem;height:2.75rem;border-radius:1.4rem .55rem 1.4rem .55rem;background:var(--accent);color:var(--accent-ink);flex:none}
 .sendbtn:hover:not(:disabled){filter:brightness(1.08)}
 .sendbtn .ic{stroke-width:2.2}
 .cnote{text-align:center;font-size:.86rem;color:var(--muted);padding:.4rem .5rem 0}
@@ -254,12 +262,8 @@ button:disabled{cursor:default;opacity:.45}
   .thread{padding-inline:.3rem}.dock{padding-inline:.7rem}
   .panel{width:100vw;border-left:0}
 }
-/* no room for the words beside a long mode name: the globe alone, with its name still read out */
 @media (max-width:860px){.side::before{display:block}}
 .composer{container-type:inline-size}
-@container (max-width:32rem){.webbtn{width:2.5rem;padding:0;justify-content:center}.webbtn span{display:none}.webbtn .ic{width:1.25rem;height:1.25rem}}
-/* on a phone both lists open from the edge of the box, so that they fit */
-@media (max-width:560px){.cbar{position:relative}.modewrap{position:static}}
 @media (max-height:640px){.welcome img{display:none}.lede{margin-bottom:1rem}}
 
 /* dialogs */
@@ -297,11 +301,9 @@ button.filechip:hover{border-color:var(--accent);background:var(--accent-soft)}
 .chipx .ic{width:1rem;height:1rem}
 .trouble{padding:.35rem .7rem 0;font-size:.92rem;line-height:1.4}
 .cbox.dragging{border-style:dashed;border-color:var(--accent);background:var(--surface)}
-.plus{margin-right:-.3rem}.plusbtn{width:2.5rem;padding:0;justify-content:center}.plusbtn .ic{width:1.35rem;height:1.35rem}
-.cbar .modewrap:not(.plus){margin-right:auto}
-.modemenu .needs{padding:.5rem .8rem .4rem;font-size:.92rem;line-height:1.4;color:var(--muted)}
-.modemenu h3{display:flex;align-items:center;gap:.5rem;padding:.7rem .8rem .3rem;font:700 .9rem var(--body);color:var(--muted)}
-.modemenu .attach{justify-content:flex-start;gap:.8rem}.modemenu .attach+h3{margin-top:.35rem;border-top:1px solid var(--line)}
+.plusmenu .needs{padding:.5rem .8rem .4rem;font-size:.92rem;line-height:1.4;color:var(--muted)}
+.plusmenu h3{display:flex;align-items:center;gap:.5rem;padding:.7rem .8rem .3rem;font:700 .9rem var(--body);color:var(--muted)}
+.plusmenu .attach{justify-content:flex-start;gap:.8rem}
 .filetext{white-space:pre-wrap;overflow-wrap:anywhere}
 .modal .tick{display:flex;gap:.7rem;align-items:center}.modal>.modal-in>.tick input{margin-top:0}
 .notes{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
@@ -336,6 +338,37 @@ button.filechip:hover{border-color:var(--accent);background:var(--accent-soft)}
   .settabs{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:0 0 .6rem}.settabs button{flex:none}
   .two{grid-template-columns:minmax(0,1fr)}
 }
+
+/* the parts of the main column: the chat, or on a phone one of the pages in the bar */
+.talk{flex:1;min-height:0;display:flex;flex-direction:column}
+.page{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:.9rem;padding:1.1rem 1.1rem 2rem}
+.page>*{flex:none;margin:0}.page>.btn{align-self:flex-start}
+.projectcard{border:1px solid var(--line-strong);border-radius:var(--leaf);background:var(--surface);padding:.5rem .7rem .6rem 1rem}
+.projectcard header{display:flex;align-items:center;gap:.6rem}.projectcard h3{flex:1;min-width:0;font-size:1.08rem;overflow-wrap:anywhere}
+.projectcard .iconbtn{color:var(--muted)}.projectcard header .si{width:1.5rem;height:1.5rem}
+.projectchat{display:flex;align-items:center;gap:.5rem;width:100%;min-height:2.75rem;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.projectchat.add{color:var(--accent);font-weight:600}
+.looks{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.looks button{display:flex;align-items:center;justify-content:space-between;gap:1rem;width:100%;min-height:3.1rem;border-bottom:1px solid var(--line)}
+.looks i{position:relative;width:2.8rem;height:1.6rem;border-radius:1rem .45rem 1rem .45rem;border:1.5px solid var(--line-strong);background:var(--surface);flex:none}
+.looks i::after{content:"";position:absolute;top:.18rem;left:.2rem;width:1.05rem;height:1.05rem;border-radius:.6rem .25rem .6rem .25rem;background:var(--muted);transition:transform .15s ease}
+.looks [aria-checked="true"] i{background:var(--accent);border-color:var(--accent)}.looks [aria-checked="true"] i::after{transform:translateX(1.15rem);background:var(--accent-ink)}
+/* the bar at the foot of a phone */
+.tabbar{display:flex;gap:.6rem;padding:.4rem .7rem calc(.6rem + env(safe-area-inset-bottom,0px))}
+.tabrow{position:relative;flex:1;min-width:0;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));border:1px solid var(--line-strong);border-radius:var(--leaf);background:var(--surface);box-shadow:var(--shadow);touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.tabrow button,.tabme{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1rem;min-width:0;height:3.7rem;color:var(--muted);font:600 .76rem/1.25 var(--display);text-align:center}
+.tabrow button span,.tabme>span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root:lang(ta) .tabbar button{font-size:.72rem;letter-spacing:-.01em}
+.tabrow .ic{width:1.5rem;height:1.5rem}.tabrow .on,.tabme.on{color:var(--ink)}
+.tabrow [aria-current]{cursor:grab;touch-action:none}.tabrow.dragging,.tabrow.dragging button{cursor:grabbing}
+.leaf{position:absolute;top:0;bottom:0;left:0;width:calc(100%/var(--n));transition:transform .28s cubic-bezier(.3,1.2,.5,1);pointer-events:none}
+.leaf::before{content:"";position:absolute;inset:.3rem;border-radius:1.5rem .55rem 1.5rem .55rem;background:var(--raised);border:1.5px solid var(--accent)}
+.tabrow.dragging .leaf{transition:none}.tabrow.dragging .leaf::before{background:var(--accent-soft)}
+.tabme{width:4.4rem;flex:none;padding:0 .2rem;border:1px solid var(--line-strong);border-radius:.8rem 1.8rem .8rem 1.8rem;background:var(--surface);box-shadow:var(--shadow)}
+.tabme.on{border-color:var(--accent);background:var(--raised)}.tabme .face{margin:0;width:1.6rem;height:1.6rem;font-size:.9rem}
+.app:has(.tabbar) .dock,.app:has(.tabbar) .welcome{padding-bottom:.2rem}
+@media (max-width:640px){.skillset.owner small{display:none}}
+@media (max-height:480px){.tabrow button,.tabme{height:2.6rem}.tabrow button span,.tabme>span:last-child{display:none}}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
 @media print{.side,.dock,.topbar,.panel,.acts{display:none!important}body,.scroller{overflow:visible}.app,html,body,#app{height:auto;display:block}}

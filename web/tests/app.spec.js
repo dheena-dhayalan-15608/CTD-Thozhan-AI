@@ -76,7 +76,7 @@ test("maths is drawn, and money is left alone", async ({ page }) => {
 
 test("a quiz can be answered by tapping", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /Just answer/ }).click();
+  await page.getByRole("button", { name: "Ways to help, files and skills" }).click();
   await page.getByRole("menuitemradio", { name: /Quiz me/ }).click();
   await ask(page, "quiz on memory");
   await idle(page);
@@ -85,23 +85,19 @@ test("a quiz can be answered by tapping", async ({ page }) => {
   await idle(page);
 });
 
-test("every way of helping can be reached on a small phone", async ({ page }) => {
+test("every way of helping, and every skill, can be reached on a small phone", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.addInitScript(() => localStorage.setItem("eaas-lang", "ta"));
   await page.goto("/");
-  await page.getByRole("button", { name: /Amen எப்படி உதவ/ }).click();
+  await page.getByRole("button", { name: "உதவும் வழிகள், கோப்புகள், திறன்கள்" }).click();
   const items = page.getByRole("menuitemradio");
-  await expect(items).toHaveCount(5);
-  const bar = await page.locator(".topbar").boundingBox(), first = await items.first().boundingBox();
-  expect(first.y).toBeGreaterThanOrEqual(bar.y + bar.height);
-  for (let i = 0; i < 5; i++) await expect(items.nth(i)).toBeInViewport({ ratio: 0.99 });
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "கோப்புகளும் திறன்களும்" }).click();
-  const menu = await page.locator(".modemenu").boundingBox();
+  await expect(items).toHaveCount(11);
+  const bar = await page.locator(".topbar").boundingBox(), menu = await page.locator(".plusmenu").boundingBox();
   expect(menu.y).toBeGreaterThanOrEqual(bar.y + bar.height);
-  expect(menu.x + menu.width).toBeLessThanOrEqual(page.viewportSize().width);
-  await page.getByRole("menuitemradio").last().scrollIntoViewIfNeeded();
-  await expect(page.getByRole("menuitemradio").last()).toBeInViewport({ ratio: 0.99 });
+  expect(menu.x + menu.width).toBeLessThanOrEqual(360);
+  const lefts = await page.locator(".plusmenu button").evaluateAll(all => all.map(b => Math.round(b.getBoundingClientRect().left)));
+  expect(new Set(lefts).size).toBe(1);
+  for (let i = 0; i < 11; i++) { await items.nth(i).scrollIntoViewIfNeeded(); await expect(items.nth(i)).toBeInViewport({ ratio: 0.98 }); }
 });
 
 test("an answer cut off by the size limit is finished by itself", async ({ page }) => {
@@ -115,7 +111,7 @@ test("while Amen thinks, the line fits the mode, changes if it takes long, and g
   let release;
   await page.route("**/server/amen/chat", async r => { await new Promise(ok => { release = ok; }); await r.continue(); });
   await page.goto("/");
-  await page.getByRole("button", { name: /Just answer/ }).click();
+  await page.getByRole("button", { name: "Ways to help, files and skills" }).click();
   await page.getByRole("menuitemradio", { name: /Quiz me/ }).click();
   await ask(page, "quiz me on files");
   const line = page.locator(".thinking");
@@ -203,11 +199,10 @@ test("Tamil, on a phone, with nothing wider than the screen", async ({ page }) =
   await expect(page.locator(".welcome h2")).toHaveText("வணக்கம்");
   const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(".welcome,.scroller,.side")].every(e => e.scrollWidth <= e.clientWidth + 1));
   expect(await fits()).toBe(true);
-  await page.getByRole("button", { name: /Amen எப்படி உதவ/ }).click();
+  await page.getByRole("button", { name: "உதவும் வழிகள், கோப்புகள், திறன்கள்" }).click();
   await page.getByRole("menuitemradio").nth(2).click();
-  expect(await page.locator(".cbar button").evaluateAll(all => all.every(b => b.scrollWidth <= b.clientWidth + 1))).toBe(true);
-  await page.getByRole("button", { name: "இணையத்தில் தேடு" }).click();
-  await page.getByRole("button", { name: "இணையத்தில் தேடு" }).click();
+  await expect(page.locator(".modechip")).toBeVisible();
+  expect(await fits()).toBe(true);
   await ask(page, "show a table");
   await page.locator(".sendbtn").click().catch(() => {});
   await idle(page);
@@ -232,12 +227,13 @@ test("Search the web makes Amen search for any question, and a new chat turns it
   await ask(page, "plain words");
   await idle(page);
   await expect(page.locator(".sources a")).toHaveCount(0);
-  await page.getByRole("button", { name: "Search the web" }).click();
+  await page.getByRole("button", { name: "Ways to help, files and skills" }).click();
+  await page.getByRole("menuitemcheckbox", { name: /Search the web/ }).click();
   await ask(page, "plain words again");
   await idle(page);
   await expect(page.locator(".sources a")).toHaveCount(2);
   await page.getByRole("button", { name: "New chat" }).first().click();
-  await expect(page.getByRole("button", { name: "Search the web" })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator(".composer .filechip")).toHaveCount(0);
 });
 
 test("About names Claude and its maker, not an open model", async ({ page }) => {

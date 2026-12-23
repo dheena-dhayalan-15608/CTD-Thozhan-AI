@@ -8,6 +8,11 @@ import AccountDialog from "./components/AccountDialog.vue";
 import SideIcon from "./components/SideIcon.vue";
 import Modal from "./components/Modal.vue";
 import AgeGate from "./components/AgeGate.vue";
+import TabBar from "./components/TabBar.vue";
+import ProjectsPage from "./components/ProjectsPage.vue";
+import SettingsPage from "./components/SettingsPage.vue";
+import MemoryPanel from "./components/MemoryPanel.vue";
+import SkillsPanel from "./components/SkillsPanel.vue";
 import SettingsDialog from "./components/SettingsDialog.vue";
 import ReportDialog from "./components/ReportDialog.vue";
 import Ic from "./components/Ic.vue";
@@ -32,16 +37,32 @@ function setSide(open) {
 }
 const onResize = () => { isSmall.value = small.matches; drawer.value = false; };
 
-/* the open chat is in the address (#chat-<id>), so Back and Reload work */
+/* On a phone, Projects, Memory, Skills and Settings are pages of their own, chosen in the bar at the foot. A wider screen
+   has them in the sidebar and in the Settings box. Accounts are for 18 and over, so under-18s have no bar: only the chat. */
+const PAGES = ["projects", "memory", "skills", "settings"];
+const view = ref("chat"), memoryDraft = ref("");
+const tabs = computed(() => ["chat", "projects", ...(health.value?.can?.memory ? ["memory"] : []), ...(health.value?.can?.skills ? ["skills"] : [])]);
+const barred = computed(() => isSmall.value && settings.age === "adult");
+const page = computed(() => (barred.value && account.user ? view.value : "chat"));
+function go(to) {
+  if (to !== "chat" && !account.user) return show({ kind: "account" });
+  memoryDraft.value = "";
+  view.value = to;
+}
+
+/* the open chat (#chat-<id>) or page (#memory) is in the address, so Back and Reload work */
 function fromAddress() {
+  const there = PAGES.find(p => location.hash === "#" + p);
+  if (there && account.user) { view.value = there; return; }
+  view.value = "chat";
   const id = /^#chat-([\w-]+)$/.exec(location.hash)?.[1];
   if (id && chats.list.some(c => c.id === id)) { if (id !== chats.currentId || !chat.value?.messages) chats.open(id); } else chats.startNew();
 }
-watch(() => chats.currentId, id => {
-  const want = id ? "#chat-" + id : "";
+watch([() => chats.currentId, page], ([id, shown], [before]) => {
+  const want = shown !== "chat" ? "#" + shown : id ? "#chat-" + id : "";
   if (account.ready && location.hash !== want) history.pushState(null, "", want || location.pathname + location.search);
-  panel.value = null;
-  nextTick(toEnd);
+  if (id !== before) panel.value = null;
+  if (shown === "chat") nextTick(toEnd);
 });
 
 async function check() {
@@ -76,14 +97,16 @@ function toEnd() { const s = scroller.value; if (s) { s.scrollTop = s.scrollHeig
 watch(() => messages.value[messages.value.length - 1]?.content, () => { if (atEnd.value) requestAnimationFrame(() => { if (atEnd.value) toEnd(); }); });
 watch(() => messages.value.length, () => nextTick(toEnd));
 
-function newChat(project) { chats.startNew(typeof project === "string" ? project : ""); drawer.value = false; nextTick(() => composer.value?.focus()); }
-function openChat(id) { chats.open(id); drawer.value = false; }
+function newChat(project) { view.value = "chat"; chats.startNew(typeof project === "string" ? project : ""); drawer.value = false; nextTick(() => composer.value?.focus()); }
+function openChat(id) { view.value = "chat"; chats.open(id); drawer.value = false; }
 
 let opener = null;
 function openPanel(p) { opener = document.activeElement; panel.value = p; if (!wide.matches) nextTick(() => document.querySelector(".panel [data-close]")?.focus()); }
 function closePanel() { panel.value = null; nextTick(() => opener?.isConnected && opener.focus()); }
 
-function show(d) { failed.value = false; nameDraft.value = d.title || ""; drawer.value = false; dialog.value = d; }
+function show(d) {
+  if (barred.value && account.user && ["account", "memory", "skills"].includes(d.kind)) { drawer.value = false; view.value = d.kind === "account" ? "settings" : d.kind; memoryDraft.value = d.draft || ""; return; }
+  failed.value = false; nameDraft.value = d.title || ""; drawer.value = false; dialog.value = d; }
 function saveName() {
   const { kind, id } = dialog.value;
   dialog.value = null;
@@ -101,13 +124,21 @@ function onEsc() { if (dialog.value) return; if (drawer.value) setSide(false); e
     <main class="main" :inert="isSmall && drawer">
       <header class="topbar">
         <button v-show="!sideOpen" ref="menuBtn" type="button" class="iconbtn" :aria-label="t('openMenu')" @click="setSide(true)"><Ic n="menu" /></button>
-        <h1>{{ chat ? chat.title : t("brand") }}</h1>
-        <button v-if="chat && !sideOpen" type="button" class="iconbtn" :aria-label="t('newChat')" :title="t('newChat')" @click="newChat()"><SideIcon n="chat" /></button>
+        <h1>{{ page !== "chat" ? t(page) : chat ? chat.title : t("brand") }}</h1>
+        <button v-if="(chat || page !== 'chat') && !sideOpen" type="button" class="iconbtn" :aria-label="t('newChat')" :title="t('newChat')" @click="newChat()"><SideIcon n="chat" /></button>
         <button type="button" :class="['iconbtn', 'doodlebtn', { on: settings.doodles }]" :aria-label="t('doodles')" :title="t('doodles')" :aria-pressed="settings.doodles" @click="settings.toggleDoodles()"><SideIcon n="kolam" /></button>
       </header>
       <div v-if="problem" class="banner" role="status">{{ t(problem) }} <button v-if="problem === 'unreachable'" type="button" class="linkbtn" @click="check">{{ t("retry") }}</button></div>
       <div v-if="chats.full" class="banner" role="alert">{{ t("storageFull") }}</div>
 
+      <div v-if="page !== 'chat'" class="page">
+        <ProjectsPage v-if="page === 'projects'" @new="newChat" @open="openChat" @dialog="show" />
+        <MemoryPanel v-else-if="page === 'memory'" :key="memoryDraft" :draft="memoryDraft" />
+        <SkillsPanel v-else-if="page === 'skills'" :listed="health?.can?.skills" @changed="check" />
+        <SettingsPage v-else @removeall="dialog = { kind: 'removeall' }" @about="show({ kind: 'about' })" />
+      </div>
+      <!-- kept while another page is open, so that a half-written question is still there afterwards -->
+      <div v-show="page === 'chat'" class="talk">
       <template v-if="chat">
         <div ref="scroller" class="scroller" tabindex="-1" @scroll.passive="onScroll">
           <div class="thread">
@@ -128,6 +159,8 @@ function onEsc() { if (dialog.value) return; if (drawer.value) setSide(false); e
           <Composer ref="composer" :web="adult && !!health?.web" :can="can" @signin="show({ kind: 'account' })" @file="f => openPanel({ kind: 'file', file: f })" />
         </div>
       </div>
+      </div>
+      <TabBar v-if="barred" :tabs="tabs" :now="page" @go="go" />
       <p class="sr" role="status">{{ chats.live ? t(messages[messages.length - 1]?.searching ? "searching" : "thinking") : "" }}</p>
     </main>
     <SidePanel v-if="panel" :panel="panel" :message="panel.kind === 'code' ? messages[panel.at] : null" @close="closePanel" />

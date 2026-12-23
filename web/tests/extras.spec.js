@@ -108,16 +108,17 @@ test("a file that cannot be read says why, and a file can be removed", async ({ 
 test("a skill is chosen from the plus menu, takes the place of the mode, and stays with the chat", async ({ page }) => {
   await signedIn(page, "skilluser");
   await page.goto("/");
-  await page.getByRole("button", { name: "Files and skills" }).click();
+  await page.getByRole("button", { name: "Ways to help, files and skills" }).click();
   await expect(page.getByRole("menuitem", { name: /Attach a file/ })).toBeFocused();
   await page.getByRole("menuitemradio", { name: /Exam practice/ }).click();
   await expect(page.locator(".skillchip")).toContainText("Exam practice");
   expect(await ask(page, "Light, class 10")).toMatchObject({ skill: "exam", mode: "answer" });
   await page.reload();
   await expect(page.locator(".skillchip")).toContainText("Exam practice");
-  await page.getByRole("button", { name: /How should Amen help/ }).click();
+  await page.getByRole("button", { name: "Ways to help, files and skills" }).click();
   await page.getByRole("menuitemradio", { name: /Quiz me/ }).click();
   await expect(page.locator(".skillchip")).toHaveCount(0);
+  await expect(page.locator(".modechip")).toContainText("Quiz me");
   const body = await ask(page, "go on");
   expect(body.mode).toBe("quiz");
   expect(body.skill).toBeUndefined();
@@ -183,9 +184,9 @@ test("a guest can chat at once; files, skills, memory and projects open the sign
   await page.goto("/");
   const signIn = page.locator(".modal"), shut = async () => { await expect(signIn).toBeVisible(); await page.keyboard.press("Escape"); await expect(signIn).toHaveCount(0); };
   for (const name of ["New project", "Memory"]) { await page.locator(".side").getByRole("button", { name, exact: true }).click(); await shut(); }
-  const plus = page.getByRole("button", { name: "Files and skills" });
+  const plus = page.getByRole("button", { name: "Ways to help, files and skills" });
   await plus.click();
-  await expect(page.locator(".modemenu")).toContainText("need a free account");
+  await expect(page.locator(".plusmenu")).toContainText("need a free account");
   await page.getByRole("menuitem", { name: /Attach a file/ }).click(); await shut();
   await plus.click();
   await page.getByRole("menuitemradio", { name: /Study plan/ }).click(); await shut();
@@ -205,7 +206,7 @@ test("under 18: only the chat is offered, because accounts are for adults", asyn
   await expect(page.getByRole("button", { name: /How should Amen help/ })).toBeVisible();
   const body = await ask(page, "what is force");
   expect(Object.keys(body).sort()).toEqual(["age", "lang", "messages", "mode", "web"]);
-  await expect(page.getByRole("button", { name: "Files and skills" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Ways to help, files and skills" })).toHaveCount(0);
   for (const name of ["Memory", "New project"]) await expect(page.locator(".side").getByRole("button", { name, exact: true })).toHaveCount(0);
 });
 
@@ -213,7 +214,7 @@ test("with an older Amen that has none of this, the page offers none of it", asy
   await page.route("**/server/amen/health", async r => { const d = await (await r.fetch()).json(); delete d.can; await r.fulfill({ json: d }); });
   await page.goto("/");
   await expect(page.getByRole("button", { name: /How should Amen help/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Files and skills" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Ways to help, files and skills" })).toHaveCount(0);
   await expect(page.locator(".side").getByRole("button", { name: "Memory" })).toHaveCount(0);
 });
 
@@ -230,7 +231,7 @@ test("a learner turns skills off for themselves, and cannot edit them", async ({
   await page.getByRole("checkbox", { name: /Study plan/ }).uncheck();
   expect((await saved).request().postDataJSON().off).toEqual(["plan"]);
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Files and skills" }).click();
+  await page.getByRole("button", { name: "Ways to help, files and skills" }).click();
   await expect(page.getByRole("menuitemradio", { name: /Revision notes/ })).toBeVisible();
   await expect(page.getByRole("menuitemradio", { name: /Study plan/ })).toHaveCount(0);
 });
@@ -266,7 +267,7 @@ test("the owner adds, edits, moves and deletes a skill for everyone", async ({ p
   await other.route("**/__catalyst/**", r => r.fulfill({ status: 404, body: "" }));
   await signedIn(other, "learner");
   await other.goto(page.url().split("#")[0]);
-  await other.getByRole("button", { name: "Files and skills" }).click();
+  await other.getByRole("button", { name: "Ways to help, files and skills" }).click();
   await other.getByRole("menuitemradio", { name: /Maths drill/ }).click();
   expect((await ask(other, "fractions")).skill).toBe("maths-drill");
 
@@ -279,17 +280,112 @@ test("the owner adds, edits, moves and deletes a skill for everyone", async ({ p
   await expect(page.getByRole("button", { name: "Restore the original skills" })).toHaveCount(0);
 });
 
-test("Settings fits a small phone, in Tamil, and its tabs work with the keyboard", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 700 });
+/* ---------- the bar on a phone ---------- */
+const phone = async (page, user, height = 740) => { await page.setViewportSize({ width: 360, height }); if (user) await signedIn(page, user); await page.goto("/"); };
+const current = page => page.locator(".tabbar [aria-current=page]");
+async function dragLeaf(page, dx, steps = 8) {
+  const b = await page.locator(".tabrow [aria-current=page]").boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y, { steps }); await page.mouse.up();
+  return b.width;
+}
+
+test("the bar: tap a tab, or drag the leaf to it", async ({ page }) => {
+  await phone(page, "bar1");
+  await expect(current(page)).toHaveText("Chat");
+  await box(page).fill("half a question");
+  await page.locator(".tabrow").getByRole("button", { name: "Memory" }).click();
+  await expect(current(page)).toHaveText("Memory");
+  await expect(page.locator(".page")).toContainText("Amen reads these notes");
+  await expect(box(page)).toBeHidden();
+  await page.locator(".tabrow").getByRole("button", { name: "Chat" }).click();
+  await expect(box(page)).toHaveValue("half a question");
+
+  const w = (await page.locator(".tabrow button").first().boundingBox()).width;
+  await dragLeaf(page, w); await expect(current(page)).toHaveText("Projects");
+  await dragLeaf(page, w * 0.4); await expect(current(page)).toHaveText("Memory");
+  await dragLeaf(page, w * 0.2); await expect(current(page)).toHaveText("Memory");
+  await dragLeaf(page, w * 5); await expect(current(page)).toHaveText("Skills");
+  await dragLeaf(page, -w * 3); await expect(current(page)).toHaveText("Chat");
+  /* a drag that starts on another tab is not a drag of the leaf */
+  const other = await page.locator(".tabrow button").nth(2).boundingBox();
+  await page.mouse.move(other.x + 9, other.y + 9); await page.mouse.down(); await page.mouse.move(other.x + 9 - w, other.y + 9, { steps: 5 }); await page.mouse.up();
+  await expect(current(page)).toHaveText("Chat");
+  /* and the next tap still works */
+  await page.locator(".tabrow").getByRole("button", { name: "Skills" }).click();
+  await expect(current(page)).toHaveText("Skills");
+  await page.goBack();
+  await expect(current(page)).toHaveText("Chat");
+});
+
+test("the leaf follows the finger, and marks the tab it would settle on", async ({ page }) => {
+  await phone(page, "bar2");
+  const leaf = page.locator(".leaf"), start = await leaf.boundingBox(), y = start.y + 20;
+  await page.mouse.move(start.x + 30, y); await page.mouse.down(); await page.mouse.move(start.x + 30 + 50, y, { steps: 5 });
+  expect(Math.abs((await leaf.boundingBox()).x - start.x - 50)).toBeLessThan(2);
+  await expect(page.locator(".tabrow .on")).toHaveText("Projects");
+  await page.mouse.move(start.x + 30, y, { steps: 5 }); await page.mouse.up();
+  await expect(current(page)).toHaveText("Chat");
+});
+
+test("phone pages: projects, notes and settings", async ({ page }) => {
+  await phone(page, "bar3");
+  await page.locator(".tabrow").getByRole("button", { name: "Projects" }).click();
+  await page.locator(".page").getByRole("button", { name: "New project" }).click();
+  await page.getByLabel("Project name").fill("Science");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(current(page)).toHaveText("Chat");
+  await expect(page.locator(".inwhich")).toContainText("Science");
+  await ask(page, "what is light");
+  await page.locator(".mine .acts").getByRole("button", { name: "Remember this" }).click({ force: true });
+  await expect(current(page)).toHaveText("Memory");
+  await expect(page.getByLabel("Add a note")).toHaveValue("what is light");
+  await page.locator(".tabrow").getByRole("button", { name: "Projects" }).click();
+  await page.locator(".projectcard").getByRole("button", { name: "what is light" }).click();
+  await expect(page.locator(".mine")).toContainText("what is light");
+  await page.locator(".tabme").click();
+  await expect(page.locator(".page")).toContainText("Signed in as Ravi");
+  const dark = page.getByRole("switch", { name: "Dark theme" }), was = await dark.getAttribute("aria-checked");
+  await dark.click();
+  await expect(dark).not.toHaveAttribute("aria-checked", was);
+  await page.reload();
+  await expect(page.locator(".tabme")).toHaveAttribute("aria-current", "page");
+});
+
+test("the bar for a guest opens the sign-in; under-18s and wide screens have no bar", async ({ page }) => {
+  await phone(page, "");
+  await dragLeaf(page, 70);
+  await expect(page.locator(".modal")).toContainText("Sign in");
+  await page.keyboard.press("Escape");
+  await expect(current(page)).toHaveText("Chat");
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await expect(page.locator(".tabbar")).toHaveCount(0);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await expect(page.locator(".tabbar")).toBeVisible();
+  await page.evaluate(() => localStorage.setItem("thozhan-age", "minor"));
+  await page.reload();
+  await expect(box(page)).toBeVisible();
+  await expect(page.locator(".tabbar")).toHaveCount(0);
+});
+
+test("in Tamil on the smallest phones nothing is wider than the screen or cut off", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("eaas-lang", "ta"));
-  await signedIn(page, "phone1");
+  await phone(page, "bar4", 600);
+  for (const n of [0, 1, 2, 3]) {
+    await page.locator(".tabrow button").nth(n).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(".page,.tabbar")].every(e => e.scrollWidth <= e.clientWidth + 1))).toBe(true);
+    const bar = await page.locator(".tabbar").boundingBox();
+    expect(bar.y + bar.height).toBeLessThanOrEqual(601);
+    expect(await page.locator(".tabbar button > span:last-child").evaluateAll(all => all.every(e => e.scrollWidth <= e.clientWidth + 1))).toBe(true);
+  }
+  await page.locator(".tabrow button").first().click();
+  expect(await box(page).evaluate(b => getComputedStyle(b).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+  expect((await page.locator(".cbox").boundingBox()).height).toBeLessThan(64);
+});
+
+test("Settings on a wide screen: its tabs work with the keyboard", async ({ page }) => {
+  await signedIn(page, "wide1");
   await page.goto("/");
-  await page.locator(".topbar .iconbtn").first().click();
   await page.locator(".who").click();
   await page.getByRole("tab").first().focus();
-  for (let i = 0; i < 2; i++) {
-    await page.keyboard.press("ArrowRight");
-    await expect(page.getByRole("tab").nth(i + 1)).toHaveAttribute("aria-selected", "true");
-    expect(await page.locator(".modal").evaluate(m => m.scrollWidth <= m.clientWidth + 1)).toBe(true);
-  }
+  for (let i = 0; i < 2; i++) { await page.keyboard.press("ArrowDown"); await expect(page.getByRole("tab").nth(i + 1)).toHaveAttribute("aria-selected", "true"); }
 });

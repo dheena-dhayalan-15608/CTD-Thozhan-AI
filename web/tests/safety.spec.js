@@ -23,7 +23,8 @@ test("the age question comes first, cannot be skipped, and is asked once", async
   await expect(gate).toBeVisible();
   await answerAge(page, "18 or over");
   await expect(gate).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Search the web" })).toBeVisible();
+  await page.getByRole("button", { name: "Ways to help, files and skills" }).click();
+  await expect(page.getByRole("menuitemcheckbox", { name: /Search the web/ })).toBeVisible();
   await page.reload();
   await expect(page.locator(".welcome")).toBeVisible();
   await expect(gate).toHaveCount(0);
@@ -32,7 +33,10 @@ test("the age question comes first, cannot be skipped, and is asked once", async
 test("under 18: no account, no web search, and the server is told", async ({ page }) => {
   await page.goto("/");
   await answerAge(page, "Under 18");
-  await expect(page.getByRole("button", { name: "Search the web" })).toHaveCount(0);
+  await page.getByRole("button", { name: "How should Amen help?" }).click();
+  await expect(page.getByRole("menuitemradio")).toHaveCount(5);
+  await expect(page.getByRole("menuitemcheckbox")).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await expect(page.locator(".who")).toContainText("My chats");
   await page.locator(".who").click();
   await expect(page.locator(".modal")).toContainText("only in this browser");
