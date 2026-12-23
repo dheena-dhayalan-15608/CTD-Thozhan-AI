@@ -1,6 +1,7 @@
 <script setup>
 /* CTD's own icons, in the two line colours and the spark of the CTD mark:
    chat - the mark's chat bubble; project - a palm-leaf manuscript (olai chuvadi), many leaves tied into one bundle;
+   memory - an oil lamp (agal vilakku) that is kept burning; skill - the pen that writes on palm leaf (ezhuthani);
    kolam - the drawings on the page. */
 defineProps({ n: { type: String, required: true } });
 </script>
@@ -14,6 +15,14 @@ defineProps({ n: { type: String, required: true } });
       <path d="M4.8 15.5h14.4a1.8 1.8 0 0 1 1.8 1.8v1.4a1.8 1.8 0 0 1-1.8 1.8H4.8A1.8 1.8 0 0 1 3 18.7v-1.4a1.8 1.8 0 0 1 1.8-1.8z" /><path d="M4.9 15.3v-1.5A1.8 1.8 0 0 1 6.7 12h10.6a1.8 1.8 0 0 1 1.8 1.8v1.5" /><path d="M6.9 11.8v-1.4a1.8 1.8 0 0 1 1.8-1.8h2.5" />
       <path class="b" d="M8.5 12.2v8.2M15.5 12.2v8.2" />
       <path class="c" d="M17.2 1.8c.4 2.5 1.2 3.3 3.7 3.7-2.5.4-3.3 1.2-3.7 3.7-.4-2.5-1.2-3.3-3.7-3.7 2.5-.4 3.3-1.2 3.7-3.7z" />
+    </template>
+    <template v-else-if="n === 'memory'">
+      <path d="M2.8 12.2h18.4c-.3 4.200-3.900 6.800-9.200 6.800s-8.900-2.600-9.200-6.800z" /><path class="b" d="M8.300 21.500h7.400M12 12v-1.600" />
+      <path class="c" d="M12 1.500c2.300 2.500 3.200 4.100 3.200 5.500a3.200 3.200 0 0 1-6.400 0c0-1.400.9-3 3.200-5.500z" />
+    </template>
+    <template v-else-if="n === 'skill'">
+      <path d="M4 20l1.300-4.300L15.800 5.200l3 3L8.300 18.700z" /><path class="b" d="M13.200 7.800l3 3M12.500 20.500H20" />
+      <path class="c" d="M6.500 1.800c.4 2.500 1.200 3.300 3.700 3.700-2.500.4-3.300 1.200-3.700 3.700-.4-2.500-1.200-3.300-3.700-3.700 2.500-.4 3.300-1.200 3.700-3.700z" />
     </template>
     <template v-else>
       <path d="M12 12C8.8 8.6 9.4 3.2 12 3.2S15.2 8.6 12 12C8.6 15.2 3.2 14.6 3.2 12" /><path d="M12 12C15.2 15.4 14.6 20.8 12 20.8S8.8 15.4 12 12C15.4 8.8 20.8 9.4 20.8 12S15.4 15.2 12 12C8.6 8.8 3.2 9.4 3.2 12" />

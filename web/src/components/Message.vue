@@ -6,9 +6,10 @@ import Thinking from "./Thinking.vue";
 import { render, PANEL_LINES } from "../lib/markdown.js";
 import { useChats } from "../stores/chats.js";
 import { useSettings } from "../stores/settings.js";
+import { partName } from "../lib/part.js";
 import { t } from "../i18n.js";
-const props = defineProps({ m: { type: Object, required: true }, index: { type: Number, required: true }, last: Boolean, mode: { type: String, default: "answer" } });
-const emit = defineEmits(["code", "lesson", "autocode", "signin", "report"]);
+const props = defineProps({ m: { type: Object, required: true }, index: { type: Number, required: true }, last: Boolean, mode: { type: String, default: "answer" }, memory: Boolean });
+const emit = defineEmits(["code", "lesson", "autocode", "signin", "report", "file", "remember"]);
 const chats = useChats(), settings = useSettings();
 
 const shown = ref(props.m.content);
@@ -60,8 +61,9 @@ function saveEdit() { if (!draft.value.trim()) return; editing.value = false; ch
       <div><button type="button" class="btn quiet small" @click="editing = false">{{ t("cancel") }}</button><button class="btn small" :disabled="!draft.trim()">{{ t("save") }}</button></div>
     </form>
     <template v-else>
+      <div v-if="m.files?.length" class="files"><button v-for="(f, i) in m.files" :key="i" type="button" class="filechip" :title="t('fileSee', { name: f.name })" @click="emit('file', f)"><Ic n="file" /><span><b>{{ f.name }}</b><small v-if="f.part">{{ partName(f.part) }}</small></span></button></div>
       <div class="bubble">{{ m.content }}</div>
-      <div class="acts"><button v-if="!chats.live" type="button" @click="startEdit"><Ic n="edit" />{{ t("edit") }}</button></div>
+      <div class="acts"><button v-if="memory" type="button" @click="emit('remember', m.content)"><Ic n="remember" />{{ t("remember") }}</button><button v-if="!chats.live" type="button" @click="startEdit"><Ic n="edit" />{{ t("edit") }}</button></div>
     </template>
   </article>
   <article v-else class="msg amen" :aria-busy="!!m.busy">
@@ -76,7 +78,7 @@ function saveEdit() { if (!draft.value.trim()) return; editing.value = false; ch
         <p>{{ t("helpAdult") }}</p>
       </div>
       <div v-else-if="m.error" class="notice bad" role="alert"><p>{{ t("e_" + m.error) }}</p>
-        <button v-if="m.error === 'limit_guest'" type="button" class="btn small" @click="emit('signin')">{{ t("signIn") }}</button>
+        <button v-if="m.error === 'limit_guest' || m.error === 'sign_in'" type="button" class="btn small" @click="emit('signin')">{{ t("signIn") }}</button>
         <button v-else-if="last && m.content" type="button" class="btn small" @click="chats.resume()">{{ t("more") }}</button>
         <button v-else-if="last && !/^(limit_|declined)/.test(m.error)" type="button" class="btn small" @click="chats.retry()">{{ t("retry") }}</button>
         <div v-if="unchecked" class="unchecked"><p>{{ t("helpUnsure") }}</p><ul class="lines"><li v-for="n in lines" :key="n"><a :href="'tel:' + n">{{ n }}</a> {{ t("line_" + n) }}</li></ul></div>

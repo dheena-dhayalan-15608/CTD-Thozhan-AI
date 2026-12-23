@@ -10,20 +10,49 @@ class Refusal extends Error {
 const MAX_MESSAGE = 8000;   // characters in one question
 const MAX_HISTORY = 14000;  // characters of the chat sent to the model
 const MAX_MESSAGES = 200;
+const MAX_FILES = 3;        // files with one question
+const MAX_NOTES = 10, MAX_NOTE = 150, NOTES_SIZE = 3000;
 
-function chatRequest(body, { history = MAX_HISTORY } = {}) {
+/* How much of the model's allowance a text uses, counted in English letters (about four to a token). Measured with
+   Qwen's tokenizer, a Tamil letter uses about five times as much, so counting letters alone would let a Tamil chat
+   go past the host's limit for a minute. */
+const size = text => { let n = 0; for (let i = 0; i < text.length; i++) n += text.charCodeAt(i) > 127 ? 5 : 1; return n; };
+function fit(text, room) {
+  let n = 0;
+  for (let i = 0; i < text.length; i++) { n += text.charCodeAt(i) > 127 ? 5 : 1; if (n > room) return text.slice(0, i); }
+  return text;
+}
+/* history: letters of the chat; file: size of the attached text; room: size of the chat, files and notes together */
+const ROOM = { history: MAX_HISTORY, file: 24000, room: 80000 }, FREE_ROOM = { history: 8000, file: 8000, room: 16000 };
+
+function chatRequest(body, { history, file, room } = ROOM, skills = []) {
   const b = body && typeof body === "object" ? body : {};
   if (!Array.isArray(b.messages) || !b.messages.length || b.messages.length > MAX_MESSAGES) throw new Refusal(400, "bad_request", "Send a list of messages.");
   const messages = b.messages.map(m => {
     if (!m || (m.role !== "user" && m.role !== "assistant") || typeof m.content !== "string") throw new Refusal(400, "bad_request", "A message is not in the right form.");
-    return { role: m.role, content: m.content };
+    return { role: m.role, content: m.content, ...(m.role === "user" ? { files: attached(m.files) } : {}) };
   }).filter(m => m.content.trim());
   const last = messages[messages.length - 1];
   const continuing = b.continue === true;
   if (!last || last.role !== (continuing ? "assistant" : "user")) throw new Refusal(400, "bad_request", "The last message is not a question.");
   if (!continuing && last.content.length > MAX_MESSAGE) throw new Refusal(413, "too_long", "That message is too long.");
+
+  /* The files of the newest question that has any stay with the chat, so "and the second one?" works. New files must
+     fit whole; older ones give way to a long question. */
+  const at = messages.findLastIndex(m => m.files && m.files.length), files = at < 0 ? [] : messages[at].files, fresh = at === messages.length - 1 || (continuing && at === messages.length - 2);
+  const memory = notes(b.memory);
+  let spare = room - size(memory.join("\n")) - size(last.content);
+  if (fresh && files.reduce((n, f) => n + size(f.text), 0) > file) throw new Refusal(413, "too_long", "The attached text is too long.");
+  if (continuing) spare = Math.max(0, spare);
+  if (spare < 0) throw new Refusal(413, "too_long", "That message is too long.");
+  let left = Math.min(file, spare);
+  const given = files.map(f => { const text = fit(f.text, left); left -= size(text); spare -= size(text); return { ...f, text }; }).filter(f => f.text.trim());
+  if (fresh && !continuing && files.some((f, i) => given[i]?.text !== f.text)) throw new Refusal(413, "too_long", "That message and its files are too long together.");
   return {
-    messages: trimHistory(messages, history),
+    messages: trimHistory(messages, history, size(last.content) + spare),
+    files: given, fresh,
+    memory,
+    skill: skills.find(s => s.id === b.skill) || null,
     continuing,
     mode: MODES.includes(b.mode) ? b.mode : "answer",
     lang: b.lang === "ta" ? "ta" : "en",
@@ -35,22 +64,43 @@ function chatRequest(body, { history = MAX_HISTORY } = {}) {
 
 /* Keep the newest messages that fit. The oldest kept message is always the learner's, because many
    models refuse a chat that starts with the assistant. */
-function trimHistory(messages, budget = MAX_HISTORY) {
+function trimHistory(messages, budget = MAX_HISTORY, room = Infinity) {
   const out = [];
-  let used = 0;
+  let used = 0, taken = 0;
   for (let i = messages.length - 1; i >= 0; i--) {
     let { role, content } = messages[i];
-    if (used + content.length > budget) {
+    if (used + content.length > budget || taken + size(content) > room) {
       if (out.length) break;
       content = content.slice(-budget);
     }
     used += content.length;
+    taken += size(content);
     out.unshift({ role, content });
   }
   while (out.length > 1 && out[0].role === "assistant") out.shift();
   if (out[0].role === "assistant") {
     const asked = [...messages].reverse().find(m => m.role === "user");
     if (asked) out.unshift({ role: "user", content: asked.content.slice(0, 2000) });
+  }
+  return out;
+}
+
+/** The text of attached files. The page reads the file; the file itself never comes here. */
+function attached(list) {
+  if (list === undefined || list === null) return [];
+  if (!Array.isArray(list) || list.length > MAX_FILES || list.some(f => !f || typeof f.text !== "string")) throw new Refusal(400, "bad_request", "A file is not in the right form.");
+  return list.map(f => ({ name: oneLine(f.name, 80) || "file", part: oneLine(f.part, 40), text: f.text })).filter(f => f.text.trim());
+}
+const oneLine = (v, max) => String(v || "").replace(/[\s<>\[\]]+/g, " ").trim().slice(0, max);
+
+/** What the learner asked Amen to remember: a few short notes in their own words. */
+function notes(list) {
+  const out = [];
+  let used = 0;
+  for (const n of Array.isArray(list) ? list.slice(0, MAX_NOTES) : []) {
+    const text = typeof n === "string" ? n.replace(/\s+/g, " ").trim().slice(0, MAX_NOTE) : "";
+    if (!text || (used += size(text)) > NOTES_SIZE) continue;
+    out.push(text);
   }
   return out;
 }
@@ -84,6 +134,7 @@ function savedChat(id, body) {
   const messages = b.messages.map(m => {
     if (!m || (m.role !== "user" && m.role !== "assistant") || typeof m.content !== "string") throw new Refusal(400, "bad_request", "A message is not in the right form.");
     const out = { role: m.role, content: m.content };
+    if (m.role === "user" && attached(m.files).length) out.files = attached(m.files).map(f => ({ ...f, text: f.text.slice(0, 24000) }));
     if (Array.isArray(m.sources)) out.sources = m.sources.slice(0, 4).map(s => ({ id: String(s?.id || "").slice(0, 40), title: String(s?.title || "").slice(0, 200), titleTa: String(s?.titleTa || "").slice(0, 200), courseName: String(s?.courseName || "").slice(0, 100), href: String(s?.href || "").replace(/[^\w-]/g, "").slice(0, 60), text: String(s?.text || "").slice(0, 3000) }));
     /* these become links on the page, so only real web addresses are kept */
     if (Array.isArray(m.web)) out.web = m.web.slice(0, 5).filter(w => /^https?:\/\//i.test(String(w?.url))).map(w => ({ n: Number(w.n) || 0, title: String(w.title || "").slice(0, 160), url: String(w.url).slice(0, 1000), site: String(w.site || "").slice(0, 100), date: String(w.date || "").slice(0, 10) }));
@@ -91,7 +142,7 @@ function savedChat(id, body) {
     if (HELP.includes(m.help)) out.help = m.help;
     return out;
   });
-  const chat = { id: chatId(id), title: String(b.title || "").slice(0, 120), mode: MODES.includes(b.mode) ? b.mode : "answer", updated, messages };
+  const chat = { id: chatId(id), title: String(b.title || "").slice(0, 120), mode: MODES.includes(b.mode) ? b.mode : "answer", ...(/^[a-z][a-z-]{1,29}$/.test(b.skill) ? { skill: b.skill } : {}), updated, messages };
   if (JSON.stringify(chat).length > MAX_CHAT) throw new Refusal(413, "chat_full", "This chat is too long to save.");
   return chat;
 }
@@ -113,4 +164,14 @@ function savedProjects(body) {
   return { updated, projects, chats };
 }
 
-module.exports = { savedProjects, Refusal, chatRequest, trimHistory, chatId, savedChat, report };
+/** The memory notes to keep in an adult's account. */
+function savedMemory(body) {
+  const b = body && typeof body === "object" ? body : {};
+  if (b.age !== "adult") throw new Refusal(403, "adults_only", "Only learners aged 18 or over can save notes to an account.");
+  const updated = Number(b.updated);
+  if (!Number.isSafeInteger(updated) || updated <= 0 || updated > Date.now() + 86400000) throw new Refusal(400, "bad_request", "The notes have no valid time.");
+  if (!Array.isArray(b.notes) || b.notes.length > MAX_NOTES) throw new Refusal(400, "bad_request", "The notes are not in the right form.");
+  return { updated, on: b.on !== false, notes: b.notes.map(n => ({ id: chatId(n && n.id), text: String((n && n.text) || "").replace(/\s+/g, " ").trim().slice(0, MAX_NOTE) })).filter(n => n.text) };
+}
+
+module.exports = { savedMemory, size, ROOM, FREE_ROOM, savedProjects, Refusal, chatRequest, trimHistory, chatId, savedChat, report };

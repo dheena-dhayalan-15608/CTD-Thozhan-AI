@@ -3,7 +3,8 @@
    comes in through `services`, so the same app runs on Catalyst, on a laptop and in tests. */
 const express = require("express");
 const { systemPrompt, isTanglish } = require("./lib/persona");
-const { chatRequest, chatId, savedChat, savedProjects, report, Refusal } = require("./lib/validate");
+const { chatRequest, chatId, savedChat, savedProjects, savedMemory, report, Refusal, ROOM, FREE_ROOM } = require("./lib/validate");
+const { loadSkills } = require("./lib/skills");
 const { createSearch } = require("./lib/lessons");
 const { createLimits } = require("./lib/limits");
 const { createProvider, onGroq, ModelError } = require("./lib/provider");
@@ -35,6 +36,7 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
      about 80 answers for everyone, so each learner's share is smaller and less of a long chat is sent. */
   const free = !claude && !own && onGroq(env);
   const usual = claude ? { AMEN_TOTAL_DAILY: "200" } : free ? { AMEN_GUEST_DAILY: "5", AMEN_MEMBER_DAILY: "10", AMEN_TOTAL_DAILY: "80" } : {};
+  const room = free ? FREE_ROOM : ROOM, skills = loadSkills();
   const limits = createLimits({ ...env, ...Object.fromEntries(Object.entries(usual).filter(([k]) => !env[k])) }, { log });
   const web = createWeb(env, { fetchImpl, log });
   const guard = createGuard(provider);
@@ -55,11 +57,13 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
   /* the gateway puts the visitor's address first; used only for the guest limit, and only as a hash */
   const address = req => String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "").split(",")[0].trim();
 
-  app.get("/health", (req, res) => res.json({ ok: true, name: "Amen", ready: provider.ready, base: provider.base, host: provider.host, maker: provider.maker, web: web.ready, limits: { guest: limits.guest, member: limits.member } }));
+  app.get("/health", (req, res) => res.json({ ok: true, name: "Amen", ready: provider.ready, base: provider.base, host: provider.host, maker: provider.maker, web: web.ready, limits: { guest: limits.guest, member: limits.member },
+    /* the page shows only what is listed here, so an older copy of either side still works with the other */
+    can: { memory: true, files: room.file, skills: skills.map(({ guide, order, ...s }) => s) } }));
 
   app.post("/chat", route(async (req, res, s) => {
     const started = Date.now();
-    const ask = chatRequest(req.body, free ? { history: 8000 } : {}), { adult } = ask;
+    const ask = chatRequest(req.body, room, skills), { adult } = ask;
     if (!adult) for (const m of ask.messages) if (m.role === "user") m.content = withoutPrivate(m.content);
     const asked = ask.messages.filter(m => m.role === "user").map(m => m.content);
     const last = asked[asked.length - 1] || "", before = asked.length > 1 ? asked[asked.length - 2] : "";
@@ -77,6 +81,9 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
 
     if (!provider.ready) throw new Refusal(503, "not_ready", "Amen is not connected to a model yet.");
     const uid = await s.user();
+    /* Anyone can chat without an account. Files, skills and memory are for signed-in learners, and accounts are for
+       learners aged 18 or over, so none of these ever comes from a child. */
+    if ((ask.files.length || ask.skill || ask.memory.length) && !(uid && adult)) throw new Refusal(401, "sign_in", "Sign in to use files, skills and memory.");
     const left = await limits.take(s.counter, { uid, ip: address(req), continuing: ask.continuing });
 
     begin();
@@ -88,7 +95,7 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
     const refuse = async (verdict, where) => { send("error", { error: verdict === "failed" ? "not_checked" : "declined" }); if (verdict === "unsafe") await note(s, where, adult); res.end(); };
 
     if (!ask.continuing) {
-      const verdict = await checked(guard.question(last, before, opts));
+      const verdict = await checked(guard.question(last, before, opts, ask.fresh ? ask.files : []));
       if (!verdict) return res.end();
       if (verdict === "distress" || verdict === "abuse") return await help(verdict);
       if (verdict !== "ok") return await refuse(verdict, "question");
@@ -99,7 +106,7 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
     const hits = search(topic);
 
     /* The open web is not for under-18s here. In hints, quizzes and debugging a search helps little, so there it happens only when the learner asks. */
-    const look = adult && web.ready && !ask.continuing && (ask.web || (["answer", "simple"].includes(ask.mode) && needsWeb(last)));
+    const look = adult && web.ready && !ask.continuing && (ask.web || (!ask.skill && !ask.files.length && ["answer", "simple"].includes(ask.mode) && needsWeb(last)));
     if (look) send("searching", {});
     const pages = look ? await web.search(topic, { signal: gone.signal }) : undefined;
 
@@ -136,6 +143,8 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
 
   app.get("/projects", signedIn(async (req, res, chats, uid) => res.json({ saved: await chats.projects(uid) })));
   app.put("/projects", signedIn(async (req, res, chats, uid) => res.json(await chats.saveProjects(uid, savedProjects(req.body)))));
+  app.get("/memory", signedIn(async (req, res, chats, uid) => res.json({ saved: await chats.memory(uid) })));
+  app.put("/memory", signedIn(async (req, res, chats, uid) => res.json(await chats.saveMemory(uid, savedMemory(req.body)))));
   app.get("/chats", signedIn(async (req, res, chats, uid) => res.json({ chats: await chats.list(uid) })));
   app.get("/chats/:id", signedIn(async (req, res, chats, uid) => res.json({ chat: await chats.load(uid, chatId(req.params.id)) })));
   app.put("/chats/:id", signedIn(async (req, res, chats, uid) => res.json(await chats.save(uid, savedChat(req.params.id, req.body)))));

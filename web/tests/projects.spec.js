@@ -26,6 +26,7 @@ async function signedIn(page, name) {
 }
 
 test("a project keeps its chats together; chats can be moved; deleting it keeps them", async ({ page }) => {
+  await signedIn(page, "projone");
   await page.goto("/");
   await ask(page, "outside chat");
   await idle(page);

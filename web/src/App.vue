@@ -8,6 +8,7 @@ import AccountDialog from "./components/AccountDialog.vue";
 import SideIcon from "./components/SideIcon.vue";
 import Modal from "./components/Modal.vue";
 import AgeGate from "./components/AgeGate.vue";
+import MemoryDialog from "./components/MemoryDialog.vue";
 import ReportDialog from "./components/ReportDialog.vue";
 import Ic from "./components/Ic.vue";
 import { useChats } from "./stores/chats.js";
@@ -63,6 +64,8 @@ async function begin() {
 /* The other way round is not offered here; the About box says how. */
 function toUnder18() { settings.setAge("minor"); location.reload(); }
 const adult = computed(() => settings.age === "adult");
+/* files and skills need an account, and accounts are for 18 and over */
+const can = computed(() => (adult.value ? health.value?.can : null));
 onBeforeUnmount(() => { small.removeEventListener("change", onResize); removeEventListener("popstate", fromAddress); removeEventListener("hashchange", fromAddress); });
 watch(() => [settings.lang, chat.value?.title], () => { document.title = (chat.value?.title ? chat.value.title + " · " : "") + t("brand"); }, { immediate: true });
 
@@ -94,7 +97,7 @@ function onEsc() { if (dialog.value) return; if (drawer.value) setSide(false); e
 <template>
   <div :class="['app', { 'side-open': sideOpen, 'panel-open': panel }]" @keydown.esc="onEsc">
     <div v-if="isSmall && drawer" class="scrim" @click="setSide(false)" />
-    <Sidebar v-show="sideOpen" @new="newChat" @open="openChat" @close="setSide(false)" @dialog="show" />
+    <Sidebar v-show="sideOpen" :can="health?.can" @new="newChat" @open="openChat" @close="setSide(false)" @dialog="show" />
     <main class="main" :inert="isSmall && drawer">
       <header class="topbar">
         <button v-show="!sideOpen" ref="menuBtn" type="button" class="iconbtn" :aria-label="t('openMenu')" @click="setSide(true)"><Ic n="menu" /></button>
@@ -110,11 +113,11 @@ function onEsc() { if (dialog.value) return; if (drawer.value) setSide(false); e
           <div class="thread">
             <p v-if="chats.opening === chat.id" class="quiet" role="status">{{ t("loadingChat") }}</p>
             <p v-else-if="chats.openFailed === chat.id" class="notice bad" role="alert">{{ t("loadFailed") }}</p>
-            <Message v-for="(m, i) in messages" :key="chat.id + i + m.role" :m="m" :index="i" :last="i === messages.length - 1" :mode="chat.mode"
-              @code="n => openPanel({ kind: 'code', at: i, i: n })" @autocode="n => { if (wide.matches && !panel) panel = { kind: 'code', at: i, i: n }; }" @lesson="l => openPanel({ kind: 'lesson', lesson: l })" @signin="show({ kind: 'account' })" @report="show({ kind: 'report', question: messages[i - 1]?.content, answer: m.content })" />
+            <Message v-for="(m, i) in messages" :key="chat.id + i + m.role" :m="m" :index="i" :last="i === messages.length - 1" :mode="chat.mode" :memory="!!(account.user && health?.can?.memory)"
+              @code="n => openPanel({ kind: 'code', at: i, i: n })" @autocode="n => { if (wide.matches && !panel) panel = { kind: 'code', at: i, i: n }; }" @lesson="l => openPanel({ kind: 'lesson', lesson: l })" @file="f => openPanel({ kind: 'file', file: f })" @remember="text => show({ kind: 'memory', draft: text })" @signin="show({ kind: 'account' })" @report="show({ kind: 'report', question: messages[i - 1]?.content, answer: m.content })" />
           </div>
         </div>
-        <div class="dock"><button v-if="!atEnd" type="button" class="iconbtn toend" :aria-label="t('scrollDown')" @click="toEnd"><Ic n="down" /></button><Composer ref="composer" reply :web="adult && !!health?.web" @sent="toEnd" /></div>
+        <div class="dock"><button v-if="!atEnd" type="button" class="iconbtn toend" :aria-label="t('scrollDown')" @click="toEnd"><Ic n="down" /></button><Composer ref="composer" reply :web="adult && !!health?.web" :can="can" @signin="show({ kind: 'account' })" @sent="toEnd" @file="f => openPanel({ kind: 'file', file: f })" /></div>
       </template>
       <div v-else class="welcome">
         <div class="welcome-in">
@@ -122,7 +125,7 @@ function onEsc() { if (dialog.value) return; if (drawer.value) setSide(false); e
           <h2>{{ account.user?.first ? t("helloName", { name: account.user.first }) : t("hello") }}</h2>
           <p class="lede">{{ t("ask") }}</p>
           <p v-if="chats.project" class="inwhich"><SideIcon n="project" /><span>{{ chats.project.name }}</span><button type="button" class="linkbtn" @click="newChat()">{{ t("leaveProject") }}</button></p>
-          <Composer ref="composer" :web="adult && !!health?.web" />
+          <Composer ref="composer" :web="adult && !!health?.web" :can="can" @signin="show({ kind: 'account' })" @file="f => openPanel({ kind: 'file', file: f })" />
         </div>
       </div>
       <p class="sr" role="status">{{ chats.live ? t(messages[messages.length - 1]?.searching ? "searching" : "thinking") : "" }}</p>
@@ -131,6 +134,7 @@ function onEsc() { if (dialog.value) return; if (drawer.value) setSide(false); e
 
     <AgeGate v-if="!settings.age" @done="begin" />
     <ReportDialog v-if="dialog?.kind === 'report'" :question="dialog.question" :answer="dialog.answer" @close="dialog = null" />
+    <MemoryDialog v-else-if="dialog?.kind === 'memory'" :draft="dialog.draft" @close="dialog = null" />
     <AccountDialog v-else-if="dialog?.kind === 'account'" @close="dialog = null" @removeall="dialog = { kind: 'removeall' }" />
     <Modal v-else-if="dialog?.kind === 'about'" :title="t('about')" @close="dialog = null">
       <p>{{ t("aboutWhat") }}</p>

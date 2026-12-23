@@ -133,10 +133,10 @@ button:disabled{cursor:default;opacity:.45}
 .cbox textarea::placeholder{color:var(--muted);opacity:1}
 .cbar{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
 .modewrap{position:relative;min-width:0}
-.modebtn{display:flex;align-items:center;gap:.25rem;min-height:2.5rem;padding:0 .55rem 0 .8rem;border-radius:999px;font:500 1rem var(--display);color:var(--muted)}
+.modebtn{display:flex;align-items:center;white-space:nowrap;gap:.25rem;min-height:2.5rem;padding:0 .55rem 0 .8rem;border-radius:999px;font:500 1rem var(--display);color:var(--muted)}
 .modebtn:hover,.modebtn[aria-expanded="true"]{background:var(--accent-soft);color:var(--ink)}
 .modebtn .ic{width:1.05rem;height:1.05rem}
-.webbtn{gap:.4rem;padding:0 .8rem;margin-right:auto;flex:none}
+.webbtn{gap:.4rem;padding:0 .8rem;margin-right:auto;flex:none}.modewrap:has(+.webbtn){margin-right:0!important}
 .webbtn[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
 .modemenu{position:absolute;left:0;bottom:calc(100% + .4rem);z-index:6;width:min(20rem,calc(100vw - 3rem));padding:.4rem;overflow-y:auto;border-radius:18px;background:var(--raised);border:1px solid var(--line);box-shadow:var(--shadow)}
 .modemenu button{display:flex;align-items:center;justify-content:space-between;gap:.6rem;width:100%;padding:.5rem .8rem;border-radius:12px}
@@ -256,7 +256,10 @@ button:disabled{cursor:default;opacity:.45}
 }
 /* no room for the words beside a long mode name: the globe alone, with its name still read out */
 @media (max-width:860px){.side::before{display:block}}
-@media (max-width:560px){.webbtn{width:2.5rem;padding:0;justify-content:center}.webbtn span{display:none}.webbtn .ic{width:1.25rem;height:1.25rem}}
+.composer{container-type:inline-size}
+@container (max-width:32rem){.webbtn{width:2.5rem;padding:0;justify-content:center}.webbtn span{display:none}.webbtn .ic{width:1.25rem;height:1.25rem}}
+/* on a phone both lists open from the edge of the box, so that they fit */
+@media (max-width:560px){.cbar{position:relative}.modewrap{position:static}}
 @media (max-height:640px){.welcome img{display:none}.lede{margin-bottom:1rem}}
 
 /* dialogs */
@@ -276,6 +279,36 @@ button:disabled{cursor:default;opacity:.45}
 .stack .reasons .tick{align-items:center;min-height:2.2rem}.reasons .tick input{margin-top:0}
 .pair{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:.6rem}
 #signin-box iframe{width:100%!important;min-height:26rem;border:0}
+
+/* attached files, the chosen skill, and memory */
+.files{display:flex;flex-wrap:wrap;gap:.4rem}
+.cbox .files{padding:.4rem .3rem .1rem}
+.mine .files{justify-content:flex-end;margin-bottom:.4rem}
+.filechip{display:inline-flex;align-items:center;gap:.5rem;max-width:100%;min-height:2.5rem;padding:.2rem .8rem;border:1px solid var(--line-strong);border-radius:14px;background:var(--surface);font-size:.94rem;line-height:1.25}
+.filechip>.ic,.chipname .ic{color:var(--accent);width:1.15rem;height:1.15rem}
+.filechip span,.chipname{min-width:0}
+.filechip b{display:block;max-width:15rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.filechip small{display:block;color:var(--muted);font-size:.84rem}
+button.filechip:hover{border-color:var(--accent);background:var(--accent-soft)}
+.cbox .filechip{padding-right:.2rem}.cbox .filechip[role]{padding-right:.8rem;color:var(--muted)}
+.chipname{display:flex;align-items:center;gap:.5rem;min-height:2.3rem}.chipname:hover b{text-decoration:underline}
+.filechip select{max-width:11rem;min-height:2.1rem;padding:0 .3rem;border:1px solid var(--line-strong);border-radius:9px;background:var(--raised);color:var(--ink);font:inherit;font-size:.88rem}
+.chipx{display:grid;place-items:center;width:2.2rem;height:2.2rem;border-radius:50%;color:var(--muted);flex:none}.chipx:hover{background:var(--accent-soft);color:var(--ink)}
+.chipx .ic{width:1rem;height:1rem}
+.trouble{padding:.35rem .7rem 0;font-size:.92rem;line-height:1.4}
+.cbox.dragging{border-style:dashed;border-color:var(--accent);background:var(--surface)}
+.plus{margin-right:-.3rem}.plusbtn{width:2.5rem;padding:0;justify-content:center}.plusbtn .ic{width:1.35rem;height:1.35rem}
+.cbar .modewrap:not(.plus){margin-right:auto}
+.modemenu .needs{padding:.5rem .8rem .4rem;font-size:.92rem;line-height:1.4;color:var(--muted)}
+.modemenu h3{display:flex;align-items:center;gap:.5rem;padding:.7rem .8rem .3rem;font:700 .9rem var(--body);color:var(--muted)}
+.modemenu .attach{justify-content:flex-start;gap:.8rem}.modemenu .attach+h3{margin-top:.35rem;border-top:1px solid var(--line)}
+.filetext{white-space:pre-wrap;overflow-wrap:anywhere}
+.modal .tick{display:flex;gap:.7rem;align-items:center}.modal>.modal-in>.tick input{margin-top:0}
+.notes{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.notes li{display:flex;align-items:center;gap:.3rem;border-bottom:1px solid var(--line)}
+.notes input{flex:1;min-width:0;min-height:2.9rem;padding:0 .6rem;border:0;border-radius:10px;background:none;text-overflow:ellipsis}
+.notes input:hover{background:var(--surface)}.notes.off input{color:var(--muted);text-decoration:line-through}
+.notes .iconbtn{color:var(--muted)}.notes .iconbtn:hover{color:var(--bad)}.notes .ic{width:1.1rem;height:1.1rem}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
 @media print{.side,.dock,.topbar,.panel,.acts{display:none!important}body,.scroller{overflow:visible}.app,html,body,#app{height:auto;display:block}}

@@ -7,8 +7,12 @@ import { useSettings } from "../stores/settings.js";
 import { account } from "../account.js";
 import { byAge } from "../lib/when.js";
 import { t } from "../i18n.js";
+defineProps({ can: { type: Object, default: null } });
 const emit = defineEmits(["new", "open", "close", "dialog"]);
 const chats = useChats(), settings = useSettings();
+/* Chatting needs no account; projects and memory do. Accounts are for 18 and over, so under-18s are not shown them. */
+const adult = computed(() => settings.age === "adult");
+function forMembers(kind) { emit("dialog", { kind: account.user ? kind : "account" }); }
 const find = ref(""), menu = ref("");
 const shown = computed(() => { const q = find.value.trim().toLocaleLowerCase(); return q ? chats.sorted.filter(c => (c.title + " " + (c.messages || []).map(m => m.content).join(" ")).toLocaleLowerCase().includes(q)) : chats.sorted; });
 /* while searching, everything that matches is one list */
@@ -33,7 +37,8 @@ onBeforeUnmount(() => document.removeEventListener("pointerdown", away));
     </div>
     <div class="sidenew">
       <button type="button" class="newchat" @click="emit('new')"><SideIcon n="chat" />{{ t("newChat") }}</button>
-      <button type="button" class="newproject" @click="emit('dialog', { kind: 'project' })"><SideIcon n="project" />{{ t("newProject") }}</button>
+      <button v-if="adult" type="button" class="newproject" @click="forMembers('project')"><SideIcon n="project" />{{ t("newProject") }}</button>
+      <button v-if="adult && can?.memory" type="button" @click="forMembers('memory')"><SideIcon n="memory" />{{ t("memory") }}</button>
     </div>
     <label v-if="chats.list.length > 5" class="find"><Ic n="search" /><input v-model="find" type="search" :placeholder="t('search')" :aria-label="t('search')"></label>
     <nav class="chatlist" :aria-label="t('chats')">

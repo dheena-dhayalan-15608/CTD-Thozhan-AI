@@ -7,5 +7,6 @@ export default defineConfig({
   plugins: [vue({ template: { transformAssetUrls: false } })],
   build: { outDir: "../dist", emptyOutDir: true },
   server: { proxy: { "/server/amen": api } },
+  worker: { format: "es" },
   preview: { proxy: { "/server/amen": api } }
 });

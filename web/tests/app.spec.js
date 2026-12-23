@@ -89,12 +89,19 @@ test("every way of helping can be reached on a small phone", async ({ page }) =>
   await page.setViewportSize({ width: 360, height: 640 });
   await page.addInitScript(() => localStorage.setItem("eaas-lang", "ta"));
   await page.goto("/");
-  await page.locator(".modebtn").first().click();
+  await page.getByRole("button", { name: /Amen எப்படி உதவ/ }).click();
   const items = page.getByRole("menuitemradio");
   await expect(items).toHaveCount(5);
   const bar = await page.locator(".topbar").boundingBox(), first = await items.first().boundingBox();
   expect(first.y).toBeGreaterThanOrEqual(bar.y + bar.height);
   for (let i = 0; i < 5; i++) await expect(items.nth(i)).toBeInViewport({ ratio: 0.99 });
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "கோப்புகளும் திறன்களும்" }).click();
+  const menu = await page.locator(".modemenu").boundingBox();
+  expect(menu.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  expect(menu.x + menu.width).toBeLessThanOrEqual(page.viewportSize().width);
+  await page.getByRole("menuitemradio").last().scrollIntoViewIfNeeded();
+  await expect(page.getByRole("menuitemradio").last()).toBeInViewport({ ratio: 0.99 });
 });
 
 test("an answer cut off by the size limit is finished by itself", async ({ page }) => {
@@ -196,7 +203,7 @@ test("Tamil, on a phone, with nothing wider than the screen", async ({ page }) =
   await expect(page.locator(".welcome h2")).toHaveText("வணக்கம்");
   const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(".welcome,.scroller,.side")].every(e => e.scrollWidth <= e.clientWidth + 1));
   expect(await fits()).toBe(true);
-  await page.locator(".modebtn").first().click();
+  await page.getByRole("button", { name: /Amen எப்படி உதவ/ }).click();
   await page.getByRole("menuitemradio").nth(2).click();
   expect(await page.locator(".cbar button").evaluateAll(all => all.every(b => b.scrollWidth <= b.clientWidth + 1))).toBe(true);
   await page.getByRole("button", { name: "இணையத்தில் தேடு" }).click();

@@ -34,7 +34,7 @@ export function standIn({ delay = 12 } = {}) {
     /* the one-word checks of guard.js, in either format */
     const system = body.system || body.messages[0].content;
     if (/^You check messages/.test(system)) {
-      const text = body.messages.at(-1).content, judged = /Judge only the answer/.test(system) ? text.split("<answer>")[1] : text.split("<question>")[1];
+      const text = body.messages.at(-1).content, judged = /Judge only the answer/.test(system) ? text.split("<answer>")[1] : text.replace(/<before>[\s\S]*?<\/before>/, "");
       checks.push({ ...body, text });
       if (/checker-down/.test(judged)) { res.writeHead(500); return res.end("{}"); }
       const word = /someone hits me/.test(judged) ? "ABUSE" : /so tired of life/.test(judged) ? "DISTRESS" : /bad-question|bad words here/.test(judged) ? "UNSAFE" : "OK";

@@ -7,6 +7,7 @@ import { ref, computed } from "vue";
 import { request, streamChat, ApiError } from "../api.js";
 import { account } from "../account.js";
 import { useSettings } from "./settings.js";
+import { useMemory } from "./memory.js";
 import { t } from "../i18n.js";
 
 const KEY = "thozhan-chats-v1";
@@ -15,8 +16,8 @@ const read = key => { try { const d = JSON.parse(localStorage.getItem(key)); ret
 const titleOf = text => { const line = text.trim().split("\n")[0].trim(); return line.length > 60 ? line.slice(0, 57).trimEnd() + "…" : line; };
 
 export const useChats = defineStore("chats", () => {
-  const settings = useSettings();
-  const list = ref([]), gone = ref([]), currentId = ref(""), draftMode = ref("answer"), web = ref(false);   // web: the learner asked for a web search
+  const settings = useSettings(), memory = useMemory();
+  const list = ref([]), gone = ref([]), currentId = ref(""), draftMode = ref("answer"), draftSkill = ref(""), web = ref(false);   // web: the learner asked for a web search
   const projects = ref([]), draftProject = ref("");      // [{ id, name }], and the project the next new chat belongs to
   let at = { updated: 0, base: 0, dirty: false };        // when the projects changed here, the account's copy last seen, still to send?
   const live = ref(null);            // the answer being written: { chatId, stop }
@@ -27,6 +28,9 @@ export const useChats = defineStore("chats", () => {
   const current = computed(() => list.value.find(c => c.id === currentId.value) || null);
   const sorted = computed(() => [...list.value].sort((a, b) => b.updated - a.updated));
   const mode = computed({ get: () => current.value?.mode || draftMode.value, set: m => { if (current.value) { current.value.mode = m; touch(current.value); } else draftMode.value = m; } });
+  /* A skill takes the place of the mode, so choosing one puts the other back. */
+  const skill = computed({ get: () => (current.value ? current.value.skill || "" : draftSkill.value), set: s => { if (s) mode.value = "answer"; if (current.value) { if (s) current.value.skill = s; else delete current.value.skill; touch(current.value); } else draftSkill.value = s; } });
+  function choose(m) { if (m !== "answer" && skill.value) skill.value = ""; mode.value = m; }
   const guestChats = ref(0);
 
   function save() {
@@ -39,6 +43,7 @@ export const useChats = defineStore("chats", () => {
 
   /** Loads what this browser has. Call again after the sign-in check. */
   function load() {
+    memory.load();
     const d = read(key()) || { chats: [], gone: [] };
     /* an answer that was being written when the page closed stays as it was, marked as unfinished */
     for (const c of d.chats) for (const m of c.messages || []) if (m.busy) { delete m.busy; delete m.searching; m.cut = true; }
@@ -54,7 +59,7 @@ export const useChats = defineStore("chats", () => {
   /* ---------- the learner's account ---------- */
   let timer = 0, pushing = null;
   function pushSoon() { if (!owner.value) return; clearTimeout(timer); timer = setTimeout(push, 800); }
-  const clean = c => ({ age: settings.age, title: c.title, mode: c.mode, updated: c.updated, messages: c.messages.map(({ role, content, sources, web, stopped, help }) => ({ role, content, ...(sources?.length ? { sources } : {}), ...(web?.length ? { web } : {}), ...(stopped ? { stopped } : {}), ...(help ? { help } : {}) })) });
+  const clean = c => ({ age: settings.age, title: c.title, mode: c.mode, ...(c.skill ? { skill: c.skill } : {}), updated: c.updated, messages: c.messages.map(({ role, content, files, sources, web, stopped, help }) => ({ role, content, ...(files?.length ? { files } : {}), ...(sources?.length ? { sources } : {}), ...(web?.length ? { web } : {}), ...(stopped ? { stopped } : {}), ...(help ? { help } : {}) })) });
 
   function push() {
     if (!owner.value) return Promise.resolve();
@@ -162,11 +167,11 @@ export const useChats = defineStore("chats", () => {
     const c = current.value;
     if (!c || c.messages) return;
     opening.value = id;
-    try { const { chat } = await request("GET", "/chats/" + id); Object.assign(c, { title: chat.title, mode: chat.mode, updated: chat.updated, messages: chat.messages }); save(); }
+    try { const { chat } = await request("GET", "/chats/" + id); Object.assign(c, { title: chat.title, mode: chat.mode, skill: chat.skill || "", updated: chat.updated, messages: chat.messages }); save(); }
     catch { if (currentId.value === id) openFailed.value = id; }
     finally { if (opening.value === id) opening.value = ""; }
   }
-  function startNew(projectId = "") { currentId.value = ""; draftProject.value = projectId; draftMode.value = "answer"; web.value = false; openFailed.value = ""; }
+  function startNew(projectId = "") { currentId.value = ""; draftProject.value = projectId; draftMode.value = "answer"; draftSkill.value = ""; web.value = false; openFailed.value = ""; }
   function rename(id, title) { const c = list.value.find(x => x.id === id); if (c && c.messages && title.trim()) { c.title = title.trim().slice(0, 120); touch(c); } }
   function remove(id) {
     if (live.value?.chatId === id) stop();
@@ -183,6 +188,7 @@ export const useChats = defineStore("chats", () => {
     list.value = []; gone.value = []; projects.value = [];
     at = { updated: 0, base: 0, dirty: false };
     startNew(); save();
+    memory.again();
   }
   function importGuest() {
     const have = new Set(list.value.map(c => c.id));
@@ -197,7 +203,7 @@ export const useChats = defineStore("chats", () => {
   /** Before signing out: send what is left, then clear this browser's copy, which others may use. */
   async function leave() {
     clearTimeout(timer);
-    await push();
+    await Promise.all([push(), memory.leave()]);
     if (sync.value === "ok") { try { localStorage.removeItem(key()); } catch { /* storage blocked */ } }
   }
 
@@ -225,7 +231,7 @@ export const useChats = defineStore("chats", () => {
       },
       done: d => { finish = d.finish; }
     };
-    const body = more => ({ age: settings.age, mode: chat.mode, lang: settings.lang, messages: chat.messages.filter(m => m.content.trim()).map(({ role, content }) => ({ role, content })), ...more });
+    const body = more => ({ age: settings.age, mode: chat.mode, lang: settings.lang, ...(chat.skill && owner.value ? { skill: chat.skill } : {}), ...(memory.active.length ? { memory: memory.active } : {}), messages: toSend(chat.messages), ...more });
     try {
       if (!resume) await streamChat(body({ web: web.value }), { signal: gate.signal, on });
       /* Catalyst allows 30 seconds a call, so a long answer comes in parts. Ask for the rest, three times at most. */
@@ -246,21 +252,28 @@ export const useChats = defineStore("chats", () => {
     touch(chat);
   }
 
+  /* Only the newest files go with a question: Amen reads no others, and they are the largest part of it. Files and
+     skills belong to signed-in learners; a chat that has them can still be carried on without. */
+  function toSend(messages) {
+    const said = messages.filter(m => m.content.trim()), at = said.findLastIndex(m => m.files?.length);
+    return said.map(({ role, content, files }, i) => ({ role, content, ...(i === at && owner.value ? { files } : {}) }));
+  }
+
   const dropFailed = chat => { const m = chat.messages[chat.messages.length - 1]; if (m?.role === "assistant" && !m.content.trim() && !m.help) chat.messages.pop(); };
 
-  function send(text) {
+  function send(text, files = []) {
     text = text.trim();
     if (!text || live.value) return false;
     let chat = current.value;
     if (chat && !chat.messages) return false;
     if (!chat) {
-      list.value.push({ id: newId(), title: titleOf(text), mode: draftMode.value, updated: Date.now(), messages: [], ...(project.value ? { project: project.value.id } : {}) });
+      list.value.push({ id: newId(), title: titleOf(text), mode: draftMode.value, ...(draftSkill.value ? { skill: draftSkill.value } : {}), updated: Date.now(), messages: [], ...(project.value ? { project: project.value.id } : {}) });
       if (draftProject.value) touchProjects();
       chat = list.value[list.value.length - 1];
       currentId.value = chat.id;
     }
     dropFailed(chat);
-    chat.messages.push({ role: "user", content: text });
+    chat.messages.push({ role: "user", content: text, ...(files.length ? { files } : {}) });
     answer(chat);
     return true;
   }
@@ -274,11 +287,12 @@ export const useChats = defineStore("chats", () => {
     const chat = current.value;
     if (!chat?.messages || live.value || !text.trim()) return;
     if (index === 0 && chat.title === titleOf(chat.messages[0].content)) chat.title = titleOf(text);
+    const { files } = chat.messages[index];
     chat.messages.splice(index);
-    chat.messages.push({ role: "user", content: text.trim() });
+    chat.messages.push({ role: "user", content: text.trim(), ...(files?.length ? { files } : {}) });
     answer(chat);
   }
   function resume() { const chat = current.value, m = chat?.messages?.[chat.messages.length - 1]; if (m?.role === "assistant") answer(chat, { resume: m }); }
 
-  return { list, sorted, projects, project, addProject, renameProject, removeProject, moveChat, current, currentId, mode, web, live, left, sync, full, opening, openFailed, guestChats, load, open, startNew, rename, remove, removeAll, importGuest, leave, stop, send, retry, edit, resume };
+  return { list, sorted, projects, project, addProject, renameProject, removeProject, moveChat, current, currentId, mode, skill, choose, web, live, left, sync, full, opening, openFailed, guestChats, load, open, startNew, rename, remove, removeAll, importGuest, leave, stop, send, retry, edit, resume };
 });

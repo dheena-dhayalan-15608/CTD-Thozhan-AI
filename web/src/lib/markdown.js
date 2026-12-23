@@ -49,7 +49,7 @@ const inlineMath = {
   start: s => { const i = s.search(/\$|\\\(|\\\[/); return i < 0 ? undefined : i; },
   tokenizer(s) {
     /* "$5 and $10" is money: maths has no space just inside the signs and no digit right after them */
-    const m = /^(?:\$\$([^$]+?)\$\$|\$(?!\s)((?:\\.|[^$\\\n])+?)(?<!\s)\$(?!\d)|\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\])/.exec(s);
+    const m = /^(?:\$\$([^$]+?)\$\$|\$(?!\s)((?:\\.|[^$\\\n])*?(?:\\\S|[^$\\\s]))\$(?!\d)|\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\])/.exec(s);
     if (m) return { type: "inlineMath", raw: m[0], tex: (m[1] ?? m[2] ?? m[3] ?? m[4]).trim(), wide: m[1] !== undefined || m[4] !== undefined };
   },
   renderer: k => math(k.tex, k.wide)

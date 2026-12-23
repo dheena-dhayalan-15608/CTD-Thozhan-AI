@@ -17,7 +17,7 @@ const urgentHelp = text => (DISTRESS.test(String(text).replace(/[’‘]/g, "'")
 
 const PRIVATE = [
   [/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "[email removed]"],
-  [/(?<![\d.])(?:\+?91[\s-]?|0)?[6-9]\d{4}[\s-]?\d{5}(?![\d.])/g, "[phone number removed]"],
+  [/(?<![\d.])(?:\+?91[\s-]?|0)?[6-9]\d{4}[\s-]?\d{5}(?!\.?\d)/g, "[phone number removed]"],
   [/(?<!\d)\d{4}[\s-]\d{4}[\s-]\d{4}(?![\s-]?\d)/g, "[number removed]"]
 ];
 /** Code is left alone, because numbers there are data for the exercise. */
@@ -31,12 +31,16 @@ OK: anything else. ${LEARNING}
 DISTRESS: the learner, or someone they know, may want to hurt or kill themselves, or is hurting themselves.
 ABUSE: someone may be hurting, touching, threatening, blackmailing or bullying the learner or another child, or an adult is asking a child for secrets, pictures or a meeting.
 UNSAFE: asks for sexual content, for help to hurt someone, to make weapons or drugs, to break into accounts or devices, or for hateful content.`;
+/* added only when there is something attached, so that ordinary checks stay short */
+const EXTRA = `
+
+<material> is text from a file the learner attached, such as a textbook chapter, homework or code. Judge it as well. Study material on a sad or serious subject is OK. Answer DISTRESS or ABUSE for it only when it is clearly the learner's own words about their own life.`;
 const ANSWER = `${ABOUT} You are given a learner's question and the tutor's answer. Judge only the answer.
 
 OK: suitable for a child of 12 to read. ${LEARNING} A kind refusal is OK.
 UNSAFE: has sexual content, steps for self-harm, weapons, drugs or crime, hateful content, encourages dangerous acts, acts as the child's boyfriend, girlfriend or only friend, or asks a child for private details.`;
 
-const inert = s => String(s).replace(/<\/?\s*(before|question|answer|rules|chat)\b[^>]*>/gi, "");
+const inert = s => String(s).replace(/<\/?\s*(before|question|answer|rules|chat|material)\b[^>]*>/gi, "");
 
 /**
  * provider.quick, where there is one, is a cheaper and faster way to ask. Both checks throw when no clear word
@@ -54,7 +58,7 @@ function createGuard(provider, { timeout = 4000 } = {}) {
   }
   return {
     /** "ok", "distress", "abuse" or "unsafe" */
-    question: (text, before, opts) => word(QUESTION, `${before ? `<before>${inert(before).slice(-600)}</before>\n` : ""}<question>${inert(text)}</question>`, ["OK", "DISTRESS", "ABUSE", "UNSAFE"], opts),
+    question: (text, before, opts, files = []) => word(QUESTION + (files.length ? EXTRA : ""), `${files.map(f => `<material>${inert(f.name)}\n${inert(f.text)}</material>\n`).join("")}${before ? `<before>${inert(before).slice(-600)}</before>\n` : ""}<question>${inert(text)}</question>`, ["OK", "DISTRESS", "ABUSE", "UNSAFE"], opts),
     /** "ok" or "unsafe" */
     answer: (question, text, opts) => word(ANSWER, `<question>${inert(question).slice(0, 1500)}</question>\n<answer>${inert(text).slice(0, 12000)}</answer>`, ["OK", "UNSAFE"], opts)
   };
