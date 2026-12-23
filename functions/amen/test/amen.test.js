@@ -199,6 +199,11 @@ test("Tanglish is noticed, and answered in Tamil script", using({}, async s => {
   assert.ok(!/THIS QUESTION IS IN TANGLISH/.test(await prompt("What is a loop?")));
 }));
 
+test("every mistake in the learner's code is to be named, not only the first", () => {
+  assert.match(systemPrompt({}), /explain every change you made/);
+  assert.match(systemPrompt({ mode: "debug" }), /name each mistake/);
+});
+
 test("Amen says what it is built on", () => {
   const p = systemPrompt({ base: "openai/gpt-oss-120b", mode: "guide" });
   assert.match(p, /open model openai\/gpt-oss-120b/);
