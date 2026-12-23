@@ -191,11 +191,11 @@ test("lesson search finds the right lesson and keeps quiz answers out", () => {
   assert.ok(!/Spot the bug|Which is an absolute path on Windows/.test(JSON.stringify(lessons)), "a quiz question is in the notes");
 });
 
-test("Tanglish is noticed, and answered in Tanglish", using({}, async s => {
+test("Tanglish is noticed, and answered in Tamil script", using({}, async s => {
   for (const q of ["bro intha code la enna thappu?", "loop na enna", "recursion pathi simple ah sollu", "Enaku java puriyala, epdi padikanum?", "Python epdi install panrathu", "idhu yen work aagala"]) assert.ok(isTanglish(q), q);
   for (const q of ["What is a loop?", "la la land", "Explain the Panna National Park", "Python-ல loop என்றால் என்ன?", "x = enna", "What does 'epdi' mean in the Tamil language, and where is it used?", "```\nenna = 1\nepdi = 2\nprint(enna, epdi)\n``` why is this wrong"]) assert.ok(!isTanglish(q), q);
   const prompt = async q => { await s.ask(q); return s.model.calls.at(-1).messages[0].content; };
-  assert.match(await prompt("bro intha code la enna thappu?"), /THIS QUESTION IS IN TANGLISH/);
+  assert.match(await prompt("bro intha code la enna thappu?"), /THIS QUESTION IS IN TANGLISH.*Write the reply in Tamil script/);
   assert.ok(!/THIS QUESTION IS IN TANGLISH/.test(await prompt("What is a loop?")));
 }));
 
