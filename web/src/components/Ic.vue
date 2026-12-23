@@ -2,7 +2,7 @@
 /* Line icons, drawn on a 24 by 24 grid. */
 defineProps({ n: { type: String, required: true } });
 const PATHS = {
-  menu: "M4 7h16M4 12h16M4 17h10", plus: "M12 5v14M5 12h14", send: "M12 19V5M6 11l6-6 6 6", stop: "M8 8h8v8H8z", close: "M6 6l12 12M18 6L6 18", more: "M6 12h.01M12 12h.01M18 12h.01",
+  back: "M19 12H5M11 6l-6 6 6 6", plus: "M12 5v14M5 12h14", send: "M12 19V5M6 11l6-6 6 6", stop: "M8 8h8v8H8z", close: "M6 6l12 12M18 6L6 18", more: "M6 12h.01M12 12h.01M18 12h.01",
   clip: "M19 11.500l-7.300 7.300a4.600 4.600 0 0 1-6.500-6.500l7.800-7.800a3.100 3.100 0 0 1 4.400 4.400l-7.700 7.700a1.500 1.500 0 0 1-2.200-2.200l6.800-6.800", file: "M7 3.500h7L18.500 8v12.500H7zM13.500 3.500V8.500h5M10 12.500h5.500M10 16h5.500", remember: "M12 4v9M7.500 8.500L12 13l4.500-4.500M4.500 14c.7 3.800 3.700 6 7.500 6s6.800-2.200 7.500-6",
   move: "M4 7V5h6l2 2.5h8V19H4v-5M3 10.5h9M9.5 8l2.5 2.5L9.5 13",
   flag: "M6 21V4M6 5h11l-2 4 2 4H6",

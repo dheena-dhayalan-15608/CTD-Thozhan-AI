@@ -17,6 +17,7 @@ async function ask(page, text) {
   await page.locator(".composer textarea").fill(text);
   await page.locator(".composer textarea").press("Enter");
 }
+const tab = (page, name) => page.locator(".tabrow").getByRole("button", { name }).click();
 const idle = page => expect(page.locator(".amen[aria-busy=true]")).toHaveCount(0, { timeout: 20000 });
 
 /** A pretend Catalyst sign-in. dev/server.mjs accepts "dev-<name>" as that learner's token. */
@@ -153,6 +154,7 @@ test("edit, rename and delete", async ({ page }) => {
   await page.getByRole("button", { name: "Send again" }).click();
   await idle(page);
   await expect(page.locator(".bubble")).toHaveText(["better words"]);
+  await tab(page, "History");
   await page.getByRole("button", { name: /Options for/ }).click();
   await page.getByRole("button", { name: "Rename" }).click();
   await page.getByLabel("Chat name").fill("My chat");
@@ -162,6 +164,7 @@ test("edit, rename and delete", async ({ page }) => {
   await page.locator(".rowmenu").getByRole("button", { name: "Delete" }).click();
   await page.locator(".modal").getByRole("button", { name: "Delete" }).click();
   await expect(page.locator(".chatname")).toHaveCount(0);
+  await tab(page, "Chat");
   await expect(page.locator(".welcome")).toBeVisible();
 });
 
@@ -174,14 +177,18 @@ test("a signed-in learner finds the chat on another device, and signing out clea
   await idle(a);
   await a.waitForResponse(r => r.request().method() === "PUT" && r.ok());
   const b = await open();
+  await tab(b, "History");
   await b.locator(".chatname").click();
   await expect(b.locator(".bubble")).toHaveText("வணக்கம் 😀 RAM என்றால் என்ன?");
+  await tab(b, "History");
   await b.getByRole("button", { name: /Options for/ }).click();
   await b.locator(".rowmenu").getByRole("button", { name: "Delete" }).click();
   await b.locator(".modal").getByRole("button", { name: "Delete" }).click();
   await b.waitForResponse(r => r.request().method() === "DELETE" && r.ok());
   await a.reload();
-  await expect(a.locator(".chatname")).toHaveCount(0);
+  await tab(a, "History");
+  await expect(a.locator(".page")).toContainText("Your chats will appear here");
+  await tab(a, "Chat");
   await ask(a, "another one");
   await idle(a);
   await a.locator(".who").click();
@@ -193,11 +200,9 @@ test("a signed-in learner finds the chat on another device, and signing out clea
 test("Tamil, on a phone, with nothing wider than the screen", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
-  await page.getByRole("button", { name: "Open the menu" }).click();
   await page.locator(".langbtn").click();
-  await page.getByRole("button", { name: "மெனுவை மூடு" }).click();
   await expect(page.locator(".welcome h2")).toHaveText("வணக்கம்");
-  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(".welcome,.scroller,.side")].every(e => e.scrollWidth <= e.clientWidth + 1));
+  const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(".welcome,.scroller,.topbar,.tabbar")].every(e => e.scrollWidth <= e.clientWidth + 1));
   expect(await fits()).toBe(true);
   await page.getByRole("button", { name: "உதவும் வழிகள், கோப்புகள், திறன்கள்" }).click();
   await page.getByRole("menuitemradio").nth(2).click();
@@ -232,13 +237,14 @@ test("Search the web makes Amen search for any question, and a new chat turns it
   await ask(page, "plain words again");
   await idle(page);
   await expect(page.locator(".sources a")).toHaveCount(2);
-  await page.getByRole("button", { name: "New chat" }).first().click();
+  await page.getByRole("button", { name: "New chat" }).click();
   await expect(page.locator(".composer .filechip")).toHaveCount(0);
 });
 
 test("About names Claude and its maker, not an open model", async ({ page }) => {
   await page.route("**/server/amen/health", r => r.fulfill({ json: { ready: true, base: "Claude Sonnet 5.6", host: "Anthropic", maker: "Anthropic", web: false } }));
   await page.goto("/");
+  await tab(page, "Settings");
   await page.getByRole("button", { name: "About Amen" }).click();
   await expect(page.locator(".modal")).toContainText("built on Claude Sonnet 5.6, a model made by Anthropic");
   await expect(page.locator(".modal")).not.toContainText("open model");

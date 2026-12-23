@@ -13,7 +13,9 @@ test.afterEach(async ({ page }) => { expect(page.errors).toEqual([]); });
 
 async function ask(page, text) { await page.locator(".composer textarea").fill(text); await page.locator(".composer textarea").press("Enter"); }
 const idle = page => expect(page.locator(".amen[aria-busy=true]")).toHaveCount(0, { timeout: 20000 });
+const tab = (page, name) => page.locator(".tabrow").getByRole("button", { name }).click();
 async function make(page, name) {
+  await tab(page, "Projects");
   await page.getByRole("button", { name: "New project", exact: true }).click();
   await page.getByLabel("Project name").fill(name);
   await page.getByRole("button", { name: "Create", exact: true }).click();
@@ -34,29 +36,30 @@ test("a project keeps its chats together; chats can be moved; deleting it keeps 
   await expect(page.locator(".inwhich")).toContainText("Science");
   await ask(page, "inside chat");
   await idle(page);
-  const project = page.locator(".projects");
-  await expect(project.locator(".inproject .chatname")).toHaveText(["inside chat"]);
-  await page.getByRole("button", { name: "New chat", exact: true }).first().click();
+  await tab(page, "Projects");
+  const project = page.locator(".projectcard"), inside = project.locator(".projectchat:not(.add)");
+  await expect(inside).toHaveText(["inside chat"]);
+  await page.getByRole("button", { name: "New chat", exact: true }).click();
   await expect(page.locator(".inwhich")).toHaveCount(0);
 
+  await tab(page, "History");
   await page.getByRole("button", { name: "Options for outside chat" }).click();
   await page.getByRole("button", { name: "Move to a project" }).click();
   await page.locator(".movelist").getByRole("button", { name: "Science" }).click();
-  await expect(project.locator(".inproject .chatname")).toHaveCount(2);
+  await expect(page.locator(".chatname small")).toHaveText(["Science", "Science"]);
+  await tab(page, "Projects");
+  await expect(inside).toHaveCount(2);
   await page.reload();
-  await expect(project.locator(".inproject .chatname")).toHaveCount(2);
+  await expect(inside).toHaveCount(2);
 
-  await project.locator(".projectrow .chatname").click();
-  await expect(project.locator(".inproject")).toHaveCount(0);
-  await page.getByRole("button", { name: "Options for project Science" }).click();
-  await page.locator(".rowmenu").getByRole("button", { name: "Rename" }).click();
+  await page.getByRole("button", { name: "Rename Science" }).click();
   await page.getByLabel("Project name").fill("Class 10");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(project).toContainText("Class 10");
-  await page.getByRole("button", { name: "Options for project Class 10" }).click();
-  await page.locator(".rowmenu").getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Delete Class 10" }).click();
   await page.locator(".modal").getByRole("button", { name: "Delete" }).click();
   await expect(project).toHaveCount(0);
+  await tab(page, "History");
   await expect(page.locator(".chatname")).toHaveCount(2);
 });
 
@@ -74,8 +77,9 @@ test("a signed-in learner finds projects on another device", async ({ page, brow
   await other.route("**/__catalyst/**", r => r.fulfill({ status: 404, body: "" }));
   await signedIn(other, "projuser");
   await other.goto(page.url().split("#")[0]);
-  await expect(other.locator(".projects .projectrow")).toContainText("Physics");
-  await expect(other.locator(".inproject .chatname")).toHaveText(["what is force"]);
+  await tab(other, "Projects");
+  await expect(other.locator(".projectcard h3")).toHaveText("Physics");
+  await expect(other.locator(".projectchat:not(.add)")).toHaveText(["what is force"]);
 });
 
 test("the drawings cover the page in both themes, and can be turned off for good", async ({ page }) => {

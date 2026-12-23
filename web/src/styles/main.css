@@ -27,11 +27,10 @@
    chat, so that words stay easy to read. The button with the kolam turns them off. */
 :root{--doodle:.1}:root[data-theme="dark"]{--doodle:.085}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--doodle:.085}}
-body::before,.side::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--ink);opacity:var(--doodle);-webkit-mask:url("/doodles.svg") 0 0/352px auto;mask:url("/doodles.svg") 0 0/352px auto}
-.side::before{display:none;position:absolute}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--ink);opacity:var(--doodle);-webkit-mask:url("/doodles.svg") 0 0/352px auto;mask:url("/doodles.svg") 0 0/352px auto}
 body:has(.thread)::before{opacity:calc(var(--doodle)*.6)}
-:root[data-doodles="off"] body::before,:root[data-doodles="off"] .side::before{display:none}
-@media print,(prefers-contrast:more),(forced-colors:active){body::before,.side::before{display:none!important}}
+:root[data-doodles="off"] body::before{display:none}
+@media print,(prefers-contrast:more),(forced-colors:active){body::before{display:none!important}}
 [hidden]{display:none!important}
 html,body,#app{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 1.125rem/1.62 var(--body);-webkit-font-smoothing:antialiased;overflow:hidden}
@@ -58,29 +57,11 @@ button:disabled{cursor:default;opacity:.45}
 .btn.small{min-height:2.4rem;padding:.35rem .95rem;font-size:.95rem}
 .btn .ic{width:1.05rem;height:1.05rem}
 
-/* layout: chats, conversation, side panel */
-.app{height:100dvh;display:grid;grid-template-columns:minmax(0,1fr)}
-.app.side-open{grid-template-columns:18rem minmax(0,1fr)}
-.main{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;padding-right:env(safe-area-inset-right,0px)}
-.app:not(.side-open) .main{padding-left:env(safe-area-inset-left,0px)}
-
-.side{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line);padding:calc(.6rem + env(safe-area-inset-top,0px)) .7rem calc(.6rem + env(safe-area-inset-bottom,0px)) calc(.7rem + env(safe-area-inset-left,0px))}
-.side-top{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
-.brand{display:flex;align-items:center;gap:.6rem;font:650 1.2rem/1.2 var(--display);font-stretch:108%;min-width:0}
-.brand img,.welcome img{border-radius:24%;flex:none}
-.sidenew{display:flex;flex-direction:column;gap:.1rem;margin:.9rem 0 .7rem}
-.sidenew button{display:flex;align-items:center;gap:.85rem;min-height:2.85rem;padding:0 .7rem;border-radius:12px;font:600 1.06rem/1.25 var(--display)}
-.sidenew button:hover{background:var(--accent-soft)}
-.sidenew .ic{width:1.6rem;height:1.6rem}
+/* layout: the conversation, the side panel beside it, and the bar below both */
+.app{height:100dvh;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr)}
+.main{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;padding:0 env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)}
 .si{stroke:var(--accent)}.si .b{stroke:var(--c-fn)}.si .c{fill:var(--bad);stroke:none}
 .doodlebtn .si{stroke:var(--muted)}.doodlebtn.on .si{stroke:var(--accent)}
-.projectrow .chatname{display:flex;align-items:center;gap:.45rem;padding-left:.45rem;font-weight:600}
-.projectrow .chatname span{overflow:hidden;text-overflow:ellipsis}
-.projectrow .chatname .ic{width:1rem;height:1rem;color:var(--muted);transition:transform .15s ease}.projectrow .ic.shut{transform:rotate(-90deg)}
-.projectrow.here .chatname{color:var(--accent)}
-.chatmore.add{width:2.1rem}.chatmore.add .ic{width:1.1rem;height:1.1rem;stroke-width:2}
-.chatlist .inproject{margin:0 0 .3rem 1rem;padding-left:.2rem;border-left:1px solid var(--line-strong)}
-.inproject .quiet{padding:.3rem .9rem .5rem}
 .inwhich{display:inline-flex;align-items:center;gap:.6rem;max-width:100%;margin:0 0 1rem;font-weight:600}
 .inwhich span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.inwhich .linkbtn{font-weight:400;min-height:2rem}
 .movelist{display:flex;flex-direction:column;border-top:1px solid var(--line);max-height:50vh;overflow-y:auto}
@@ -90,33 +71,33 @@ button:disabled{cursor:default;opacity:.45}
 .find .ic{width:1.05rem;height:1.05rem}
 .find:focus-within{outline:2px solid var(--accent)}
 .find input{flex:1;min-width:0;min-height:2.6rem;border:0;background:none;outline:none;color:var(--ink)}
-.chatlist{flex:1;overflow-y:auto;margin:0 -.35rem;padding:.2rem .35rem 1rem;overscroll-behavior:contain}
-.chatlist>.quiet{padding:.6rem .9rem}
-.chatlist h2{font:700 .86rem var(--body);color:var(--muted);padding:.9rem .9rem .25rem}
-.chatlist ul{list-style:none;margin:0;padding:0}
-.chatrow{position:relative;display:flex;align-items:center;border-radius:12px}
+.chatlist h2{font:700 .9rem var(--body);color:var(--muted);padding:0 0 .3rem}
+.chatlist ul{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.chatrow{position:relative;display:flex;align-items:center;border-bottom:1px solid var(--line)}
 .chatrow:hover,.chatrow:focus-within{background:var(--surface)}
-.chatrow:has([aria-current]){background:var(--surface);font-weight:700}
-.chatname{flex:1;min-width:0;min-height:2.6rem;padding:.3rem 0 .3rem .9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.chatmore{width:2.5rem;height:2.6rem;display:grid;place-items:center;border-radius:12px;color:var(--muted)}
-.chatmore .ic{stroke-width:3}
-@media (hover:hover){.chatmore{opacity:0}.projectrow .chatmore,.chatrow:hover .chatmore,.chatmore:focus-visible,.chatmore[aria-expanded="true"]{opacity:1}}
+.chatname{flex:1;min-width:0;min-height:3.1rem;padding:.45rem .6rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chatname small{display:block;color:var(--muted);font-size:.88rem;line-height:1.3}
+.chatmore{width:2.75rem;height:2.75rem;display:grid;place-items:center;border-radius:12px;color:var(--muted);flex:none}
+.chatmore:hover{background:var(--accent-soft);color:var(--ink)}.chatmore .ic{stroke-width:3}
 .rowmenu{position:absolute;right:.2rem;top:2.5rem;z-index:5;min-width:10rem;padding:.35rem;border-radius:14px;background:var(--raised);border:1px solid var(--line);box-shadow:var(--shadow);font-weight:400}
 .rowmenu button{display:flex;align-items:center;gap:.6rem;width:100%;min-height:2.6rem;padding:0 .7rem;border-radius:10px}
 .rowmenu button:hover,.rowmenu button:focus-visible{background:var(--accent-soft)}
 .rowmenu .danger{color:var(--bad)}
-.side-foot{display:flex;align-items:center;gap:.1rem;border-top:1px solid var(--line);padding-top:.6rem}
-.who{display:flex;align-items:center;gap:.55rem;flex:1;min-width:0;min-height:2.75rem;border-radius:999px;padding-right:.4rem}
+.who{display:flex;align-items:center;gap:.55rem;max-width:100%;min-height:2.75rem;border-radius:999px;padding-right:.8rem}
 .who:hover{background:var(--accent-soft)}
-.who-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-size:.96rem}
+.who-name{max-width:10rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;font-size:1rem}
 .face{display:grid;place-items:center;width:2.1rem;height:2.1rem;margin-left:.3rem;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:700;flex:none}
 .face .ic{width:1.15rem;height:1.15rem}
-.side-foot .iconbtn{width:2.5rem;height:2.5rem}
+.topnew{display:flex;align-items:center;gap:.5rem;min-height:2.75rem;padding:0 .9rem 0 .7rem;border-radius:999px;font:600 1rem/1.25 var(--display)}
+.topnew:hover{background:var(--accent-soft)}.topnew .ic{width:1.5rem;height:1.5rem}
 .langbtn{min-height:2.5rem;padding:0 .5rem;border-radius:999px;font-weight:700;font-size:.88rem;flex:none}
 .langbtn:hover{background:var(--accent-soft)}
 
-.topbar{display:flex;align-items:center;gap:.3rem;border-bottom:1px solid var(--line);min-height:calc(3.5rem + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) .7rem 0}
-.topbar h1{flex:1;min-width:0;font-size:1rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:.3rem .5rem}
+/* the title is in the middle, however much stands on either side */
+.topbar{display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,auto) minmax(max-content,1fr);align-items:center;gap:.3rem;border-bottom:1px solid var(--line);min-height:calc(3.5rem + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) .7rem 0}
+.topbar>div{display:flex;align-items:center;gap:.1rem}.topbar>div:last-child{justify-content:flex-end}
+.topbar h1{min-width:0;font-size:1rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:.3rem .5rem}
+@media (max-width:640px){.topbar{padding-inline:.4rem}.topbar .roomy,.topnew span{display:none}.topnew{width:2.75rem;padding:0;justify-content:center}.who-name{max-width:4.6rem}.topbar h1{padding-inline:.2rem}}
 .banner{margin:.7rem 1rem .6rem;padding:.7rem 1rem;border-radius:14px;background:var(--surface);border:1px solid var(--line-strong);font-size:.97rem}
 
 .scroller{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;outline:none;scrollbar-gutter:stable both-edges}
@@ -160,6 +141,7 @@ button:disabled{cursor:default;opacity:.45}
 .cnote{text-align:center;font-size:.86rem;color:var(--muted);padding:.4rem .5rem 0}
 .cnote.bad{color:var(--bad)}
 
+.welcome img{border-radius:24%}
 .welcome{flex:1;min-height:0;overflow-y:auto;display:flex;padding:1rem 1.1rem calc(2rem + env(safe-area-inset-bottom,0px))}
 .welcome-in{width:100%;max-width:43rem;margin:auto;text-align:center}
 .welcome h2{font-size:clamp(2.6rem,7vw,4.4rem);font-weight:700;font-stretch:118%;line-height:1.08;letter-spacing:-.012em;margin-top:.8rem}
@@ -252,17 +234,12 @@ button:disabled{cursor:default;opacity:.45}
 .panel footer{display:flex;flex-wrap:wrap;gap:.5rem;padding:.7rem 1.2rem calc(.7rem + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
 @media (min-width:1180px){
   .app.panel-open{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-  .app.side-open.panel-open{grid-template-columns:18rem minmax(0,1fr) minmax(0,1fr)}
 }
 @media (max-width:1179px){.panel{position:fixed;inset:0 0 0 auto;width:min(100vw,38rem);z-index:20;box-shadow:var(--shadow)}}
 @media (max-width:860px){
-  .app.side-open{grid-template-columns:minmax(0,1fr)}
-  .side{position:fixed;isolation:isolate;background:var(--bg);inset:0 auto 0 0;width:min(20rem,86vw);z-index:15;box-shadow:var(--shadow)}
-  .scrim{position:fixed;inset:0;z-index:14;background:rgba(10,16,14,.5)}
   .thread{padding-inline:.3rem}.dock{padding-inline:.7rem}
   .panel{width:100vw;border-left:0}
 }
-@media (max-width:860px){.side::before{display:block}}
 .composer{container-type:inline-size}
 @media (max-height:640px){.welcome img{display:none}.lede{margin-bottom:1rem}}
 
@@ -303,7 +280,8 @@ button.filechip:hover{border-color:var(--accent);background:var(--accent-soft)}
 .cbox.dragging{border-style:dashed;border-color:var(--accent);background:var(--surface)}
 .plusmenu .needs{padding:.5rem .8rem .4rem;font-size:.92rem;line-height:1.4;color:var(--muted)}
 .plusmenu h3{display:flex;align-items:center;gap:.5rem;padding:.7rem .8rem .3rem;font:700 .9rem var(--body);color:var(--muted)}
-.plusmenu .attach{justify-content:flex-start;gap:.8rem}
+.plusmenu .attach{justify-content:flex-start;gap:.8rem}.plusmenu .si{stroke:var(--accent)}
+.plusmenu .manage{min-height:2.75rem;color:var(--accent);font-weight:600}
 .filetext{white-space:pre-wrap;overflow-wrap:anywhere}
 .modal .tick{display:flex;gap:.7rem;align-items:center}.modal>.modal-in>.tick input{margin-top:0}
 .notes{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
@@ -343,31 +321,22 @@ button.filechip:hover{border-color:var(--accent);background:var(--accent-soft)}
 .looks i{position:relative;width:2.8rem;height:1.6rem;border-radius:1rem .45rem 1rem .45rem;border:1.5px solid var(--line-strong);background:var(--surface);flex:none}
 .looks i::after{content:"";position:absolute;top:.18rem;left:.2rem;width:1.05rem;height:1.05rem;border-radius:.6rem .25rem .6rem .25rem;background:var(--muted);transition:transform .15s ease}
 .looks [aria-checked="true"] i{background:var(--accent);border-color:var(--accent)}.looks [aria-checked="true"] i::after{transform:translateX(1.15rem);background:var(--accent-ink)}
-/* the bar at the foot of the page */
-.tabbar{container-type:inline-size;display:flex;justify-content:center;gap:.6rem;padding:.4rem .7rem calc(.6rem + env(safe-area-inset-bottom,0px))}
-.tabrow{position:relative;flex:1;min-width:0;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));border:1px solid var(--line-strong);border-radius:var(--leaf);background:var(--surface);box-shadow:var(--shadow);touch-action:pan-y;user-select:none;-webkit-user-select:none}
-.tabrow button,.tabme{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1rem;min-width:0;height:3.7rem;color:var(--muted);font:600 .76rem/1.25 var(--display);text-align:center}
-.tabrow button span,.tabme>span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-:root:lang(ta) .tabbar button{font-size:.72rem;letter-spacing:-.01em}
-.tabrow .ic{width:1.5rem;height:1.5rem}.tabrow .on,.tabme.on{color:var(--ink)}
+.backbtn{display:inline-flex;align-items:center;gap:.5rem;align-self:flex-start;min-height:2.75rem;padding:0 .9rem 0 .5rem;margin-left:-.5rem;border-radius:999px;color:var(--accent);font-weight:600}.backbtn:hover{background:var(--accent-soft)}
+/* the bar at the foot of the page, from edge to edge */
+.tabbar{grid-column:1/-1;container-type:inline-size;padding:0 env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);border-top:1px solid var(--line-strong);background:var(--surface)}
+.tabrow{position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.tabrow button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1rem;min-width:0;height:3.9rem;color:var(--muted);font:600 .8rem/1.25 var(--display);text-align:center}
+.tabrow button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tabrow .ic{width:1.5rem;height:1.5rem}.tabrow .on,.tabrow button:hover{color:var(--ink)}
 .tabrow [aria-current]{cursor:grab;touch-action:none}.tabrow.dragging,.tabrow.dragging button{cursor:grabbing}
 .leaf{position:absolute;top:0;bottom:0;left:0;width:calc(100%/var(--n));transition:transform .28s cubic-bezier(.3,1.2,.5,1);pointer-events:none}
 .leaf::before{content:"";position:absolute;inset:.3rem;border-radius:1.5rem .55rem 1.5rem .55rem;background:var(--raised);border:1.5px solid var(--accent)}
 .tabrow.dragging .leaf{transition:none}.tabrow.dragging .leaf::before{background:var(--accent-soft)}
-.tabme{width:4.4rem;flex:none;align-self:stretch;height:auto;padding:0 .2rem;border:1px solid var(--line-strong);border-radius:.8rem 1.8rem .8rem 1.8rem;background:var(--surface);box-shadow:var(--shadow)}
-.tabme.on{border-color:var(--accent);background:var(--raised)}.tabme .face{margin:0;width:1.6rem;height:1.6rem;font-size:.9rem}
-.app:has(.tabbar) .dock,.app:has(.tabbar) .welcome{padding-bottom:.2rem}
+.app:has(.tabbar) .dock,.app:has(.tabbar) .welcome{padding-bottom:.5rem}
 /* with the room for it, the bar is slimmer, and each name stands beside its icon */
-@container (min-width:37rem){
-  .tabrow{flex:0 1 35rem}
-  .tabrow button,.tabme{flex-direction:row;gap:.55rem;font-size:.98rem}
-  .tabrow button{height:3.2rem}
-  :root:lang(ta) .tabbar button{font-size:.9rem}
-  .tabrow button:hover,.tabme:hover{color:var(--ink)}
-  .tabme{width:auto;padding:0 1.2rem 0 .8rem}
-}
+@container (min-width:37rem){.tabrow button{flex-direction:row;gap:.6rem;height:3.5rem;font-size:1rem}}
 @media (max-width:640px){.skillset.owner small{display:none}}
-@media (max-height:480px){.tabrow button{height:2.6rem}.tabrow button span,.tabme>span:last-child{display:none}}
+@media (max-height:480px){.tabrow button{height:2.75rem}}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
-@media print{.side,.dock,.topbar,.panel,.acts{display:none!important}body,.scroller{overflow:visible}.app,html,body,#app{height:auto;display:block}}
+@media print{.tabbar,.dock,.topbar,.panel,.acts{display:none!important}body,.scroller{overflow:visible}.app,html,body,#app{height:auto;display:block}}

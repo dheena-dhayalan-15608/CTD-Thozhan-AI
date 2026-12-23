@@ -3,19 +3,17 @@
    current one on to it. The bar goes away while a phone's keyboard is up, so that there is room to write. */
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import SideIcon from "./SideIcon.vue";
-import Ic from "./Ic.vue";
-import { account } from "../account.js";
 import { t } from "../i18n.js";
 const props = defineProps({ tabs: { type: Array, required: true }, now: { type: String, required: true } });
 const emit = defineEmits(["go"]);
-const ICONS = { chat: "chat", projects: "project", memory: "memory", skills: "skill" };
+const ICONS = { chat: "chat", history: "history", projects: "project", settings: "settings" };
 const row = ref(null), shift = ref(0), dragging = ref(false);
 const at = computed(() => props.tabs.indexOf(props.now));
 const step = () => row.value.clientWidth / props.tabs.length;
-/* the tab the leaf would settle on: a third of the way is enough to reach the next one */
+/* the tab the leaf would settle on: a third of the way, and never more than 90 pixels, is enough to reach the next one */
 const aim = computed(() => {
   if (!dragging.value) return at.value;
-  const d = shift.value / step(), n = Math.abs(d) < 0.34 ? 0 : Math.sign(d) * Math.max(1, Math.round(Math.abs(d)));
+  const w = step(), d = shift.value / w, n = Math.abs(shift.value) < Math.min(w * 0.34, 90) ? 0 : Math.sign(d) * Math.max(1, Math.round(Math.abs(d)));
   return Math.min(props.tabs.length - 1, Math.max(0, at.value + n));
 });
 
@@ -62,6 +60,5 @@ onBeforeUnmount(() => window.visualViewport?.removeEventListener("resize", measu
       <span v-if="at >= 0" class="leaf" :style="{ transform: `translateX(calc(${at * 100}% + ${shift}px))` }" aria-hidden="true" />
       <button v-for="(k, i) in tabs" :key="k" type="button" :data-tab="k" :class="{ on: i === aim }" :aria-current="k === now ? 'page' : null" @click="tap(k)"><SideIcon :n="ICONS[k]" /><span>{{ t("tab_" + k) }}</span></button>
     </div>
-    <button type="button" :class="['tabme', { on: now === 'settings' }]" :aria-current="now === 'settings' ? 'page' : null" @click="emit('go', 'settings')"><span class="face" aria-hidden="true"><template v-if="account.user">{{ (account.user.name || account.user.email || "?").slice(0, 1).toUpperCase() }}</template><Ic v-else n="user" /></span><span>{{ t(account.user ? "tab_settings" : "tab_signIn") }}</span></button>
   </nav>
 </template>

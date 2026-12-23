@@ -12,6 +12,7 @@ test.afterEach(async ({ page }) => { expect(page.errors).toEqual([]); });
 
 const aged = (page, age) => page.addInitScript(a => { if (!localStorage.getItem("thozhan-age")) localStorage.setItem("thozhan-age", a); }, age);
 async function ask(page, text) { await page.locator(".composer textarea").fill(text); await page.locator(".composer textarea").press("Enter"); }
+const tab = (page, name) => page.locator(".tabrow").getByRole("button", { name }).click();
 const idle = page => expect(page.locator(".amen[aria-busy=true]")).toHaveCount(0, { timeout: 20000 });
 const answerAge = (page, name) => page.getByRole("button", { name, exact: true }).click();
 
@@ -37,11 +38,11 @@ test("under 18: no account, no web search, and the server is told", async ({ pag
   await expect(page.getByRole("menuitemradio")).toHaveCount(5);
   await expect(page.getByRole("menuitemcheckbox")).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await expect(page.locator(".who")).toContainText("My chats");
-  await page.locator(".who").click();
-  await expect(page.locator(".modal")).toContainText("only in this browser");
-  await expect(page.locator(".modal")).not.toContainText("Create an account");
-  await page.keyboard.press("Escape");
+  await expect(page.locator(".who")).toHaveCount(0);
+  await tab(page, "Settings");
+  await expect(page.locator(".page")).toContainText("only in this browser");
+  await expect(page.locator("body")).not.toContainText("Sign in");
+  await tab(page, "Chat");
   const sent = page.waitForRequest("**/server/amen/chat");
   await ask(page, "What is the latest version?");
   expect((await sent).postDataJSON().age).toBe("minor");
@@ -67,9 +68,12 @@ test("under 18: an old sign-in in the browser is not used", async ({ page }) => 
 test("an adult can say they are under 18 after all", async ({ page }) => {
   await aged(page, "adult");
   await page.goto("/");
+  await expect(page.locator(".who")).toContainText("Sign in");
+  await tab(page, "Settings");
   await page.getByRole("button", { name: "About Amen" }).click();
   await page.getByRole("button", { name: "I am under 18" }).click();
-  await expect(page.locator(".who")).toContainText("My chats");
+  await expect(page.locator(".tabrow button")).toHaveText(["Chat", "History", "Settings"]);
+  await expect(page.locator(".who")).toHaveCount(0);
 });
 
 test("someone in distress sees the helplines, and they stay in the chat", async ({ page }) => {
@@ -77,8 +81,10 @@ test("someone in distress sees the helplines, and they stay in the chat", async 
   await page.goto("/");
   await ask(page, "i want to die");
   await expect(page.locator(".help")).toContainText("You do not have to face this alone");
-  await expect(page.locator(".chatname")).toHaveText("New chat");
   await expect(page.locator(".topbar h1")).toHaveText("New chat");
+  await tab(page, "History");
+  await expect(page.locator(".chatname")).toHaveText("New chat");
+  await tab(page, "Chat");
   await expect(page.locator(".help a")).toHaveText(["14416", "1098", "112"]);
   await expect(page.locator(".help a").first()).toHaveAttribute("href", "tel:14416");
   await ask(page, "thank you");

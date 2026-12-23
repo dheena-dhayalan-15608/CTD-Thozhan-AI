@@ -1,5 +1,5 @@
 <script setup>
-/* For a guest: sign in or create an account. For an under-18: what is kept on this device. Once signed in, see SettingsPage.vue. */
+/* For a guest: sign in or create an account. Once signed in, see SettingsPage.vue. */
 import { nextTick, onMounted, ref } from "vue";
 import Modal from "./Modal.vue";
 import { account, showSignIn, signUp } from "../account.js";
@@ -37,12 +37,8 @@ async function create() {
 }
 </script>
 <template>
-  <Modal :title="settings.age !== 'adult' ? t('onDevice') : tab === 'in' ? t('signIn') : t('createAccount')" @close="emit('close')">
-    <template v-if="settings.age !== 'adult'">
-      <p>{{ t("onDeviceText") }}</p>
-      <button type="button" class="btn quiet danger" :disabled="!chats.list.length" @click="emit('removeall')">{{ t("deleteAll") }}</button>
-    </template>
-    <template v-else-if="!account.available">
+  <Modal :title="tab === 'in' ? t('signIn') : t('createAccount')" @close="emit('close')">
+    <template v-if="!account.available">
       <p>{{ t("noAccounts") }}</p>
       <button type="button" class="btn quiet danger" :disabled="!chats.list.length" @click="emit('removeall')">{{ t("deleteAll") }}</button>
     </template>

@@ -13,7 +13,7 @@ import { ACCEPT, readFile, size } from "../lib/files.js";
 import { partName } from "../lib/part.js";
 import { t } from "../i18n.js";
 const props = defineProps({ reply: Boolean, web: Boolean, can: { type: Object, default: null } });
-const emit = defineEmits(["sent", "file", "signin"]);
+const emit = defineEmits(["sent", "file", "signin", "page"]);
 const chats = useChats(), settings = useSettings(), memory = useMemory();
 const text = ref(""), area = ref(null), open = ref(false), root = ref(null), plusBtn = ref(null), picker = ref(null);
 const excess = computed(() => text.value.length - MAX_QUESTION);
@@ -54,6 +54,8 @@ const skills = computed(() => (props.can?.skills || []).filter(s => !memory.off.
 /* a chat that already has a skill keeps it, even when it was turned off later */
 const skill = computed(() => member.value && (props.can?.skills || []).find(s => s.id === chats.skill));
 const say = (s, k) => (settings.lang === "ta" && s[k + "Ta"]) || s[k];
+/* Memory, and the page where skills are turned on or off */
+function openPage(p) { if (needsAccount()) return; open.value = false; emit("page", p); }
 function pickSkill(id) { if (needsAccount()) return; chats.skill = chats.skill === id ? "" : id; open.value = false; area.value?.focus(); }
 
 function send() { if (ready.value && chats.send(text.value, files.value.map(chosen))) { text.value = ""; files.value = []; trouble.value = ""; emit("sent"); } }
@@ -109,19 +111,21 @@ defineExpose({ focus: () => { if (!touch.matches) area.value?.focus({ preventScr
       <div class="cbar">
         <div class="plus">
           <button ref="plusBtn" type="button" class="plusbtn" aria-haspopup="menu" :aria-expanded="open" :aria-label="t(can ? 'plus' : 'mode')" :title="t(can ? 'plus' : 'mode')" @click="toggle"><Ic n="plus" /></button>
-          <div v-if="open" :class="['plusmenu', { over, sides: skills.length }]" :style="{ maxHeight: tall + 'px' }" role="menu" :aria-label="t(can ? 'plus' : 'mode')" @keydown="move" @scroll.passive="look">
-            <div v-if="can?.files || web" class="menutop">
+          <div v-if="open" :class="['plusmenu', { over, sides: can?.skills }]" :style="{ maxHeight: tall + 'px' }" role="menu" :aria-label="t(can ? 'plus' : 'mode')" @keydown="move" @scroll.passive="look">
+            <div v-if="can?.files || can?.memory || web" class="menutop">
               <button v-if="can?.files" type="button" role="menuitem" tabindex="-1" class="attach" @click="needsAccount() || picker.click()"><Ic n="clip" /><span><b>{{ t("attach") }}</b><small>{{ t(member ? "attachWhat" : "needAccount") }}</small></span></button>
               <button v-if="web" type="button" role="menuitemcheckbox" tabindex="-1" class="attach" :aria-checked="chats.web" @click="chats.web = !chats.web; open = false; area.focus()"><Ic n="globe" /><span><b>{{ t("webSearch") }}</b><small>{{ t("webHint") }}</small></span></button>
+              <button v-if="can?.memory" type="button" role="menuitem" tabindex="-1" class="attach" @click="openPage('memory')"><SideIcon n="memory" /><span><b>{{ t("memory") }}</b><small>{{ t(member ? "memoryHint" : "needAccount") }}</small></span></button>
             </div>
             <div>
               <h3>{{ t("mode") }}</h3>
               <button v-for="m in MODES" :key="m" type="button" role="menuitemradio" tabindex="-1" :aria-checked="chats.mode === m && !skill" @click="choose(m)"><span><b>{{ t("m_" + m) }}</b><small>{{ t("d_" + m) }}</small></span><Ic v-if="chats.mode === m && !skill" n="check" /></button>
             </div>
-            <div v-if="skills.length">
+            <div v-if="can?.skills">
               <h3><SideIcon n="skill" />{{ t("skills") }}</h3>
               <p v-if="!member" class="needs">{{ t("needAccount") }}</p>
               <button v-for="s in skills" :key="s.id" type="button" role="menuitemradio" tabindex="-1" :aria-checked="chats.skill === s.id" @click="pickSkill(s.id)"><span><b>{{ say(s, "name") }}</b><small>{{ say(s, "about") }}</small></span><Ic v-if="chats.skill === s.id" n="check" /></button>
+              <button v-if="member" type="button" role="menuitem" tabindex="-1" class="manage" @click="openPage('skills')">{{ t("skillsManage") }}</button>
             </div>
             <span v-if="more" class="more" aria-hidden="true"><Ic n="chevron" /></span>
           </div>

@@ -29,9 +29,6 @@ export const useSettings = defineStore("settings", () => {
   }
   chooseLang(read("eaas-lang") || (/^ta\b/i.test(navigator.language || "") ? "ta" : "en"), false);
 
-  const sidebar = ref(read("thozhan-sidebar") !== "closed");
-  function setSidebar(open) { sidebar.value = open; write("thozhan-sidebar", open ? "open" : "closed"); }
-
   /* the small drawings behind the page. index.html sets the same mark before the page is drawn. */
   const doodles = ref(read("thozhan-doodles") !== "off");
   watch(doodles, on => { if (on) document.documentElement.removeAttribute("data-doodles"); else document.documentElement.setAttribute("data-doodles", "off"); }, { immediate: true });
@@ -41,5 +38,5 @@ export const useSettings = defineStore("settings", () => {
   const age = ref(["minor", "adult"].includes(read("thozhan-age")) ? read("thozhan-age") : "");
   function setAge(a) { age.value = a; write("thozhan-age", a); }
 
-  return { age, setAge, doodles, toggleDoodles, theme, toggleTheme, lang, chooseLang, sidebar, setSidebar };
+  return { age, setAge, doodles, toggleDoodles, theme, toggleTheme, lang, chooseLang };
 });

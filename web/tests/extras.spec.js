@@ -14,6 +14,7 @@ test.afterEach(async ({ page }) => { expect(page.errors).toEqual([]); });
 
 const box = page => page.locator(".composer textarea");
 const tab = (page, name) => page.locator(".tabrow").getByRole("button", { name }).click();
+const plus = async (page, name) => { await page.getByRole("button", { name: "Ways to help, files and skills" }).click(); await page.getByRole("menuitem", { name }).click(); };
 async function ask(page, text) {
   const sent = page.waitForRequest(r => r.url().endsWith("/chat"));
   await box(page).fill(text);
@@ -128,7 +129,7 @@ test("a skill is chosen from the plus menu, takes the place of the mode, and sta
 test("memory: add, change, turn off, delete; it goes with each question", async ({ page }) => {
   await signedIn(page, "noteuser");
   await page.goto("/");
-  await tab(page, "Memory");
+  await plus(page, "Memory");
   await page.getByLabel("Add a note").fill("I am in Class 10");
   await page.getByLabel("Add a note").press("Enter");
   await page.getByLabel("Add a note").fill("My exam is in March");
@@ -146,7 +147,7 @@ test("memory: add, change, turn off, delete; it goes with each question", async 
   await tab(page, "Chat");
   expect((await ask(page, "and mass")).memory).toBeUndefined();
   await page.reload();
-  await tab(page, "Memory");
+  await plus(page, "Memory");
   await expect(page.getByLabel("Use my notes in answers")).not.toBeChecked();
   await expect(page.locator(".notes li")).toHaveCount(1);
   await page.getByRole("button", { name: "Delete all notes" }).click();
@@ -157,7 +158,7 @@ test("memory: add, change, turn off, delete; it goes with each question", async 
 test("an adult's notes follow the account, and stay when all chats are deleted", async ({ page, browser }) => {
   await signedIn(page, "memuser");
   await page.goto("/");
-  await tab(page, "Memory");
+  await plus(page, "Memory");
   const saved = page.waitForResponse(r => r.url().endsWith("/memory") && r.request().method() === "PUT");
   await page.getByLabel("Add a note").fill("I study at night");
   await page.getByLabel("Add a note").press("Enter");
@@ -176,7 +177,7 @@ test("an adult's notes follow the account, and stay when all chats are deleted",
   await other.route("**/__catalyst/**", r => r.fulfill({ status: 404, body: "" }));
   await signedIn(other, "memuser");
   await other.goto(page.url().split("#")[0]);
-  await tab(other, "Memory");
+  await plus(other, "Memory");
   await expect(other.getByLabel("Note 1")).toHaveValue("I study at night");
   await expect(other.locator(".page")).toContainText("saved to your account");
 });
@@ -184,13 +185,14 @@ test("an adult's notes follow the account, and stay when all chats are deleted",
 test("a guest can chat at once; files, skills, memory and projects open the sign-in", async ({ page }) => {
   await page.goto("/");
   const signIn = page.locator(".modal"), shut = async () => { await expect(signIn).toBeVisible(); await page.keyboard.press("Escape"); await expect(signIn).toHaveCount(0); };
-  await page.locator(".side").getByRole("button", { name: "New project", exact: true }).click(); await shut();
-  for (const name of ["Projects", "Memory", "Skills"]) { await tab(page, name); await shut(); }
-  const plus = page.getByRole("button", { name: "Ways to help, files and skills" });
-  await plus.click();
+  await tab(page, "Projects"); await shut();
+  await plus(page, "Memory"); await shut();
+  const more = page.getByRole("button", { name: "Ways to help, files and skills" });
+  await more.click();
+  await expect(page.getByRole("menuitem", { name: "Manage skills" })).toHaveCount(0);
   await expect(page.locator(".plusmenu")).toContainText("need a free account");
   await page.getByRole("menuitem", { name: /Attach a file/ }).click(); await shut();
-  await plus.click();
+  await more.click();
   await page.getByRole("menuitemradio", { name: /Study plan/ }).click(); await shut();
   await attach(page, text("a.txt", "x")); await shut();
   await expect(page.locator(".composer .filechip")).toHaveCount(0);
@@ -209,8 +211,7 @@ test("under 18: only the chat is offered, because accounts are for adults", asyn
   const body = await ask(page, "what is force");
   expect(Object.keys(body).sort()).toEqual(["age", "lang", "messages", "mode", "web"]);
   await expect(page.getByRole("button", { name: "Ways to help, files and skills" })).toHaveCount(0);
-  await expect(page.locator(".side").getByRole("button", { name: "New project", exact: true })).toHaveCount(0);
-  await expect(page.locator(".tabbar")).toHaveCount(0);
+  await expect(page.locator(".tabrow button")).toHaveText(["Chat", "History", "Settings"]);
 });
 
 test("with an older Amen that has none of this, the page offers none of it", async ({ page }) => {
@@ -218,14 +219,14 @@ test("with an older Amen that has none of this, the page offers none of it", asy
   await page.goto("/");
   await expect(page.getByRole("button", { name: /How should Amen help/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "Ways to help, files and skills" })).toHaveCount(0);
-  await expect(page.locator(".tabrow button")).toHaveText(["Chat", "Projects"]);
+  await expect(page.locator(".tabrow button")).toHaveText(["Chat", "History", "Projects", "Settings"]);
 });
 
 /* ---------- Skills ---------- */
 test("a learner turns skills off for themselves, and cannot edit them", async ({ page }) => {
   await signedIn(page, "switcher");
   await page.goto("/");
-  await tab(page, "Skills");
+  await plus(page, "Manage skills");
   await expect(page.locator(".page")).toContainText("Turn off the ones you do not use");
   await expect(page.getByRole("button", { name: "Add a skill" })).toHaveCount(0);
   const saved = page.waitForResponse(r => r.url().endsWith("/memory") && r.request().method() === "PUT");
@@ -240,7 +241,7 @@ test("a learner turns skills off for themselves, and cannot edit them", async ({
 test("the owner adds, edits, moves and deletes a skill for everyone", async ({ page, browser }) => {
   await signedIn(page, "owner");
   await page.goto("/");
-  await tab(page, "Skills");
+  await plus(page, "Manage skills");
   const names = () => page.locator(".skillname b").allTextContents(), said = t => expect(page.locator(".page")).toContainText(t);
   await expect(page.locator(".skillname")).toHaveCount(6);
   await page.getByRole("button", { name: "Add a skill" }).click();
@@ -251,7 +252,7 @@ test("the owner adds, edits, moves and deletes a skill for everyone", async ({ p
   await page.getByLabel(/^Guide for Amen/).fill("Give one sum at a time.");
   /* leaving by mistake does not lose what was written */
   await tab(page, "Chat");
-  await tab(page, "Skills");
+  await plus(page, "Manage skills");
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Maths drill");
   await page.getByRole("button", { name: "Save" }).click();
   await said("Saved for everyone");
@@ -287,33 +288,33 @@ const current = page => page.locator(".tabbar [aria-current=page]");
 async function dragLeaf(page, dx, steps = 8) {
   const b = await page.locator(".tabrow [aria-current=page]").boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
   await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y, { steps }); await page.mouse.up();
-  return b.width;
 }
+const tabWidth = async page => (await page.locator(".tabrow button").first().boundingBox()).width;
 
-test("the bar: tap a tab, or drag the leaf to it", async ({ page }) => {
-  await phone(page, "bar1");
+for (const wide of [false, true]) test("the bar: tap a tab, or drag the leaf to it, on a " + (wide ? "computer" : "phone"), async ({ page }) => {
+  if (wide) { await signedIn(page, "bar1w"); await page.goto("/"); } else await phone(page, "bar1");
+  await expect(page.locator(".tabrow button")).toHaveText(["Chat", "History", "Projects", "Settings"]);
   await expect(current(page)).toHaveText("Chat");
   await box(page).fill("half a question");
-  await page.locator(".tabrow").getByRole("button", { name: "Memory" }).click();
-  await expect(current(page)).toHaveText("Memory");
-  await expect(page.locator(".page")).toContainText("Amen reads these notes");
+  await tab(page, "Projects");
+  await expect(current(page)).toHaveText("Projects");
   await expect(box(page)).toBeHidden();
-  await page.locator(".tabrow").getByRole("button", { name: "Chat" }).click();
+  await tab(page, "Chat");
   await expect(box(page)).toHaveValue("half a question");
 
-  const w = (await page.locator(".tabrow button").first().boundingBox()).width;
-  await dragLeaf(page, w); await expect(current(page)).toHaveText("Projects");
-  await dragLeaf(page, w * 0.4); await expect(current(page)).toHaveText("Memory");
-  await dragLeaf(page, w * 0.2); await expect(current(page)).toHaveText("Memory");
-  await dragLeaf(page, w * 5); await expect(current(page)).toHaveText("Skills");
+  const w = await tabWidth(page), near = Math.min(w * 0.4, 100);
+  await dragLeaf(page, w); await expect(current(page)).toHaveText("History");
+  await dragLeaf(page, near); await expect(current(page)).toHaveText("Projects");
+  await dragLeaf(page, near / 2); await expect(current(page)).toHaveText("Projects");
+  await dragLeaf(page, w * 5); await expect(current(page)).toHaveText("Settings");
   await dragLeaf(page, -w * 3); await expect(current(page)).toHaveText("Chat");
   /* a drag that starts on another tab is not a drag of the leaf */
   const other = await page.locator(".tabrow button").nth(2).boundingBox();
   await page.mouse.move(other.x + 9, other.y + 9); await page.mouse.down(); await page.mouse.move(other.x + 9 - w, other.y + 9, { steps: 5 }); await page.mouse.up();
   await expect(current(page)).toHaveText("Chat");
   /* and the next tap still works */
-  await page.locator(".tabrow").getByRole("button", { name: "Skills" }).click();
-  await expect(current(page)).toHaveText("Skills");
+  await tab(page, "History");
+  await expect(current(page)).toHaveText("History");
   await page.goBack();
   await expect(current(page)).toHaveText("Chat");
 });
@@ -323,14 +324,14 @@ test("the leaf follows the finger, and marks the tab it would settle on", async 
   const leaf = page.locator(".leaf"), start = await leaf.boundingBox(), y = start.y + 20;
   await page.mouse.move(start.x + 30, y); await page.mouse.down(); await page.mouse.move(start.x + 30 + 50, y, { steps: 5 });
   expect(Math.abs((await leaf.boundingBox()).x - start.x - 50)).toBeLessThan(2);
-  await expect(page.locator(".tabrow .on")).toHaveText("Projects");
+  await expect(page.locator(".tabrow .on")).toHaveText("History");
   await page.mouse.move(start.x + 30, y, { steps: 5 }); await page.mouse.up();
   await expect(current(page)).toHaveText("Chat");
 });
 
-test("phone pages: projects, notes and settings", async ({ page }) => {
+test("the pages on a phone: projects, history, notes and settings", async ({ page }) => {
   await phone(page, "bar3");
-  await page.locator(".tabrow").getByRole("button", { name: "Projects" }).click();
+  await tab(page, "Projects");
   await page.locator(".page").getByRole("button", { name: "New project" }).click();
   await page.getByLabel("Project name").fill("Science");
   await page.getByRole("button", { name: "Create", exact: true }).click();
@@ -338,78 +339,79 @@ test("phone pages: projects, notes and settings", async ({ page }) => {
   await expect(page.locator(".inwhich")).toContainText("Science");
   await ask(page, "what is light");
   await page.locator(".mine .acts").getByRole("button", { name: "Remember this" }).click({ force: true });
-  await expect(current(page)).toHaveText("Memory");
+  await expect(page.locator(".topbar h1")).toHaveText("Memory");
   await expect(page.getByLabel("Add a note")).toHaveValue("what is light");
-  await page.locator(".tabrow").getByRole("button", { name: "Projects" }).click();
+  await page.getByRole("button", { name: "Back to the chat" }).click();
+  await expect(page.locator(".mine")).toBeVisible();
+  await tab(page, "History");
+  await expect(page.locator(".chatname small")).toHaveText("Science");
+  await page.locator(".chatname").click();
+  await expect(page.locator(".mine")).toContainText("what is light");
+  await tab(page, "Projects");
   await page.locator(".projectcard").getByRole("button", { name: "what is light" }).click();
   await expect(page.locator(".mine")).toContainText("what is light");
-  await page.locator(".tabme").click();
+  await page.locator(".who").click();
   await expect(page.locator(".page")).toContainText("Signed in as Ravi");
   const dark = page.getByRole("switch", { name: "Dark theme" }), was = await dark.getAttribute("aria-checked");
   await dark.click();
   await expect(dark).not.toHaveAttribute("aria-checked", was);
   await page.reload();
-  await expect(page.locator(".tabme")).toHaveAttribute("aria-current", "page");
+  await expect(current(page)).toHaveText("Settings");
 });
 
-test("the bar for a guest opens the sign-in; under-18s have no bar", async ({ page }) => {
-  await phone(page, "");
-  await dragLeaf(page, 70);
+test("a guest: sign-in only at the top left, Projects opens it, History and Settings do not", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Sign in" })).toHaveCount(1);
+  const who = await page.locator(".who").boundingBox();
+  expect(who.x).toBeLessThan(30); expect(who.y).toBeLessThan(30);
+  await dragLeaf(page, await tabWidth(page) * 2);
   await expect(page.locator(".modal")).toContainText("Sign in");
   await page.keyboard.press("Escape");
   await expect(current(page)).toHaveText("Chat");
-  await page.evaluate(() => localStorage.setItem("thozhan-age", "minor"));
-  await page.reload();
-  await expect(box(page)).toBeVisible();
-  await expect(page.locator(".tabbar")).toHaveCount(0);
+  for (const name of ["History", "Settings"]) { await tab(page, name); await expect(current(page)).toHaveText(name); await expect(page.locator(".modal")).toHaveCount(0); }
+  await expect(page.locator(".page")).toContainText("only in this browser");
+  await tab(page, "Chat");
+  await page.locator(".who").click();
+  await expect(page.locator(".modal")).toContainText("Sign in");
 });
 
-test("in Tamil on the smallest phones nothing is wider than the screen or cut off", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("eaas-lang", "ta"));
-  await phone(page, "bar4", 600);
-  for (const n of [0, 1, 2, 3]) {
-    await page.locator(".tabrow button").nth(n).click();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(".page,.tabbar")].every(e => e.scrollWidth <= e.clientWidth + 1))).toBe(true);
+test("there is no sidebar, and the bar goes from edge to edge, with code open beside the chat too", async ({ page }) => {
+  await signedIn(page, "edge");
+  for (const width of [360, 900, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    await expect(page.locator(".side")).toHaveCount(0);
     const bar = await page.locator(".tabbar").boundingBox();
-    expect(bar.y + bar.height).toBeLessThanOrEqual(601);
-    expect(await page.locator(".tabbar button > span:last-child").evaluateAll(all => all.every(e => e.scrollWidth <= e.clientWidth + 1))).toBe(true);
+    expect([bar.x, bar.width, bar.y + bar.height]).toEqual([0, width, 800]);
   }
-  await page.locator(".tabrow button").first().click();
-  expect(await box(page).evaluate(b => getComputedStyle(b).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
-  expect((await page.locator(".cbox").boundingBox()).height).toBeLessThan(64);
-});
-
-test("on a computer the bar is there too, beside the sidebar: click, drag, Back", async ({ page }) => {
-  await signedIn(page, "desk1");
-  await page.goto("/");
-  await expect(page.locator(".side")).toBeVisible();
-  const bar = await page.locator(".tabbar").boundingBox(), main = await page.locator(".main").boundingBox();
-  expect(bar.x).toBeGreaterThanOrEqual(main.x);
-  expect(bar.y + bar.height).toBeLessThanOrEqual(720);
-  expect(bar.height).toBeLessThan(80);
-  const w = (await page.locator(".tabrow button").first().boundingBox()).width;
-  await dragLeaf(page, w); await expect(current(page)).toHaveText("Projects");
-  await dragLeaf(page, w * 2); await expect(current(page)).toHaveText("Skills");
-  await tab(page, "Memory"); await expect(page.locator(".page")).toContainText("Amen reads these notes");
-  await page.locator(".who").click(); await expect(page.locator(".page")).toContainText("Signed in as Ravi");
-  await expect(page.locator(".tabme")).toHaveAttribute("aria-current", "page");
-  await page.goBack(); await expect(current(page)).toHaveText("Memory");
-  await tab(page, "Chat"); await expect(box(page)).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await ask(page, "Write a number guessing game in Python");
+  await expect(page.locator(".panel")).toBeVisible();
+  const bar = await page.locator(".tabbar").boundingBox(), panel = await page.locator(".panel").boundingBox();
+  expect(bar.width).toBe(1440);
+  expect(panel.y + panel.height).toBeLessThanOrEqual(bar.y + 1);
+  await tab(page, "History");
+  await expect(page.locator(".panel")).toHaveCount(0);
   /* a shorter window is not a keyboard: the bar stays */
-  await box(page).focus();
-  await page.setViewportSize({ width: 1280, height: 480 });
+  await tab(page, "Chat"); await box(page).focus();
+  await page.setViewportSize({ width: 1440, height: 480 });
   await expect(page.locator(".tabbar")).toBeVisible();
 });
 
-for (const lang of ["en", "ta"]) test("the bar's names are never cut off, at any width: " + lang, async ({ page }) => {
+for (const lang of ["en", "ta"]) test("nothing is cut off or wider than the screen, at any width: " + lang, async ({ page }) => {
   await page.addInitScript(l => localStorage.setItem("eaas-lang", l), lang);
   await signedIn(page, "desk2" + lang);
   await page.goto("/");
-  for (const width of [360, 600, 700, 861, 900, 960, 1024, 1280, 1920]) {
+  for (const width of [360, 600, 700, 900, 1280, 1920]) {
     await page.setViewportSize({ width, height: 720 });
-    await expect(page.locator(".tabbar")).toBeVisible();
-    const cut = await page.locator(".tabbar button > span:last-child").evaluateAll(all => all.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent));
-    expect(cut, String(width)).toEqual([]);
-    expect(await page.evaluate(() => document.querySelector(".main").scrollWidth <= document.querySelector(".main").clientWidth), String(width)).toBe(true);
+    for (const n of [1, 2, 3, 0]) {
+      await page.locator(".tabrow button").nth(n).click();
+      const cut = await page.locator(".tabrow button > span, .topbar h1").evaluateAll(all => all.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent));
+      expect(cut, String(width)).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(".page,.main,.topbar,.tabbar")].every(e => e.scrollWidth <= e.clientWidth + 1)), String(width)).toBe(true);
+    }
   }
+  await page.setViewportSize({ width: 360, height: 600 });
+  expect(await box(page).evaluate(b => getComputedStyle(b).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
+  expect((await page.locator(".cbox").boundingBox()).height).toBeLessThan(64);
 });

@@ -2,12 +2,19 @@
 /* CTD's own icons, in the two line colours and the spark of the CTD mark:
    chat - the mark's chat bubble; project - a palm-leaf manuscript (olai chuvadi), many leaves tied into one bundle;
    memory - an oil lamp (agal vilakku) that is kept burning; skill - the pen that writes on palm leaf (ezhuthani);
+   history - a clock drawn in the two curves of the mark; settings - two sliders with palm-leaf knobs;
    kolam - the drawings on the page. */
 defineProps({ n: { type: String, required: true } });
 </script>
 <template>
   <svg class="ic si" viewBox="0 0 24 24" aria-hidden="true">
-    <template v-if="n === 'chat'">
+    <template v-if="n === 'history'">
+      <path d="M12.600 3.500A8.500 8.500 0 1 0 12.600 20.500" /><path class="b" d="M16.300 4.700A8.500 8.500 0 0 1 16.300 19.300" /><path d="M12 7.500V12l3.200 2.200" /><circle class="c" cx="12" cy="12" r="1.500" />
+    </template>
+    <template v-else-if="n === 'settings'">
+      <path d="M3.500 7.500H11M17 7.500h3.500M11 10.300V8a3.200 3.200 0 0 1 3.200-3.200H17V7a3.200 3.200 0 0 1-3.200 3.300z" /><path class="b" d="M3.500 16.500H7M13 16.500h7.500M7 19.300V17a3.200 3.200 0 0 1 3.200-3.200H13V16a3.200 3.200 0 0 1-3.200 3.300z" /><circle class="c" cx="14" cy="7.500" r="1.200" />
+    </template>
+    <template v-else-if="n === 'chat'">
       <path d="M15.75 4.1A8.5 8.5 0 0 0 3.5 14.4" /><path class="b" d="M19.6 8.9A8.5 8.5 0 0 1 18.6 16.1L20.6 20.4L16 18.7A8.5 8.5 0 0 1 5.8 17.8" />
       <path class="c" d="M11.6 7c.5 3 1.5 4 4.5 4.5-3 .5-4 1.5-4.5 4.5-.5-3-1.5-4-4.5-4.5 3-.5 4-1.5 4.5-4.5z" />
     </template>

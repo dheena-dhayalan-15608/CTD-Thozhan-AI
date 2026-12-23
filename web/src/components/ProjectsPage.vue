@@ -1,5 +1,5 @@
 <script setup>
-/* Every project, as a card with its chats. The sidebar lists them too. */
+/* Every project, as a card with its chats. */
 import SideIcon from "./SideIcon.vue";
 import Ic from "./Ic.vue";
 import { useChats } from "../stores/chats.js";
