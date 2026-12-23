@@ -58,7 +58,7 @@ button:disabled{cursor:default;opacity:.45}
 .side{display:flex;flex-direction:column;min-height:0;background:var(--bg);border-right:1px solid var(--line);padding:calc(.6rem + env(safe-area-inset-top,0px)) .7rem calc(.6rem + env(safe-area-inset-bottom,0px)) calc(.7rem + env(safe-area-inset-left,0px))}
 .side-top{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
 .brand{display:flex;align-items:center;gap:.6rem;font:650 1.2rem/1.2 var(--display);font-stretch:108%;min-width:0}
-.brand img,.welcome img,.thinking img{border-radius:24%;flex:none}
+.brand img,.welcome img{border-radius:24%;flex:none}
 .newchat{display:flex;align-items:center;gap:.6rem;min-height:2.75rem;margin:.8rem 0 .5rem;padding:0 .9rem;border-radius:999px;border:1.5px solid var(--line-strong);font:600 1rem var(--display)}
 .newchat:hover{border-color:var(--accent);background:var(--accent-soft)}
 .find{display:flex;align-items:center;gap:.5rem;padding:0 .8rem;border-radius:999px;color:var(--muted);background:var(--surface);margin-bottom:.4rem}
@@ -154,11 +154,20 @@ button:disabled{cursor:default;opacity:.45}
 @media (hover:hover){.mine .acts button{opacity:0}.mine:hover .acts button,.mine .acts button:focus-visible{opacity:1}}
 .amen{min-width:0}
 .amen .acts{margin-left:-.65rem}
-.thinking{display:flex;align-items:center;gap:.65rem;color:var(--muted)}
-.thinking span{display:inline-flex;gap:.25rem}
-.thinking i{width:.38rem;height:.38rem;border-radius:50%;background:var(--accent);animation:dot 1.2s infinite ease-in-out}
-.thinking i:nth-child(2){animation-delay:.15s}.thinking i:nth-child(3){animation-delay:.3s}
-@keyframes dot{0%,70%,100%{opacity:.3}35%{opacity:1}}
+/* The CTD mark draws itself: the green curve, the blue one that closes into a chat bubble, then the two sparks.
+   At rest, and for people who ask for less motion, it is simply the finished mark. */
+.thinking{display:flex;align-items:center;gap:.7rem;color:var(--muted)}
+.thinking svg{flex:none;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.thinking .m1,.thinking .m2{stroke-dasharray:1 2;animation:draw1 3s cubic-bezier(.45,.05,.3,1) infinite}
+.thinking .m1{stroke:var(--accent)}.thinking .m2{stroke:var(--c-fn);animation-name:draw2}
+.thinking .m3{fill:var(--bad);transform-box:fill-box;transform-origin:center;animation:spark1 3s ease-in-out infinite}
+.thinking .m4{animation-name:spark2}
+.thinking span{animation:rise .35s ease}
+@keyframes draw1{0%{stroke-dashoffset:1.05}32%,82%{stroke-dashoffset:0}100%{stroke-dashoffset:-1.05}}
+@keyframes draw2{0%,14%{stroke-dashoffset:1.05}50%,86%{stroke-dashoffset:0}100%{stroke-dashoffset:-1.05}}
+@keyframes spark1{0%,42%{transform:scale(0) rotate(-45deg)}54%{transform:scale(1.15)}62%,84%{transform:none}96%,100%{transform:scale(0)}}
+@keyframes spark2{0%,52%{transform:scale(0) rotate(-45deg)}64%{transform:scale(1.2)}72%,84%{transform:none}96%,100%{transform:scale(0)}}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .notice{display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap;margin-top:.8rem;padding:.65rem 1rem;border-radius:14px;background:var(--surface);border:1px solid var(--line)}
 .notice.bad{background:var(--bad-soft);border-color:var(--bad);color:var(--ink)}
 .notice p{flex:1 1 14rem}

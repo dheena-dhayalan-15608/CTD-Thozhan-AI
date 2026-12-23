@@ -2,7 +2,7 @@
 /* The routes. Everything that belongs to Catalyst (who is signed in, the Data Store, the cache, its own model)
    comes in through `services`, so the same app runs on Catalyst, on a laptop and in tests. */
 const express = require("express");
-const { systemPrompt } = require("./lib/persona");
+const { systemPrompt, isTanglish } = require("./lib/persona");
 const { chatRequest, chatId, savedChat, report, Refusal } = require("./lib/validate");
 const { createSearch } = require("./lib/lessons");
 const { createLimits } = require("./lib/limits");
@@ -104,7 +104,7 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
     const pages = look ? await web.search(topic, { signal: gone.signal }) : undefined;
 
     if (!ask.continuing) send("start", { left, sources: hits.map(({ score, ...h }) => h), web: (pages || []).map(({ text, ...p }) => p) });
-    const messages = [{ role: "system", content: systemPrompt({ ...ask, hits, web: pages, base: provider.base, maker: provider.maker }) }, ...ask.messages];
+    const messages = [{ role: "system", content: systemPrompt({ ...ask, hits, web: pages, base: provider.base, maker: provider.maker, tanglish: isTanglish(last) }) }, ...ask.messages];
     if (ask.continuing) messages.push({ role: "user", content: "Continue." });
     let written = "", finish = "";
     try {

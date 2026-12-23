@@ -2,6 +2,7 @@
 /* One message. Amen's text is Markdown and is drawn again as it arrives, at most once per frame. */
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import Ic from "./Ic.vue";
+import Thinking from "./Thinking.vue";
 import { render, PANEL_LINES } from "../lib/markdown.js";
 import { useChats } from "../stores/chats.js";
 import { useSettings } from "../stores/settings.js";
@@ -66,7 +67,7 @@ function saveEdit() { if (!draft.value.trim()) return; editing.value = false; ch
   <article v-else class="msg amen" :aria-busy="!!m.busy">
     <h3 class="sr">{{ t("amen") }}</h3>
     <div v-if="m.content" class="prose" @click="click" v-html="out.html" />
-    <p v-if="m.busy && !m.content" class="thinking"><img src="/logo-mark.webp" alt="" width="28" height="28">{{ t(m.searching ? "searching" : "thinking") }}<span aria-hidden="true"><i /><i /><i /></span></p>
+    <Thinking v-if="m.busy && !m.content" :mode="mode" :searching="!!m.searching" />
     <template v-if="!m.busy">
       <div v-if="options.length" class="quizrow"><button v-for="o in options" :key="o" type="button" :aria-label="t('quizAnswer', { x: o })" @click="chats.send(o)">{{ o }}</button></div>
       <div v-if="m.help" class="notice help" role="alert">

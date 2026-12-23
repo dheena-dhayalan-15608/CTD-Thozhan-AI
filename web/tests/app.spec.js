@@ -91,6 +91,21 @@ test("an answer cut off by the size limit is finished by itself", async ({ page 
   await expect(page.locator(".prose")).toHaveText("This answer was cut and this is the rest of it.");
 });
 
+test("while Amen thinks, the line fits the mode, changes if it takes long, and goes when the answer comes", async ({ page }) => {
+  let release;
+  await page.route("**/server/amen/chat", async r => { await new Promise(ok => { release = ok; }); await r.continue(); });
+  await page.goto("/");
+  await page.locator(".modes button").filter({ hasText: "Quiz me" }).click();
+  await ask(page, "quiz me on files");
+  const line = page.locator(".thinking");
+  await expect(line).toHaveText("Preparing a question…");
+  await expect(line.locator("svg")).toHaveAttribute("aria-hidden", "true");
+  await expect(line).toHaveText("Breaking it into small steps…", { timeout: 5000 });
+  release();
+  await expect(page.locator(".prose")).toContainText("Question 1 of 5");
+  await expect(line).toHaveCount(0);
+});
+
 test("stop, then continue", async ({ page }) => {
   await page.goto("/");
   await ask(page, "a slow answer please");
