@@ -274,3 +274,26 @@ test("a refused sign-up never says that an email was sent", async ({ page }) => 
   await create.click();
   await expect(page.locator(".modal")).toContainText("We sent a link to ravi@example.com");
 });
+
+test("a newer version is loaded when the site opens, once, and never while someone writes", async ({ page }) => {
+  let loads = 0, asked = 0;
+  await page.route(url => url.pathname === "/", async r => {
+    if (r.request().resourceType() !== "fetch") { loads++; return r.continue(); }
+    asked++;
+    const res = await r.fetch();
+    await r.fulfill({ response: res, body: (await res.text()).replace(/index-[\w-]+\.js/, "index-newer.js") });
+  });
+  await page.goto("/");
+  await expect.poll(() => loads).toBe(2);
+  await expect(page.locator(".welcome")).toBeVisible();
+  await expect.poll(() => asked).toBe(3);
+  await page.waitForTimeout(800);
+  expect(loads).toBe(2);
+
+  await page.evaluate(() => sessionStorage.clear());
+  await page.addInitScript(() => addEventListener("DOMContentLoaded", () => { const t = document.createElement("textarea"); t.value = "half a question"; document.body.append(t); }));
+  await page.reload();
+  await expect.poll(() => asked).toBe(4);
+  await page.waitForTimeout(800);
+  expect(loads).toBe(3);
+});

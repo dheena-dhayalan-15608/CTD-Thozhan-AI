@@ -20,6 +20,7 @@ import { useChats } from "./stores/chats.js";
 import { useSettings } from "./stores/settings.js";
 import { account, startAccount, noAccount } from "./account.js";
 import { request } from "./api.js";
+import { pageLink } from "./config.js";
 import { t } from "./i18n.js";
 
 const chats = useChats(), settings = useSettings();
@@ -175,7 +176,7 @@ function onEsc() { if (dialog.value) return; if (drawer.value) setSide(false); e
       <h3>{{ t("aboutPrivacy") }}</h3><p>{{ t("aboutPrivacyText") }}</p><p v-if="adult && health?.web">{{ t("aboutPrivacyWeb") }}</p><p>{{ t("aboutFree") }}</p>
       <h3>{{ t("ageGroup") }}</h3>
       <p v-if="adult">{{ t("ageIsAdult") }} <button type="button" class="linkbtn" @click="toUnder18">{{ t("ageSwitch") }}</button></p><p v-else>{{ t("ageIsMinor") }}</p>
-      <p>{{ t("readMore") }} <a href="./safe-use.html" target="_blank">{{ t("safeUse") }}</a> · <a href="./privacy.html" target="_blank">{{ t("privacy") }}</a></p>
+      <p>{{ t("readMore") }} <a :href="pageLink('safe-use')" target="_blank">{{ t("safeUse") }}</a> · <a :href="pageLink('privacy')" target="_blank">{{ t("privacy") }}</a></p>
     </Modal>
     <Modal v-else-if="dialog?.kind === 'project'" :title="t('newProject')" @close="dialog = null">
       <p>{{ t("projectWhat") }}</p>

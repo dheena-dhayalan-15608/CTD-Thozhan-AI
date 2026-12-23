@@ -8,3 +8,5 @@ export const LESSONS_OPEN = false;
 export const CONTACT_EMAIL = "dhayalan.deenu.prem@zohomail.in";
 export const MODES = ["answer", "simple", "guide", "quiz", "debug"];
 export const MAX_QUESTION = 8000;
+/* privacy.html and safe-use.html, always the newest */
+export const pageLink = name => `./${name}.html?v=${__BUILT__}`;

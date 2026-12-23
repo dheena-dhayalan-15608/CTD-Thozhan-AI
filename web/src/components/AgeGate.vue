@@ -3,6 +3,7 @@
    that there is no reason to give a false one. The dialog cannot be closed without an answer. */
 import { onMounted, ref } from "vue";
 import { useSettings } from "../stores/settings.js";
+import { pageLink } from "../config.js";
 import { t } from "../i18n.js";
 const emit = defineEmits(["done"]);
 const settings = useSettings(), box = ref(null);
@@ -20,7 +21,7 @@ function pick(age) { settings.setAge(age); emit("done"); }
         <button type="button" class="btn quiet" @click="pick('minor')">{{ t("ageMinor") }}</button>
         <button type="button" class="btn quiet" @click="pick('adult')">{{ t("ageAdult") }}</button>
       </div>
-      <p class="quiet">{{ t("readMore") }} <a href="./safe-use.html" target="_blank">{{ t("safeUse") }}</a> · <a href="./privacy.html" target="_blank">{{ t("privacy") }}</a></p>
+      <p class="quiet">{{ t("readMore") }} <a :href="pageLink('safe-use')" target="_blank">{{ t("safeUse") }}</a> · <a :href="pageLink('privacy')" target="_blank">{{ t("privacy") }}</a></p>
     </div>
   </dialog>
 </template>

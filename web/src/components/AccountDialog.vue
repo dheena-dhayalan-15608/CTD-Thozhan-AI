@@ -5,6 +5,7 @@ import Modal from "./Modal.vue";
 import { account, showSignIn, signUp } from "../account.js";
 import { useChats } from "../stores/chats.js";
 import { useSettings } from "../stores/settings.js";
+import { pageLink } from "../config.js";
 import { t } from "../i18n.js";
 const emit = defineEmits(["close", "removeall"]);
 const chats = useChats(), settings = useSettings();
@@ -57,7 +58,7 @@ async function create() {
       <label>{{ t("first") }}<input v-model="f.first" autocomplete="given-name" maxlength="80"></label>
       <label>{{ t("last") }}<small>{{ t("lastHint") }}</small><input v-model="f.last" autocomplete="family-name" maxlength="80"></label>
       <label>{{ t("email") }}<small>{{ t("emailHint") }}</small><input v-model="f.email" type="email" autocomplete="email" maxlength="200"></label>
-      <label class="tick"><input v-model="f.agree" type="checkbox"><span>{{ t("agree") }} <a href="./privacy.html" target="_blank">{{ t("privacy") }}</a></span></label>
+      <label class="tick"><input v-model="f.agree" type="checkbox"><span>{{ t("agree") }} <a :href="pageLink('privacy')" target="_blank">{{ t("privacy") }}</a></span></label>
       <p v-if="problem" class="bad" role="alert">{{ problem }}</p>
       <button class="btn" :disabled="busy">{{ busy ? t("creating") : t("createAccount") }}</button>
       <button type="button" class="btn quiet" @click="go('in')">{{ t("haveAccount") }}</button>
