@@ -6,7 +6,7 @@ const { systemPrompt } = require("./lib/persona");
 const { chatRequest, chatId, savedChat, report, Refusal } = require("./lib/validate");
 const { createSearch } = require("./lib/lessons");
 const { createLimits } = require("./lib/limits");
-const { createProvider, ModelError } = require("./lib/provider");
+const { createProvider, onGroq, ModelError } = require("./lib/provider");
 const { createQuickml } = require("./lib/quickml");
 const { createClaude } = require("./lib/claude");
 const { createWeb, needsWeb } = require("./lib/web");
@@ -30,8 +30,12 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
   /* Claude when its key is set, then Catalyst's own model when its endpoint is set, then any other host */
   const claude = !!env.AMEN_CLAUDE_API_KEY, own = !claude && !!env.AMEN_QUICKML_ENDPOINT;
   const provider = claude ? createClaude(env, { fetchImpl, log }) : own ? createQuickml(env, { log }) : createProvider(env, { fetchImpl, log });
-  /* Claude costs money from the first question, so the site never runs without a daily total. "0" removes it. */
-  const limits = createLimits(claude && !env.AMEN_TOTAL_DAILY ? { ...env, AMEN_TOTAL_DAILY: "200" } : env, { log });
+  /* Claude costs money from the first question, so the site never runs without a daily total. "0" removes it.
+     Groq's free plan allows 100 requests and 200,000 tokens a day for each model, and 8,000 tokens a minute. That is
+     about 80 answers for everyone, so each learner's share is smaller and less of a long chat is sent. */
+  const free = !claude && !own && onGroq(env);
+  const usual = claude ? { AMEN_TOTAL_DAILY: "200" } : free ? { AMEN_GUEST_DAILY: "5", AMEN_MEMBER_DAILY: "10", AMEN_TOTAL_DAILY: "80" } : {};
+  const limits = createLimits({ ...env, ...Object.fromEntries(Object.entries(usual).filter(([k]) => !env[k])) }, { log });
   const web = createWeb(env, { fetchImpl, log });
   const guard = createGuard(provider);
   /* what was stopped, and never who asked or what they wrote, so that problems can be seen */
@@ -55,7 +59,7 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
 
   app.post("/chat", route(async (req, res, s) => {
     const started = Date.now();
-    const ask = chatRequest(req.body), { adult } = ask;
+    const ask = chatRequest(req.body, free ? { history: 8000 } : {}), { adult } = ask;
     if (!adult) for (const m of ask.messages) if (m.role === "user") m.content = withoutPrivate(m.content);
     const asked = ask.messages.filter(m => m.role === "user").map(m => m.content);
     const last = asked[asked.length - 1] || "", before = asked.length > 1 ? asked[asked.length - 2] : "";

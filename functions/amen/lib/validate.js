@@ -11,7 +11,7 @@ const MAX_MESSAGE = 8000;   // characters in one question
 const MAX_HISTORY = 14000;  // characters of the chat sent to the model
 const MAX_MESSAGES = 200;
 
-function chatRequest(body) {
+function chatRequest(body, { history = MAX_HISTORY } = {}) {
   const b = body && typeof body === "object" ? body : {};
   if (!Array.isArray(b.messages) || !b.messages.length || b.messages.length > MAX_MESSAGES) throw new Refusal(400, "bad_request", "Send a list of messages.");
   const messages = b.messages.map(m => {
@@ -23,7 +23,7 @@ function chatRequest(body) {
   if (!last || last.role !== (continuing ? "assistant" : "user")) throw new Refusal(400, "bad_request", "The last message is not a question.");
   if (!continuing && last.content.length > MAX_MESSAGE) throw new Refusal(413, "too_long", "That message is too long.");
   return {
-    messages: trimHistory(messages),
+    messages: trimHistory(messages, history),
     continuing,
     mode: MODES.includes(b.mode) ? b.mode : "answer",
     lang: b.lang === "ta" ? "ta" : "en",

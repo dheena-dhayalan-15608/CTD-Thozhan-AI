@@ -6,7 +6,7 @@ const { createApp } = require("../app");
 const { memoryCounter } = require("../lib/limits");
 const { createChats, memoryRows } = require("../lib/chats");
 const { trimHistory } = require("../lib/validate");
-const { hideThinking } = require("../lib/provider");
+const { hideThinking, createProvider } = require("../lib/provider");
 const { createSearch } = require("../lib/lessons");
 const { systemPrompt } = require("../lib/persona");
 const { toPrompt, readReply } = require("../lib/quickml");
@@ -195,6 +195,43 @@ test("Amen says what it is built on", () => {
   const p = systemPrompt({ base: "openai/gpt-oss-120b", mode: "guide" });
   assert.match(p, /open model openai\/gpt-oss-120b/);
   assert.match(p, /Do NOT give the final answer/);
+});
+
+/* Groq's free limits are counted per model, so which model does what decides how many learners get an answer */
+test("on Groq, Qwen answers without thinking, and other free models do the checks", async () => {
+  const sent = [], busy = new Set();
+  const fetchImpl = async (url, { body }) => {
+    const b = JSON.parse(body);
+    sent.push({ url, ...b });
+    if (busy.has(b.model)) return new Response("{}", { status: 429 });
+    if (/x{50}/.test(b.messages[0].content)) return new Response("{}", { status: 413 });
+    return new Response('data: {"choices":[{"delta":{"content":"OK"},"finish_reason":"stop"}]}\n\n');
+  };
+  const p = createProvider({ AMEN_API_KEY: "k" }, { fetchImpl, log: quiet });
+  const run = async (stream, content = "hi") => { let t = ""; for await (const x of stream({ messages: [{ role: "user", content }], deadline: Date.now() + 5000 })) t += x.text || ""; return t; };
+  assert.equal(p.base, "Qwen 3.8 27B");
+  assert.equal(await run(p.stream), "OK");
+  assert.equal(await run(p.quick), "OK");
+  assert.match(sent[0].url, /api\.groq\.com/);
+  assert.deepEqual([sent[0].model, sent[0].reasoning_effort], ["qwen/qwen3.8-27b", "none"]);
+  assert.deepEqual([sent[1].model, sent[1].reasoning_effort], ["openai/gpt-oss-20b", "low"]);
+  assert.ok(sent[1].max_tokens < sent[0].max_tokens, "a check must not reserve as much of the allowance as an answer");
+  busy.add("qwen/qwen3.8-27b"); busy.add("openai/gpt-oss-20b");
+  await run(p.stream); await run(p.quick);
+  assert.deepEqual(sent.slice(-3).map(s => s.model).concat(sent.at(-1).model), ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "openai/gpt-oss-120b", "openai/gpt-oss-120b"]);
+  busy.clear();
+  await assert.rejects(run(p.stream, "x".repeat(60)), { code: "too_long" });
+});
+
+test("another host does its own checks, because it may not have those models", () => {
+  assert.equal(createProvider({ AMEN_API_KEY: "k", AMEN_BASE_URL: "https://example.com/v1" }, { log: quiet }).quick, undefined);
+});
+
+test("the free host has lower limits of its own, and settings still win", async () => {
+  for (const [env, limits] of [[{}, { guest: 5, member: 10 }], [{ AMEN_GUEST_DAILY: "8" }, { guest: 8, member: 10 }], [{ AMEN_BASE_URL: "https://example.com/v1" }, { guest: 10, member: 40 }]]) {
+    const s = await start({ env: { AMEN_BASE_URL: "", AMEN_MODEL: "", AMEN_FALLBACK_MODEL: "", ...env } });
+    try { assert.deepEqual((await (await s.call("GET", "/health")).json()).limits, limits); } finally { s.stop(); }
+  }
 });
 
 test("Catalyst's own model answers with no outside key", async () => {

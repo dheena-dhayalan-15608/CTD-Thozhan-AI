@@ -4,11 +4,17 @@
 
 const DEFAULTS = {
   AMEN_BASE_URL: "https://api.groq.com/openai/v1",
-  AMEN_MODEL: "openai/gpt-oss-120b",
-  AMEN_FALLBACK_MODEL: "openai/gpt-oss-20b",
+  AMEN_MODEL: "qwen/qwen3.8-27b",
+  AMEN_FALLBACK_MODEL: "openai/gpt-oss-120b",
   AMEN_HOST_NAME: "Groq",
   AMEN_MAX_TOKENS: "1600"
 };
+/* Groq's free plan counts requests and tokens for each model apart. The one-word checks of guard.js (two for every
+   question) therefore go to other models, which leaves Qwen's allowance for answers. */
+const CHECKERS = ["openai/gpt-oss-20b", "openai/gpt-oss-120b"];
+const NAMES = { "qwen/qwen3.8-27b": "Qwen 3.8 27B", "openai/gpt-oss-120b": "gpt-oss-120b" };
+/** Nobody named another host, so this is Groq and its free plan. */
+const onGroq = env => !env.AMEN_BASE_URL;
 const setting = (env, k) => (env[k] === undefined || env[k] === "" ? DEFAULTS[k] || "" : String(env[k]));
 
 class ModelError extends Error {
@@ -100,29 +106,32 @@ function createProvider(env, { fetchImpl = fetch, log = console } = {}) {
   const key = env.AMEN_API_KEY || "";
   const models = [...new Set([setting(env, "AMEN_MODEL"), env.AMEN_FALLBACK_MODEL === "none" ? "" : setting(env, "AMEN_FALLBACK_MODEL")].filter(Boolean))];
   /* A different host may not have the default fallback model, so it is used only with the default host. */
-  if (env.AMEN_BASE_URL && !env.AMEN_FALLBACK_MODEL) models.splice(1);
+  if (!onGroq(env) && !env.AMEN_FALLBACK_MODEL) models.splice(1);
 
   function extras(model) {
     if (env.AMEN_EXTRA) { try { return JSON.parse(env.AMEN_EXTRA); } catch { log.error("AMEN_EXTRA is not valid JSON, so it is ignored."); } }
-    return /gpt-oss/.test(model) ? { reasoning_effort: "low" } : {};
+    /* Qwen's thinking is off: it is slow, and it uses up the same allowance as the answer */
+    return /gpt-oss/.test(model) ? { reasoning_effort: "low" } : model === DEFAULTS.AMEN_MODEL ? { reasoning_effort: "none" } : {};
   }
 
-  async function open(model, messages, signal) {
+  /* The host takes max_tokens off the allowance for this minute before it answers, so a check asks for little. */
+  async function open(model, messages, signal, quick) {
     const res = await fetchImpl(url, {
       method: "POST", signal,
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
-      body: JSON.stringify({ model, messages, stream: true, temperature: 0.4, max_tokens: Number(setting(env, "AMEN_MAX_TOKENS")) || 1600, ...extras(model) })
+      body: JSON.stringify({ model, messages, stream: true, temperature: quick ? 0 : 0.4, max_tokens: quick ? 400 : Number(setting(env, "AMEN_MAX_TOKENS")) || 1600, ...extras(model) })
     });
     if (res.ok) return res;
     const detail = (await res.text().catch(() => "")).slice(0, 500);
     log.error(`Model host answered ${res.status} for ${model}: ${detail}`);
     if (res.status === 429) throw new ModelError("busy", "The model host's allowance is used up for now.");
+    if (res.status === 413) throw new ModelError("too_long", "The question and chat are too long for the model host.");
     if (res.status === 401 || res.status === 403) throw new ModelError("not_ready", "The model host refused the key.");
     throw new ModelError("model_down", "The model host could not answer.");
   }
 
-  async function* read(model, messages, signal) {
-    const res = await open(model, messages, signal);
+  const reader = quick => async function* (model, messages, signal) {
+    const res = await open(model, messages, signal, quick);
     const clean = hideThinking();
     let finish = "stop";
     for await (const d of sseData(res.body)) {
@@ -136,9 +145,10 @@ function createProvider(env, { fetchImpl = fetch, log = console } = {}) {
     const rest = clean.end();
     if (rest) yield { text: rest };
     yield { finish };
-  }
+  };
 
-  return { ready: !!key, base: models[0], host: setting(env, "AMEN_HOST_NAME"), stream: streamWithFallback({ models, read, log }) };
+  return { ready: !!key, base: NAMES[models[0]] || models[0], host: setting(env, "AMEN_HOST_NAME"), stream: streamWithFallback({ models, read: reader(false), log }),
+    ...(onGroq(env) ? { quick: streamWithFallback({ models: CHECKERS, read: reader(true), log }) } : {}) };
 }
 
-module.exports = { createProvider, streamWithFallback, hideThinking, sseData, ModelError };
+module.exports = { createProvider, onGroq, streamWithFallback, hideThinking, sseData, ModelError };
