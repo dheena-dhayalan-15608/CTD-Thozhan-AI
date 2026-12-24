@@ -178,6 +178,17 @@ function savedMemory(body) {
 }
 
 /** A learner's own name. Signs that could turn into a link or a tag in an email are left out. */
+const MAX_BOOK = 60, MAX_BOOK_SIZE = 62000;      // the page stops a little before
+function savedNotebook(body) {
+  const b = body && typeof body === "object" ? body : {}, bad = m => { throw new Refusal(400, "bad_request", m); }, time = v => Number.isSafeInteger(v) && v > 0 && v <= Date.now() + 86400000;
+  if (b.age !== "adult") throw new Refusal(403, "adults_only", "Only learners aged 18 or over can save notes to an account.");
+  if (!time(b.updated)) bad("The notes have no valid time.");
+  if (!Array.isArray(b.notes) || b.notes.length > MAX_BOOK + 60) bad("The notes are not in the right form.");
+  const notes = b.notes.map(n => ({ id: chatId(n && n.id), title: String((n && n.title) || "").replace(/\s+/g, " ").trim().slice(0, 100), text: String((n && n.text) || "").slice(0, 20000), at: time(n && n.at) ? n.at : b.updated })).filter(n => n.title || n.text.trim());
+  if (new Set(notes.map(n => n.id)).size !== notes.length) bad("Two notes have the same id.");
+  if (JSON.stringify(notes).length > MAX_BOOK_SIZE * 2) throw new Refusal(413, "notes_full", "There are too many notes.");
+  return { updated: b.updated, notes };
+}
 function savedName(body) {
   const b = body && typeof body === "object" ? body : {};
   if (b.age !== "adult") throw new Refusal(403, "adults_only", "Accounts are for learners aged 18 or over.");
@@ -193,6 +204,20 @@ function savedAvatar(body) {
   if (b.age !== "adult") throw new Refusal(403, "adults_only", "Accounts are for learners aged 18 or over.");
   if (b.avatar !== "" && !AVATARS.includes(b.avatar)) throw new Refusal(400, "bad_request", "There is no such picture.");
   return b.avatar;
+}
+
+const MAX_SOUND = 1500000;    // bytes; a minute from any browser is well under this
+/* how each kind of recording begins, so that nothing else can be sent on */
+const SOUNDS = { webm: b => b.readUInt32BE(0) === 0x1a45dfa3, ogg: b => b.toString("latin1", 0, 4) === "OggS", mp4: b => b.toString("latin1", 4, 8) === "ftyp" };
+/** A short recording to be turned into text. Children's voices are never taken. */
+function spoken(body) {
+  const b = body && typeof body === "object" ? body : {}, bad = () => { throw new Refusal(400, "bad_request", "The recording is not in the right form."); };
+  if (b.age !== "adult") throw new Refusal(403, "adults_only", "Voice typing is for learners aged 18 or over.");
+  if (!Object.hasOwn(SOUNDS, String(b.type)) || typeof b.audio !== "string") bad();
+  if (b.audio.length > MAX_SOUND * 4 / 3 + 4) throw new Refusal(413, "voice_long", "The recording is too long.");
+  const audio = Buffer.from(b.audio, "base64");
+  if (audio.length < 200 || !SOUNDS[b.type](audio)) bad();
+  return { audio, type: b.type, lang: b.lang === "ta" ? "ta" : "en" };
 }
 
 /** The owner's list of skills, for everyone. */
@@ -212,4 +237,4 @@ function savedSkills(body) {
   return { base: b.base, skills };
 }
 
-module.exports = { savedAvatar, savedName, savedSkills, SKILL_ID, MAX_GUIDE, savedMemory, size, ROOM, FREE_ROOM, savedProjects, Refusal, chatRequest, trimHistory, chatId, savedChat, report };
+module.exports = { savedNotebook, spoken, savedAvatar, savedName, savedSkills, SKILL_ID, MAX_GUIDE, savedMemory, size, ROOM, FREE_ROOM, savedProjects, Refusal, chatRequest, trimHistory, chatId, savedChat, report };

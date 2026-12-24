@@ -11,6 +11,7 @@ import AccountButton from "./components/AccountButton.vue";
 import TabBar from "./components/TabBar.vue";
 import HistoryPage from "./components/HistoryPage.vue";
 import ProjectsPage from "./components/ProjectsPage.vue";
+import NotesPage from "./components/NotesPage.vue";
 import SettingsPage from "./components/SettingsPage.vue";
 import MemoryPanel from "./components/MemoryPanel.vue";
 import SkillsPanel from "./components/SkillsPanel.vue";
@@ -21,7 +22,7 @@ import { useSettings } from "./stores/settings.js";
 import { account, startAccount, noAccount, signOut } from "./account.js";
 import { request } from "./api.js";
 import { loadAvatar, forgetAvatar } from "./avatar.js";
-import { pageLink, CONTACT_EMAIL } from "./config.js";
+import { CONTACT_EMAIL } from "./config.js";
 import { t } from "./i18n.js";
 
 const chats = useChats(), settings = useSettings();
@@ -32,13 +33,14 @@ const composer = ref(null), scroller = ref(null), panel = ref(null), dialog = re
 const chat = computed(() => chats.current);
 const messages = computed(() => chat.value?.messages || []);
 
-/* Everything but the chat is a page of its own. The bar at the foot has History, Projects and Settings; Memory and Skills
-   are opened from the + menu or from Settings, and count there as part of the one they were opened from. Projects, Memory and Skills need an account, and
+/* Everything but the chat is a page of its own. The bar has History, Projects, Notes and Settings; Memory and Skills
+   are opened from the + menu or from Settings, and count there as part of the one they were opened from. Projects, Notes, Memory and Skills need an account, and
    accounts are for 18 and over, so under-18s are not shown them. */
-const PAGES = ["history", "projects", "memory", "skills", "settings"], MEMBERS = ["projects", "memory", "skills"];
+const PAGES = ["history", "projects", "notes", "memory", "skills", "settings"], MEMBERS = ["projects", "notes", "memory", "skills"];
 const view = ref("chat"), from = ref("chat"), memoryDraft = ref("");
-const tabs = computed(() => ["chat", "history", ...(settings.age === "adult" ? ["projects"] : []), "settings"]);
-const page = computed(() => (MEMBERS.includes(view.value) && !account.user ? "chat" : view.value));
+const noNotes = computed(() => !!health.value && !health.value.can?.notes);      // an older Amen has nowhere to keep them
+const tabs = computed(() => ["chat", "history", ...(settings.age === "adult" ? ["projects", ...(noNotes.value ? [] : ["notes"])] : []), "settings"]);
+const page = computed(() => ((MEMBERS.includes(view.value) && !account.user) || (view.value === "notes" && noNotes.value) ? "chat" : view.value));
 function go(to, draft = "") {
   if (MEMBERS.includes(to) && !account.user) return show({ kind: "account" });
   memoryDraft.value = draft;
@@ -79,7 +81,7 @@ async function begin() {
   fromAddress();
   composer.value?.focus();
 }
-/* The other way round is not offered here; the About box says how. */
+/* The other way round is not offered; Settings says how. */
 function toUnder18() { settings.setAge("minor"); location.reload(); }
 const adult = computed(() => settings.age === "adult");
 /* files and skills need an account, and accounts are for 18 and over */
@@ -150,9 +152,10 @@ function onEsc() { if (!dialog.value && panel.value) closePanel(); }
         <h2>{{ t(page) }}</h2>
         <HistoryPage v-if="page === 'history'" @open="openChat" @dialog="show" />
         <ProjectsPage v-else-if="page === 'projects'" @new="newChat" @open="openChat" @dialog="show" />
+        <NotesPage v-else-if="page === 'notes'" :key="memoryDraft" :start="memoryDraft" />
         <MemoryPanel v-else-if="page === 'memory'" :key="memoryDraft" :draft="memoryDraft" />
         <SkillsPanel v-else-if="page === 'skills'" :listed="health?.can?.skills" @changed="check" />
-        <SettingsPage v-else :can="can" @page="go" @removeaccount="show({ kind: 'removeaccount' })" @removeall="dialog = { kind: 'removeall' }" @about="show({ kind: 'about' })" />
+        <SettingsPage v-else :can="can" @page="go" @removeaccount="show({ kind: 'removeaccount' })" @removeall="dialog = { kind: 'removeall' }" @under18="toUnder18" />
       </div>
       <!-- kept while another page is open, so that a half-written question is still there afterwards -->
       <div v-show="page === 'chat'" class="talk">
@@ -161,11 +164,11 @@ function onEsc() { if (!dialog.value && panel.value) closePanel(); }
           <div class="thread">
             <p v-if="chats.opening === chat.id" class="quiet" role="status">{{ t("loadingChat") }}</p>
             <p v-else-if="chats.openFailed === chat.id" class="notice bad" role="alert">{{ t("loadFailed") }}</p>
-            <Message v-for="(m, i) in messages" :key="chat.id + i + m.role" :m="m" :index="i" :last="i === messages.length - 1" :mode="chat.mode" :memory="!!(account.user && health?.can?.memory)"
-              @code="n => openPanel({ kind: 'code', at: i, i: n })" @autocode="n => { if (wide.matches && !panel) panel = { kind: 'code', at: i, i: n }; }" @lesson="l => openPanel({ kind: 'lesson', lesson: l })" @file="f => openPanel({ kind: 'file', file: f })" @remember="text => go('memory', text)" @signin="show({ kind: 'account' })" @report="show({ kind: 'report', question: messages[i - 1]?.content, answer: m.content })" />
+            <Message v-for="(m, i) in messages" :key="chat.id + i + m.role" :m="m" :index="i" :last="i === messages.length - 1" :mode="chat.mode" :memory="!!(account.user && health?.can?.memory)" :notes="!!(account.user && health?.can?.notes)" :question="messages[i - 1]?.content || ''"
+              @code="n => openPanel({ kind: 'code', at: i, i: n })" @autocode="n => { if (wide.matches && !panel) panel = { kind: 'code', at: i, i: n }; }" @lesson="l => openPanel({ kind: 'lesson', lesson: l })" @file="f => openPanel({ kind: 'file', file: f })" @remember="text => go('memory', text)" @note="id => go('notes', id)" @signin="show({ kind: 'account' })" @report="show({ kind: 'report', question: messages[i - 1]?.content, answer: m.content })" />
           </div>
         </div>
-        <div class="dock"><button v-if="!atEnd" type="button" class="iconbtn toend" :aria-label="t('scrollDown')" @click="toEnd"><Ic n="down" /></button><Composer ref="composer" reply :web="adult && !!health?.web" :can="can" @page="go" @newproject="show({ kind: 'project', assign: true })" @signin="show({ kind: 'account' })" @sent="toEnd" @file="f => openPanel({ kind: 'file', file: f })" /></div>
+        <div class="dock"><button v-if="!atEnd" type="button" class="iconbtn toend" :aria-label="t('scrollDown')" @click="toEnd"><Ic n="down" /></button><Composer ref="composer" reply :web="adult && !!health?.web" :can="can" :shown="page === 'chat'" @page="go" @new="newChat()" @newproject="show({ kind: 'project', assign: true })" @signin="show({ kind: 'account' })" @sent="toEnd" @file="f => openPanel({ kind: 'file', file: f })" /></div>
       </template>
       <div v-else class="welcome">
         <div class="welcome-in">
@@ -173,7 +176,7 @@ function onEsc() { if (!dialog.value && panel.value) closePanel(); }
           <h2>{{ account.user?.first ? t("helloName", { name: account.user.first }) : t("hello") }}</h2>
           <p class="lede">{{ t("ask") }}</p>
           <p v-if="chats.project" class="inwhich"><SideIcon n="project" /><span>{{ chats.project.name }}</span><button type="button" class="linkbtn" @click="newChat()">{{ t("leaveProject") }}</button></p>
-          <Composer ref="composer" :web="adult && !!health?.web" :can="can" @page="go" @newproject="show({ kind: 'project', assign: true })" @signin="show({ kind: 'account' })" @file="f => openPanel({ kind: 'file', file: f })" />
+          <Composer ref="composer" :web="adult && !!health?.web" :can="can" :shown="page === 'chat'" @page="go" @new="newChat()" @newproject="show({ kind: 'project', assign: true })" @signin="show({ kind: 'account' })" @file="f => openPanel({ kind: 'file', file: f })" />
         </div>
       </div>
       </div>
@@ -185,14 +188,6 @@ function onEsc() { if (!dialog.value && panel.value) closePanel(); }
     <AgeGate v-if="!settings.age" @done="begin" />
     <ReportDialog v-if="dialog?.kind === 'report'" :question="dialog.question" :answer="dialog.answer" @close="dialog = null" />
     <AccountDialog v-else-if="dialog?.kind === 'account'" @close="dialog = null" @removeall="dialog = { kind: 'removeall' }" />
-    <Modal v-else-if="dialog?.kind === 'about'" :title="t('about')" @close="dialog = null">
-      <p>{{ t("aboutWhat") }}</p>
-      <p>{{ health?.base ? t(health.maker ? "aboutBaseMaker" : "aboutBase", { base: health.base, host: health.host, maker: health.maker }) : t("aboutBaseUnknown") }}</p>
-      <h3>{{ t("aboutPrivacy") }}</h3><p>{{ t("aboutPrivacyText") }}</p><p v-if="adult && health?.web">{{ t("aboutPrivacyWeb") }}</p><p>{{ t("aboutFree") }}</p>
-      <h3>{{ t("ageGroup") }}</h3>
-      <p v-if="adult">{{ t("ageIsAdult") }} <button type="button" class="linkbtn" @click="toUnder18">{{ t("ageSwitch") }}</button></p><p v-else>{{ t("ageIsMinor") }}</p>
-      <p>{{ t("readMore") }} <a :href="pageLink('safe-use')" target="_blank">{{ t("safeUse") }}</a> · <a :href="pageLink('privacy')" target="_blank">{{ t("privacy") }}</a></p>
-    </Modal>
     <Modal v-else-if="dialog?.kind === 'project'" :title="t('newProject')" @close="dialog = null">
       <p>{{ t("projectWhat") }}</p>
       <form class="stack" @submit.prevent="saveName"><label>{{ t("projectName") }}<input v-model="nameDraft" maxlength="60" :placeholder="t('projectExample')" autofocus></label><button class="btn" :disabled="!nameDraft.trim()">{{ t("create") }}</button></form>

@@ -7,12 +7,18 @@ import Thinking from "./Thinking.vue";
 import { render, PANEL_LINES } from "../lib/markdown.js";
 import { useChats } from "../stores/chats.js";
 import { useSettings } from "../stores/settings.js";
+import { useNotebook } from "../stores/notebook.js";
 import { partName } from "../lib/part.js";
 import { clock } from "../lib/when.js";
 import { t } from "../i18n.js";
-const props = defineProps({ m: { type: Object, required: true }, index: { type: Number, required: true }, last: Boolean, mode: { type: String, default: "answer" }, memory: Boolean });
-const emit = defineEmits(["code", "lesson", "autocode", "signin", "report", "file", "remember"]);
-const chats = useChats(), settings = useSettings();
+const props = defineProps({ m: { type: Object, required: true }, index: { type: Number, required: true }, last: Boolean, mode: { type: String, default: "answer" }, memory: Boolean, notes: Boolean, question: { type: String, default: "" } });
+const emit = defineEmits(["code", "lesson", "autocode", "signin", "report", "file", "remember", "note"]);
+const chats = useChats(), settings = useSettings(), book = useNotebook();
+
+/* an answer kept in Notes, with the addresses of the web pages it names */
+const forNote = computed(() => props.m.content + (props.m.web?.length ? "\n\n" + t("fromWeb") + ":\n" + props.m.web.map(w => `- [${w.n}] ${w.url}`).join("\n") : ""));
+const kept = computed(() => (props.notes && !props.m.busy ? book.notes.find(n => n.text.startsWith(props.m.content))?.id : "") || ""), noRoom = ref(false);
+function keep() { if (kept.value) return emit("note", kept.value); noRoom.value = !book.add(props.question.trim().split("\n")[0], forNote.value); }
 
 /* chats from before times were kept have none */
 const time = computed(() => (props.m.at ? { iso: new Date(props.m.at).toISOString(), text: clock(props.m.at, settings.lang) } : null));
@@ -91,7 +97,8 @@ function saveEdit() { if (!draft.value.trim()) return; editing.value = false; ch
       <div v-else-if="m.cut || m.stopped" class="notice"><p>{{ m.stopped ? t("stopped") : t("cut") }}</p><button v-if="last" type="button" class="btn quiet small" @click="chats.resume()">{{ t("more") }}</button></div>
       <div v-if="m.web?.length && m.content" class="sources"><span>{{ t("fromWeb") }}</span><a v-for="w in m.web" :key="w.n" :href="w.url" :title="w.title" target="_blank" rel="noopener noreferrer nofollow"><b>{{ w.n }}</b>{{ w.site }}</a></div>
       <div v-if="m.sources?.length && m.content" class="sources"><span>{{ t("related") }}</span><button v-for="s in m.sources" :key="s.id" type="button" @click="emit('lesson', s)"><Ic n="book" />{{ (settings.lang === "ta" && s.titleTa) || s.title }}</button></div>
-      <div v-if="m.content" class="acts"><button type="button" @click="put(m.content, v => (copied = v))"><Ic :n="copied ? 'check' : 'copy'" />{{ copied ? t("copied") : t("copy") }}</button><button v-if="last && !m.error && !m.cut && !m.stopped" type="button" @click="chats.retry()"><Ic n="retry" />{{ t("retry") }}</button><button type="button" @click="emit('report')"><Ic n="flag" />{{ t("report") }}</button></div>
+      <div v-if="m.content" class="acts"><button type="button" @click="put(m.content, v => (copied = v))"><Ic :n="copied ? 'check' : 'copy'" />{{ copied ? t("copied") : t("copy") }}</button><button v-if="notes" type="button" @click="keep"><Ic :n="kept ? 'check' : 'note'" />{{ t(kept ? "noteKept" : "noteKeep") }}</button><button v-if="last && !m.error && !m.cut && !m.stopped" type="button" @click="chats.retry()"><Ic n="retry" />{{ t("retry") }}</button><button type="button" @click="emit('report')"><Ic n="flag" />{{ t("report") }}</button></div>
+      <p v-if="noRoom" class="bad" role="alert">{{ t("notesFull") }}</p>
     </template>
   </article>
 </template>

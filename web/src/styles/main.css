@@ -27,10 +27,10 @@
    chat, so that words stay easy to read. The button with the kolam turns them off. */
 :root{--doodle:.1}:root[data-theme="dark"]{--doodle:.085}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--doodle:.085}}
-body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--ink);opacity:var(--doodle);-webkit-mask:url("/doodles.svg") 0 0/352px auto;mask:url("/doodles.svg") 0 0/352px auto}
+body::before,.tabbar::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--ink);opacity:var(--doodle);-webkit-mask:url("/doodles.svg") 0 0/352px auto;mask:url("/doodles.svg") 0 0/352px auto}
 body:has(.thread)::before{opacity:calc(var(--doodle)*.6)}
-:root[data-doodles="off"] body::before{display:none}
-@media print,(prefers-contrast:more),(forced-colors:active){body::before{display:none!important}}
+:root[data-doodles="off"] :is(body,.tabbar)::before{display:none}
+@media print,(prefers-contrast:more),(forced-colors:active){:is(body,.tabbar)::before{display:none!important}}
 [hidden]{display:none!important}
 html,body,#app{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 1.125rem/1.62 var(--body);-webkit-font-smoothing:antialiased;overflow:hidden}
@@ -113,7 +113,7 @@ button:disabled{cursor:default;opacity:.45}
 .cbox{position:relative;background:var(--raised);border:1.5px solid var(--line-strong);border-radius:var(--leaf);padding:.4rem;box-shadow:var(--shadow)}
 .cbox:focus-within{border-color:var(--accent)}
 .cbox textarea{display:block;flex:1;min-width:0;min-height:2.75rem;max-height:40dvh;resize:none;appearance:none;border:0;border-radius:0;outline:none;background:none;color:var(--ink);padding:.6rem .35rem .5rem;line-height:1.5}
-.cbox textarea::placeholder{color:var(--muted);opacity:1}
+.cbox textarea::placeholder{color:var(--muted);opacity:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cbar{display:flex;align-items:flex-end;gap:.35rem}
 .plusbtn{display:grid;place-items:center;width:2.75rem;height:2.75rem;border-radius:50%;background:var(--surface);flex:none}
 .plusbtn .ic{width:1.35rem;height:1.35rem;transition:transform .15s ease}.plusbtn:hover,.plusbtn[aria-expanded="true"]{background:var(--accent-soft)}.plusbtn[aria-expanded="true"] .ic{transform:rotate(45deg)}
@@ -140,9 +140,28 @@ button:disabled{cursor:default;opacity:.45}
 .pickproject button:hover,.pickproject button:focus-visible{background:var(--accent-soft)}.pickproject [aria-checked="true"]{border-color:var(--accent)}.pickproject .make{color:var(--accent);font-weight:600}.pickproject .ic{width:1.1rem;height:1.1rem}
 .tip{position:absolute;z-index:8;width:max-content;max-width:min(16rem,100%);padding:.4rem .75rem;border-radius:.9rem .35rem .9rem .35rem;background:var(--ink);color:var(--bg);font-size:.88rem;line-height:1.35;pointer-events:none;box-shadow:var(--shadow)}.tip b{font-size:.96rem}
 .plusmenu .more{position:sticky;bottom:-.4rem;display:grid;place-items:center;height:2.2rem;margin:-2.2rem 0 -.4rem;pointer-events:none;background:linear-gradient(transparent,var(--raised) 65%)}
+/* the shortcuts that "/" brings up */
+.slash{position:absolute;left:0;right:0;z-index:7;margin:0;padding:.4rem;overflow-y:auto;overscroll-behavior:contain;list-style:none;border-radius:var(--leaf);background:var(--raised);border:1px solid var(--line-strong);box-shadow:var(--shadow)}
+.slash li{display:grid;grid-template-columns:1.5rem minmax(7.5rem,max-content) minmax(0,1fr);align-items:center;gap:.75rem;min-height:2.75rem;padding:.3rem .8rem;border-radius:.95rem .4rem .95rem .4rem;cursor:pointer;line-height:1.35}
+.slash [aria-selected="true"]{background:var(--accent-soft)}.slash .ic{width:1.45rem;height:1.45rem;color:var(--accent)}.slash b{font-weight:650}
+.slash span{color:var(--muted);font-size:.95rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:640px){.slash li{grid-template-columns:1.5rem minmax(0,1fr);gap:0 .75rem}.slash .ic{grid-row:1/3}.slash span{grid-column:2;font-size:.86rem}}
 .sendbtn{display:grid;place-items:center;width:3rem;height:2.75rem;border-radius:1.4rem .55rem 1.4rem .55rem;background:var(--accent);color:var(--accent-ink);flex:none}
 .sendbtn:hover:not(:disabled){filter:brightness(1.08)}
 .sendbtn .ic{stroke-width:2.2}
+.micbtn{display:grid;place-items:center;width:2.75rem;height:2.75rem;border-radius:50%;color:var(--muted);flex:none}.micbtn:hover{background:var(--accent-soft);color:var(--ink)}
+/* voice typing: the line is a row of small leaves that stand up with the voice */
+.voicetop{display:flex;align-items:center;min-height:2.4rem;padding:.1rem .5rem .35rem;font-weight:600}
+.speaks{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}.speaks>span{margin-right:.2rem}
+.speaks button{min-height:2.2rem;padding:0 .85rem;border:1px solid var(--line-strong);border-radius:.95rem .4rem .95rem .4rem;font-weight:600}.speaks button:hover{background:var(--accent-soft)}
+.speaks [aria-checked="true"]{border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}.speaks [aria-checked="true"]:hover{background:var(--accent)}
+.voice .cbar{align-items:center}.voice .sendbtn:disabled{opacity:.5}
+.levels{display:flex;align-items:center;gap:3px;flex:1;min-width:0;height:2.4rem;overflow:hidden}
+.levels i{flex:1;min-width:2px;height:100%;border-radius:80% 20% 80% 20%/30% 10% 30% 10%;background:var(--accent)}
+.levels.asking i,.levels.writing i{background:var(--line-strong)}.levels.writing{animation:waits 1.4s ease-in-out infinite}
+@keyframes waits{50%{opacity:.35}}
+.voicetime{min-width:2.6rem;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}.voicetime.last{color:var(--bad)}
+.gone{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .cnote{text-align:center;font-size:.86rem;color:var(--muted);padding:.4rem .5rem 0}
 .cnote.bad{color:var(--bad)}
 
@@ -163,7 +182,7 @@ button:disabled{cursor:default;opacity:.45}
 .editbox{width:100%;display:flex;flex-direction:column;gap:.5rem}
 .editbox textarea{width:100%;border-radius:16px;border:1.5px solid var(--accent);background:var(--raised);padding:.7rem .9rem;resize:vertical}
 .editbox div{display:flex;justify-content:flex-end;gap:.5rem}
-.acts{display:flex;gap:.2rem;margin-top:.35rem;min-height:2.3rem}
+.acts{display:flex;flex-wrap:wrap;gap:.2rem;margin-top:.35rem;min-height:2.3rem}
 .acts button{display:flex;align-items:center;gap:.35rem;min-height:2.3rem;padding:0 .65rem;border-radius:999px;color:var(--muted);font-size:.88rem}
 .acts button:hover{background:var(--accent-soft);color:var(--ink)}
 .acts .ic{width:1rem;height:1rem}
@@ -324,6 +343,17 @@ button.filechip:hover{border-color:var(--accent);background:var(--accent-soft)}
 .looks{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
 .looks button{display:flex;align-items:center;justify-content:space-between;gap:1rem;width:100%;min-height:3.1rem;border-bottom:1px solid var(--line)}
 .looks .into{justify-content:flex-start;padding:.55rem 0}.looks .into>span{flex:1;min-width:0}.looks .into .si{width:1.6rem;height:1.6rem}.looks .into>.ic:last-child{transform:rotate(-90deg);color:var(--muted)}
+.looks .choose{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;padding:.55rem 0;border-bottom:1px solid var(--line)}.looks .choose>.ic{width:1.6rem;height:1.6rem;color:var(--accent)}.looks .choose>span:first-of-type{flex:1;min-width:11rem}.looks .choose b,.looks .choose small{display:block;line-height:1.4}.looks .choose small{color:var(--muted);font-size:.92rem}.looks .choose .speaks button{width:auto;min-height:2.4rem;justify-content:center;border:1px solid var(--line-strong)}.looks .choose .speaks [aria-checked="true"]{border-color:var(--accent)}
+@media (max-width:640px){.looks .choose .speaks{margin-left:2.6rem}}
+/* the learner's own notes */
+.newnote,.notebtns .btn{display:inline-flex;align-items:center;gap:.5rem}.newnote .ic,.notebtns .ic{width:1.15rem;height:1.15rem}
+.notelist{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.notelist button{display:block;width:100%;padding:.7rem .6rem;border-bottom:1px solid var(--line)}.notelist button:hover{background:var(--surface)}
+.notelist b,.notelist small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.notelist small{color:var(--muted);font-size:.92rem}
+.notewrite textarea{min-height:12rem;font-size:1.05rem}
+.noteread header{margin-bottom:1rem}.noteread h3{font-size:1.35rem;overflow-wrap:anywhere}
+.notebtns{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;margin-top:1.4rem}
+.setfoot{margin-top:1.6rem}.setfoot p+p{margin-top:.4rem}
 .looks .into b,.looks .into small{display:block;line-height:1.4}.looks .into small{color:var(--muted);font-size:.92rem}.looks .into:hover b{text-decoration:underline}
 .profile{display:flex;align-items:center;flex-wrap:wrap;gap:.8rem}.profile .face{width:3.2rem;height:3.2rem;margin:0;font-size:1.4rem}
 .profile p{flex:1 1 12rem;min-width:0;overflow-wrap:anywhere}.profile b,.profile p .quiet{display:block;line-height:1.4}
@@ -337,7 +367,8 @@ button.filechip:hover{border-color:var(--accent);background:var(--accent-soft)}
 .looks [aria-checked="true"] i{background:var(--accent);border-color:var(--accent)}.looks [aria-checked="true"] i::after{transform:translateX(1.15rem);background:var(--accent-ink)}
 .backbtn{display:inline-flex;align-items:center;gap:.5rem;align-self:flex-start;min-height:2.75rem;padding:0 .9rem 0 .5rem;margin-left:-.5rem;border-radius:999px;color:var(--accent);font-weight:600}.backbtn:hover{background:var(--accent-soft)}
 /* the bar at the foot of a phone, from edge to edge */
-.tabbar{grid-column:1/-1;container-type:inline-size;padding:0 env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);border-top:1px solid var(--line-strong);background:var(--surface)}
+.tabbar::before{position:absolute}      /* the bar has a ground of its own, so the drawings are repeated on it */
+.tabbar{position:relative;isolation:isolate;grid-column:1/-1;container-type:inline-size;padding:0 env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);border-top:1px solid var(--line-strong);background:var(--surface)}
 .tabrow{position:relative;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .tabrow button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1rem;min-width:0;height:3.9rem;color:var(--muted);font:600 .8rem/1.25 var(--display);text-align:center}
 .tabrow button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -359,7 +390,7 @@ button.filechip:hover{border-color:var(--accent);background:var(--accent-soft)}
   .tabrow button{height:auto;gap:.25rem;font-size:.92rem}.tabrow .ic{width:1.7rem;height:1.7rem}
   .leaf{right:0;bottom:auto;width:auto;height:calc(100%/var(--n))}
 }
-@media (min-width:861px) and (max-height:500px){.tabrow{grid-template-rows:repeat(var(--n),3.5rem)}.tabbar .who{padding-block:.3rem}}
+@media (min-width:861px) and (max-height:560px){.tabrow{grid-template-rows:repeat(var(--n),3.25rem)}.tabrow button{gap:.1rem}.tabrow .ic{width:1.5rem;height:1.5rem}.tabbar .who{padding-block:.3rem}}
 @media (max-width:640px){.skillset.owner small{display:none}}
 @media (max-height:480px){.tabrow button{height:2.75rem}}
 

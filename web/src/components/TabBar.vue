@@ -6,7 +6,7 @@ import SideIcon from "./SideIcon.vue";
 import { t } from "../i18n.js";
 const props = defineProps({ tabs: { type: Array, required: true }, now: { type: String, required: true } });
 const emit = defineEmits(["go"]);
-const ICONS = { chat: "chat", history: "history", projects: "project", settings: "settings" };
+const ICONS = { chat: "chat", history: "history", projects: "project", notes: "note", settings: "settings" };
 const row = ref(null), shift = ref(0), dragging = ref(false);
 const side = matchMedia("(min-width: 861px)"), upright = ref(side.matches);      // the same width as in main.css
 const at = computed(() => props.tabs.indexOf(props.now));

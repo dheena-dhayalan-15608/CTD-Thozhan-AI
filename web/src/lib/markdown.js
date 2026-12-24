@@ -69,7 +69,7 @@ const cite = {
   renderer: k => k.found.map(p => `<a class="cite" href="${esc(p.url)}" title="${esc(p.title)}" target="_blank" rel="noopener noreferrer nofollow">${p.n}</a>`).join("")
 };
 
-let codes = [];
+let codes = [], whole = false;
 const WHY = /^(?:<(?:strong|em)>)?\s*(How I answered|எப்படி பதிலளித்தேன்)\s*:/i;
 const marked = new Marked({ gfm: true, breaks: true, extensions: [] });
 marked.use({
@@ -77,7 +77,7 @@ marked.use({
   renderer: {
     code({ text, lang }) {
       const l = language(lang), i = codes.push({ code: text, lang: l }) - 1, n = countLines(text);
-      if (n >= PANEL_LINES) return `<button type="button" class="codecard" data-act="open" data-i="${i}"><span class="cc-name">${esc(l.file)}</span><span class="cc-meta">${esc([l.name, t("lines", { n })].filter(Boolean).join(" · "))}</span></button>`;
+      if (n >= PANEL_LINES && !whole) return `<button type="button" class="codecard" data-act="open" data-i="${i}"><span class="cc-name">${esc(l.file)}</span><span class="cc-meta">${esc([l.name, t("lines", { n })].filter(Boolean).join(" · "))}</span></button>`;
       return `<div class="codebox"><div class="cb-head"><span>${esc(l.name || t("code"))}</span><button type="button" data-act="copy" data-i="${i}">${esc(t("copy"))}</button></div><pre tabindex="0"><code>${paint(text, l.id)}</code></pre></div>`;
     },
     html({ text }) { return esc(text); },
@@ -98,9 +98,9 @@ marked.use({
 });
 
 /** Returns { html, codes }: codes holds each code block's text and language, by the number in data-i. `web` lists
-    the pages an answer may cite. */
-export function render(text, web) {
-  codes = [];
+    the pages an answer may cite. With `whole`, long code is shown in place too. */
+export function render(text, web, o = {}) {
+  codes = []; whole = !!o.whole;
   pages = web || [];
   const html = DOMPurify.sanitize(marked.parse(text || ""), { ADD_ATTR: ["target"], FORBID_TAGS: ["style", "form", "input", "img", "video", "audio", "iframe"] });
   return { html, codes };

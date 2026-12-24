@@ -70,7 +70,8 @@ test("an adult can say they are under 18 after all", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".who")).toContainText("Sign in");
   await tab(page, "Settings");
-  await page.getByRole("button", { name: "About Amen" }).click();
+  await expect(page.getByRole("button", { name: "About Amen" })).toHaveCount(0);
+  await expect(page.locator(".setfoot a")).toHaveText(["Using Amen safely", "Privacy"]);
   await page.getByRole("button", { name: "I am under 18" }).click();
   await expect(page.locator(".tabrow button")).toHaveText(["Chat", "History", "Settings"]);
   await expect(page.locator(".who")).toHaveCount(0);

@@ -244,15 +244,6 @@ test("Search the web makes Amen search for any question, and a new chat turns it
   await expect(page.locator(".composer .filechip")).toHaveCount(0);
 });
 
-test("About names Claude and its maker, not an open model", async ({ page }) => {
-  await page.route("**/server/amen/health", r => r.fulfill({ json: { ready: true, base: "Claude Sonnet 5.6", host: "Anthropic", maker: "Anthropic", web: false } }));
-  await page.goto("/");
-  await tab(page, "Settings");
-  await page.getByRole("button", { name: "About Amen" }).click();
-  await expect(page.locator(".modal")).toContainText("built on Claude Sonnet 5.6, a model made by Anthropic");
-  await expect(page.locator(".modal")).not.toContainText("open model");
-});
-
 test("a declined question keeps no half answer and offers no retry", async ({ page }) => {
   await page.route("**/server/amen/chat", r => r.fulfill({ contentType: "text/event-stream", body: 'event: start\ndata: {"left":9}\n\nevent: text\ndata: {"t":"Half an"}\n\nevent: error\ndata: {"error":"declined"}\n\n' }));
   await page.goto("/");

@@ -2,6 +2,7 @@
 /* CTD's own icons, in the two line colours and the spark of the CTD mark:
    chat - the mark's chat bubble; project - a palm-leaf manuscript (olai chuvadi), many leaves tied into one bundle;
    memory - an oil lamp (agal vilakku) that is kept burning; skill - the pen that writes on palm leaf (ezhuthani);
+   note - a page with leaf corners, lines of writing and the spark;
    history - a clock drawn in the two curves of the mark; settings - two sliders with palm-leaf knobs;
    kolam - the drawings on the page. */
 defineProps({ n: { type: String, required: true } });
@@ -22,6 +23,10 @@ defineProps({ n: { type: String, required: true } });
       <path d="M4.8 15.5h14.4a1.8 1.8 0 0 1 1.8 1.8v1.4a1.8 1.8 0 0 1-1.8 1.8H4.8A1.8 1.8 0 0 1 3 18.7v-1.4a1.8 1.8 0 0 1 1.8-1.8z" /><path d="M4.9 15.3v-1.5A1.8 1.8 0 0 1 6.7 12h10.6a1.8 1.8 0 0 1 1.8 1.8v1.5" /><path d="M6.9 11.8v-1.4a1.8 1.8 0 0 1 1.8-1.8h2.5" />
       <path class="b" d="M8.5 12.2v8.2M15.5 12.2v8.2" />
       <path class="c" d="M17.2 1.8c.4 2.5 1.2 3.3 3.7 3.7-2.5.4-3.3 1.2-3.7 3.7-.4-2.5-1.2-3.3-3.7-3.7 2.5-.4 3.3-1.2 3.7-3.7z" />
+    </template>
+    <template v-else-if="n === 'note'">
+      <path d="M11.500 3.500H8A4 4 0 0 0 4 7.500V19a1.500 1.500 0 0 0 1.500 1.500H15a4 4 0 0 0 4-4V12" /><path class="b" d="M8 11.500h5M8 15.500h7" />
+      <path class="c" d="M17.500 1.800c.4 2.500 1.200 3.300 3.700 3.700-2.500.4-3.300 1.200-3.700 3.700-.4-2.500-1.200-3.300-3.700-3.700 2.500-.4 3.300-1.200 3.700-3.700z" />
     </template>
     <template v-else-if="n === 'memory'">
       <path d="M2.8 12.2h18.4c-.3 4.200-3.900 6.800-9.200 6.800s-8.900-2.600-9.200-6.800z" /><path class="b" d="M8.300 21.500h7.400M12 12v-1.600" />

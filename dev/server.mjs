@@ -18,7 +18,7 @@ if (existsSync(file) && !process.env.AMEN_STAND_IN) process.loadEnvFile(file);
 const env = { ...process.env };
 if (!env.AMEN_API_KEY && !env.AMEN_CLAUDE_API_KEY && env.AMEN_STAND_IN !== "off") {
   const model = await standIn();
-  Object.assign(env, { AMEN_BASE_URL: model.url, AMEN_API_KEY: "stand-in", AMEN_MODEL: "stand-in model", AMEN_HOST_NAME: "this computer (test replies only)", EXA_API_KEY: "stand-in", EXA_URL: model.url + "/search" });
+  Object.assign(env, { AMEN_BASE_URL: model.url, AMEN_API_KEY: "stand-in", AMEN_MODEL: "stand-in model", AMEN_HOST_NAME: "this computer (test replies only)", EXA_API_KEY: "stand-in", EXA_URL: model.url + "/search", AMEN_VOICE_URL: model.url + "/audio/transcriptions" });
 }
 const counter = memoryCounter(), rows = memoryRows();
 const reports = { insert: async list => console.log("Saved to AmenReports:", JSON.stringify(list)) };

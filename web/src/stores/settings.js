@@ -34,9 +34,13 @@ export const useSettings = defineStore("settings", () => {
   watch(doodles, on => { if (on) document.documentElement.removeAttribute("data-doodles"); else document.documentElement.setAttribute("data-doodles", "off"); }, { immediate: true });
   function toggleDoodles() { doodles.value = !doodles.value; write("thozhan-doodles", doodles.value ? "on" : "off"); }
 
+  /* the language spoken in voice typing: the site's own until another is chosen */
+  const spoken = ref(read("thozhan-voice-lang")), voiceLang = computed(() => (["en", "ta"].includes(spoken.value) ? spoken.value : lang.value));
+  function setVoiceLang(l) { spoken.value = l; write("thozhan-voice-lang", l); }
+
   /* "minor", "adult" or "" when not asked yet. Only this answer is kept, and only in this browser. */
   const age = ref(["minor", "adult"].includes(read("thozhan-age")) ? read("thozhan-age") : "");
   function setAge(a) { age.value = a; write("thozhan-age", a); }
 
-  return { age, setAge, doodles, toggleDoodles, theme, toggleTheme, lang, chooseLang };
+  return { voiceLang, setVoiceLang, age, setAge, doodles, toggleDoodles, theme, toggleTheme, lang, chooseLang };
 });

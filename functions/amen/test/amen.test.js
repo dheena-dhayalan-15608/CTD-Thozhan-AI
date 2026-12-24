@@ -14,6 +14,7 @@ const { systemPrompt, isTanglish } = require("../lib/persona");
 const { toPrompt, readReply } = require("../lib/quickml");
 const { needsWeb } = require("../lib/web");
 const { nice } = require("../lib/claude");
+const { createVoice, spokenText, PROMPTS } = require("../lib/voice");
 const { urgentHelp, withoutPrivate, createGuard } = require("../lib/guard");
 const lessons = require("../data/lessons.json");
 
@@ -715,8 +716,8 @@ test("everything a signed-in learner makes is in the Data Store, under their own
   await s.call("PUT", "/projects", { age, updated: 5, projects: [{ id: pid, name: "Class 10" }], chats: { [id]: pid } }, "ravi");
   await s.call("PUT", "/memory", { age, updated: 5, notes: [{ id: "note-00001", text: "Tamil medium" }], off: ["exam"] }, "ravi");
   await s.call("PUT", "/avatar", { age, avatar: "robot" }, "ravi");
-  assert.deepEqual(await (await s.call("GET", "/saved", null, "ravi")).json(), { chats: 1, projects: 1, notes: 1, avatar: "robot" });
-  assert.deepEqual(await (await s.call("GET", "/saved", null, "mala")).json(), { chats: 0, projects: 0, notes: 0, avatar: "" });
+  assert.deepEqual(await (await s.call("GET", "/saved", null, "ravi")).json(), { chats: 1, projects: 1, notes: 1, notebook: 0, avatar: "robot" });
+  assert.deepEqual(await (await s.call("GET", "/saved", null, "mala")).json(), { chats: 0, projects: 0, notes: 0, notebook: 0, avatar: "" });
   const all = [];
   for (const k of [id, "_projects", "_memory", "_profile"]) all.push(...await s.rows.chat("ravi", k));
   assert.equal(all.length, 4);
@@ -755,10 +756,95 @@ test("a learner deletes their own account, with everything in it, and nobody els
   assert.equal((await s.call("DELETE", "/account", { confirm: "DELETE", user_id: "mala" }, "ravi")).status, 200);
   assert.deepEqual(s.removed, ["ravi"]);
   assert.equal(s.rows.size, 3);
-  assert.deepEqual(await (await s.call("GET", "/saved", null, "mala")).json(), { chats: 1, projects: 0, notes: 1, avatar: "owl" });
+  assert.deepEqual(await (await s.call("GET", "/saved", null, "mala")).json(), { chats: 1, projects: 0, notes: 1, notebook: 0, avatar: "owl" });
 }));
 
 test("when the account cannot be deleted, the page is told so", using({ env: { STUCK: "1" } }, async s => {
   const r = await s.call("DELETE", "/account", { confirm: "DELETE" }, "ravi");
   assert.deepEqual([r.status, (await r.json()).error], [502, "account_kept"]);
+}));
+
+/* the first bytes of each kind of recording, then words that tell the stand-in what to do */
+const sound = (words = "", type = "webm") => Buffer.concat([{ webm: Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), ogg: Buffer.from("OggS"), mp4: Buffer.from("\0\0\0\x20ftypM4A ") }[type], Buffer.from(words), Buffer.alloc(300)]).toString("base64");
+const hearing = async (opts, fn) => {
+  const { standIn } = await import("../../../dev/stand-in-model.mjs");
+  const host = await standIn({ delay: 0 }), s = await start({ ...opts, env: { AMEN_VOICE_URL: host.url + "/audio/transcriptions", ...opts.env } });
+  const say = async (words, more = {}, user = "asha") => { const r = await s.call("POST", "/voice", { age: "adult", type: "webm", audio: sound(words), ...more }, user); return { status: r.status, ...(await r.json()) }; };
+  try { await fn({ ...s, voices: host.voices, say }); } finally { s.stop(); host.close(); }
+};
+
+test("a recording becomes text, with the better model for Tamil", () => hearing({}, async s => {
+  assert.deepEqual(await s.say(""), { status: 200, text: "What is RAM?" });
+  assert.deepEqual(await s.say("", { lang: "ta", type: "mp4", audio: sound("", "mp4") }), { status: 200, text: "RAM என்றால் என்ன?" });
+  assert.equal((await s.say("", { type: "ogg", audio: sound("", "ogg") })).status, 200);
+  const [en, ta] = s.voices;
+  assert.deepEqual([en.model, en.language, en.name, en.type, en.auth, en.format], ["whisper-large-v3-turbo", "en", "voice.webm", "audio/webm", "Bearer k", "verbose_json"]);
+  assert.deepEqual([ta.model, ta.language, ta.name], ["whisper-large-v3", "ta", "voice.mp4"]);
+  assert.match(ta.prompt, /தமிழில்/);
+  assert.deepEqual((await (await s.call("GET", "/health")).json()).can.voice, { seconds: 60, host: "" });
+}));
+
+test("a voice is taken only from a signed-in adult, and only a real recording is sent on", () => hearing({}, async s => {
+  assert.equal((await s.say("", {}, "")).error, "sign_in");
+  assert.equal((await s.say("", { age: "minor" })).error, "adults_only");
+  assert.equal((await s.say("", { age: undefined })).error, "adults_only");
+  for (const more of [{ type: "wav" }, { type: "constructor" }, { audio: 5 }, { audio: "" }, { audio: Buffer.from("<html>".repeat(80)).toString("base64") }, { type: "ogg" }]) assert.equal((await s.say("", more)).status, 400, JSON.stringify(more).slice(0, 40));
+  assert.equal((await s.say("", { audio: sound("x".repeat(1550000)) })).status, 413);
+  assert.equal((await s.say("", { audio: "A".repeat(3000000) })).status, 413);
+  assert.equal(s.voices.length, 0);
+}));
+
+test("silence gives no made-up words, and Whisper's own hint is not taken for speech", () => hearing({}, async s => {
+  for (const words of ["only-noise", "only-hint", "bad-sound"]) assert.deepEqual((({ status, error }) => ({ status, error }))(await s.say(words)), { status: 422, error: "voice_none" });
+  assert.equal(spokenText({ text: " hi " }, "en"), "hi");
+  assert.equal(spokenText({ segments: [{ text: " ஆம்", no_speech_prob: 0.7, avg_logprob: -0.2 }] }, "ta"), "ஆம்");
+  assert.equal(spokenText({ segments: [{ text: "...", no_speech_prob: 0 }] }, "en"), "");
+  assert.equal(spokenText({ text: "Java" }, "en"), "Java");
+  assert.equal(spokenText(null, "en"), "");
+  assert.ok(PROMPTS.ta.length < 224);
+}));
+
+test("when one voice model is used up the other takes over, and the learner is told when both are", async () => {
+  await hearing({}, async s => { assert.equal((await s.say("busy-first", { lang: "ta" })).text, "RAM என்றால் என்ன?"); assert.deepEqual(s.voices.map(v => v.model), ["whisper-large-v3", "whisper-large-v3-turbo"]); });
+  await hearing({}, async s => { assert.equal((await s.say("busy-both")).error, "voice_busy"); assert.equal((await s.say("voice-down")).error, "voice_down"); });
+  const slow = createVoice({ AMEN_API_KEY: "k" }, { timeLimit: 30, log: quiet, fetchImpl: (u, o) => new Promise((_, no) => o.signal.addEventListener("abort", () => no(new Error("aborted")))) });
+  const awake = setTimeout(() => {}, 5000);
+  try { await assert.rejects(slow.write({ audio: Buffer.alloc(9), type: "webm", lang: "en" }), { code: "voice_down", status: 504 }); } finally { clearTimeout(awake); }
+});
+
+test("voice has its own daily limit and can be turned off; another model host has none", async () => {
+  await hearing({ env: { AMEN_VOICE_DAILY: "2" } }, async s => {
+    for (const status of [200, 200, 429]) assert.equal((await s.say("")).status, status);
+    assert.equal((await s.say("", {}, "ravi")).status, 200);
+    assert.equal((await s.ask("hi", {}, "asha")).status, 200);
+  });
+  await hearing({ env: { AMEN_VOICE: "off" } }, async s => { assert.equal((await s.say("")).error, "not_ready"); assert.equal((await (await s.call("GET", "/health")).json()).can.voice, undefined); });
+  assert.equal(createVoice({ AMEN_API_KEY: "k", AMEN_BASE_URL: "https://x" }).ready, false);
+  assert.equal(createVoice({}).ready, false);
+  assert.deepEqual(createVoice({ AMEN_API_KEY: "k" }).about, { seconds: 60, host: "Groq" });
+});
+
+test("study notes: kept in the account, apart from chats, for adults only, and never lost to an older copy", using({}, async s => {
+  const put = async (body, user = "asha") => { const r = await s.call("PUT", "/notes", { age: "adult", updated: 1000, notes: [], ...body }, user); return { status: r.status, ...(await r.json()) }; };
+  const get = async (user = "asha") => (await (await s.call("GET", "/notes", null, user)).json()).saved;
+  assert.equal((await s.call("GET", "/notes")).status, 401);
+  assert.equal(await get(), null);
+  const note = { id: "note-0001", title: " What  is RAM? ", text: "Line one\n\n```python\nprint(1)\n```\n😀", at: 900 };
+  assert.equal((await put({ notes: [note, { id: "note-0002", title: "", text: "  " }] })).saved, true);
+  assert.deepEqual(await get(), { updated: 1000, notes: [{ ...note, title: "What is RAM?" }] });
+  assert.equal(await get("ravi"), null);
+  /* an older copy from another device does not replace it; the newer one comes back */
+  const late = await put({ updated: 500, notes: [] });
+  assert.equal(late.saved, false);
+  assert.equal(late.doc.notes.length, 1);
+  assert.equal((await put({ age: "minor" })).error, "adults_only");
+  for (const body of [{ notes: "x" }, { updated: 0 }, { notes: [{ id: "_memory", text: "x" }] }, { notes: [note, note] }]) assert.equal((await put({ updated: 2000, ...body })).status, 400);
+  assert.equal((await put({ updated: 2000, notes: Array.from({ length: 10 }, (_, i) => ({ id: "note-long" + i, text: "x".repeat(19000) })) })).error, "notes_full");
+  assert.deepEqual((await (await s.call("GET", "/chats", null, "asha")).json()).chats, []);
+  assert.equal((await (await s.call("GET", "/saved", null, "asha")).json()).notebook, 1);
+  /* deleting all chats keeps the notes; deleting the account does not */
+  assert.equal((await s.call("DELETE", "/chats", null, "asha")).status, 200);
+  assert.equal((await get()).notes[0].title, "What is RAM?");
+  assert.equal((await s.call("DELETE", "/account", { confirm: "DELETE" }, "asha")).status, 200);
+  assert.equal(await get(), null);
 }));

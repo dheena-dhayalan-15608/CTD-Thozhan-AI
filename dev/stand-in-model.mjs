@@ -20,10 +20,24 @@ const FOUND = "The newest version is 9.9 [1], though many still use 9.8 [2]. The
 const plain = q => `This is a test reply from the stand-in model, not from Amen.\n\n- You asked: ${q.slice(0, 120)}\n- Add a real key to get real answers.\n\nHow I answered: with fixed text, for testing.`;
 
 export function standIn({ delay = 12 } = {}) {
-  const calls = [], searches = [], checks = [];
+  const calls = [], searches = [], checks = [], voices = [];
   const server = http.createServer(async (req, res) => {
-    let raw = "";
-    for await (const c of req) raw += c;
+    const parts = [];
+    for await (const c of req) parts.push(c);
+    /* a recording to turn into text. Words hidden in the sound pick a behaviour. */
+    if (req.url.endsWith("/audio/transcriptions")) {
+      const all = Buffer.concat(parts), form = await new Response(all, { headers: { "Content-Type": req.headers["content-type"] } }).formData(), file = form.get("file"), sound = Buffer.from(await file.arrayBuffer()).toString("latin1");
+      const v = { model: form.get("model"), language: form.get("language"), prompt: form.get("prompt"), format: form.get("response_format"), name: file.name, type: file.type, size: file.size, auth: req.headers.authorization };
+      voices.push(v);
+      const reply = (status, d) => { res.writeHead(status, { "Content-Type": "application/json" }); res.end(JSON.stringify(d)); };
+      if (/busy-both/.test(sound) || (/busy-first/.test(sound) && voices.length === 1)) return reply(429, { error: { message: "Rate limit reached" } });
+      if (/voice-down/.test(sound)) return reply(500, {});
+      if (/bad-sound/.test(sound)) return reply(400, { error: { message: "could not process file" } });
+      if (/slow-voice/.test(sound)) await new Promise(r => setTimeout(r, 1500));
+      const text = /only-hint/.test(sound) ? v.prompt : v.language === "ta" ? " RAM என்றால் என்ன?" : " What is RAM?", noise = { text: " Thank you.", no_speech_prob: 0.95, avg_logprob: -0.3 };
+      return reply(200, { text, duration: 2, segments: /only-noise/.test(sound) ? [noise] : [{ text, no_speech_prob: 0.02, avg_logprob: -0.2 }, noise] });
+    }
+    const raw = Buffer.concat(parts).toString();
     const body = JSON.parse(raw || "{}");
     if (req.url.endsWith("/search")) {
       searches.push({ ...body, key: req.headers["x-api-key"] });
@@ -80,5 +94,5 @@ export function standIn({ delay = 12 } = {}) {
     put({ choices: [{ delta: {}, finish_reason: /cut-short/.test(q) ? "length" : "stop" }] });
     res.end("data: [DONE]\n\n");
   });
-  return new Promise(resolve => server.listen(0, "127.0.0.1", () => resolve({ url: `http://127.0.0.1:${server.address().port}/v1`, calls, searches, checks, close: () => { server.closeAllConnections(); server.close(); } })));
+  return new Promise(resolve => server.listen(0, "127.0.0.1", () => resolve({ url: `http://127.0.0.1:${server.address().port}/v1`, calls, searches, checks, voices, close: () => { server.closeAllConnections(); server.close(); } })));
 }

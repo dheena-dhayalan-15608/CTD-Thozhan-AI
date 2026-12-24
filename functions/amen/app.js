@@ -3,7 +3,7 @@
    comes in through `services`, so the same app runs on Catalyst, on a laptop and in tests. */
 const express = require("express");
 const { systemPrompt, isTanglish } = require("./lib/persona");
-const { chatRequest, chatId, savedChat, savedProjects, savedMemory, savedSkills, savedName, savedAvatar, report, Refusal, ROOM, FREE_ROOM } = require("./lib/validate");
+const { chatRequest, chatId, savedChat, savedProjects, savedMemory, savedSkills, savedName, savedAvatar, savedNotebook, spoken, report, Refusal, ROOM, FREE_ROOM } = require("./lib/validate");
 const { createSkills } = require("./lib/skills");
 const { createSearch } = require("./lib/lessons");
 const { createLimits } = require("./lib/limits");
@@ -11,6 +11,7 @@ const { createProvider, onGroq, ModelError } = require("./lib/provider");
 const { createQuickml } = require("./lib/quickml");
 const { createClaude } = require("./lib/claude");
 const { createWeb, needsWeb } = require("./lib/web");
+const { createVoice } = require("./lib/voice");
 const { createGuard, urgentHelp, withoutPrivate } = require("./lib/guard");
 const { createChats } = require("./lib/chats");
 
@@ -31,6 +32,7 @@ const OWNER = "dhayalan_deenu_prem@zohomail.in, dhayalan.deenu.prem@zohomail.in"
 function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit = TIME_LIMIT_MS }) {
   const app = express();
   app.disable("x-powered-by");
+  app.use("/voice", express.json({ limit: "2100kb" }));
   app.use(express.json({ limit: "1mb" }));
 
   const search = createSearch(lessons);
@@ -47,6 +49,7 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
   const isOwner = async s => owners.has(String(await s.email()).trim().toLowerCase());
   const limits = createLimits({ ...env, ...Object.fromEntries(Object.entries(usual).filter(([k]) => !env[k])) }, { log });
   const web = createWeb(env, { fetchImpl, log });
+  const voice = createVoice(env, { fetchImpl, log });
   const guard = createGuard(provider);
   /* what was stopped, and never who asked or what they wrote, so that problems can be seen */
   const note = async (s, reason, adult) => { try { await s.reports.insert([{ kind: "blocked", reason, age: adult ? "adult" : "under18" }]); } catch (e) { log.error("Could not note a blocked message:", e && e.message); } };
@@ -73,7 +76,7 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
 
   app.get("/health", route(async (req, res, s) => res.json({ ok: true, name: "Amen", ready: provider.ready, base: provider.base, host: provider.host, maker: provider.maker, web: web.ready, limits: { guest: limits.guest, member: limits.member },
     /* the page shows only what is listed here, so an older copy of either side still works with the other */
-    can: { memory: true, profile: true, avatars: true, close: true, files: room.file, skills: (await skills.list(s.rows)).filter(k => k.on).map(({ guide, on, ...k }) => k) } })));
+    can: { memory: true, notes: true, profile: true, avatars: true, close: true, files: room.file, ...(voice.ready ? { voice: voice.about } : {}), skills: (await skills.list(s.rows)).filter(k => k.on).map(({ guide, on, ...k }) => k) } })));
 
   app.post("/chat", route(async (req, res, s) => {
     const started = Date.now();
@@ -148,6 +151,16 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
     res.end();
   }));
 
+  /* The sound becomes text and is gone. The learner reads the text and sends it as a question, which /chat then checks. */
+  app.post("/voice", signedIn(async (req, res, chats, uid) => {
+    const said = spoken(req.body);
+    if (!voice.ready) throw new Refusal(503, "not_ready", "Voice typing is not connected.");
+    await limits.voice(services(req).counter, { uid });
+    const text = await voice.write(said);
+    if (!text) throw new Refusal(422, "voice_none", "No words were heard.");
+    res.json({ text });
+  }));
+
   app.post("/report", route(async (req, res, s) => {
     const row = report(req.body);
     await limits.report(s.counter, { uid: await s.user(), ip: address(req) });
@@ -175,6 +188,8 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
   app.put("/projects", signedIn(async (req, res, chats, uid) => res.json(await chats.saveProjects(uid, savedProjects(req.body)))));
   app.get("/memory", signedIn(async (req, res, chats, uid) => res.json({ saved: await chats.memory(uid) })));
   app.put("/memory", signedIn(async (req, res, chats, uid) => res.json(await chats.saveMemory(uid, savedMemory(req.body)))));
+  app.get("/notes", signedIn(async (req, res, chats, uid) => res.json({ saved: await chats.notebook(uid) })));
+  app.put("/notes", signedIn(async (req, res, chats, uid) => res.json(await chats.saveNotebook(uid, savedNotebook(req.body)))));
   app.get("/chats", signedIn(async (req, res, chats, uid) => res.json({ chats: await chats.list(uid) })));
   app.get("/chats/:id", signedIn(async (req, res, chats, uid) => res.json({ chat: await chats.load(uid, chatId(req.params.id)) })));
   app.put("/chats/:id", signedIn(async (req, res, chats, uid) => res.json(await chats.save(uid, savedChat(req.params.id, req.body)))));

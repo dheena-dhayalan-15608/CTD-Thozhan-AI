@@ -8,7 +8,7 @@ Site: https://eaas-ctd-thozhan-ai.onslate.in
 
 ## What Amen is
 
-Amen is **not a model trained from scratch**. It is an existing model (Qwen 3.8 on Groq's free plan, a model on Zoho Catalyst QuickML, or Claude) with CTD's own layer on top: how it teaches, five ways of helping, notes from the CTD's Niral Stack lessons, and a web search when a question needs today's facts. The About box on the site says so too. Keep that line: learners should know, and many open-model licences ask for it.
+Amen is **not a model trained from scratch**. It is an existing model (Qwen 3.8 on Groq's free plan, a model on Zoho Catalyst QuickML, or Claude) with CTD's own layer on top: how it teaches, five ways of helping, notes from the CTD's Niral Stack lessons, and a web search when a question needs today's facts. The Privacy page says so too, and names the model and the company that runs it, so **change it there, in both languages, when you change either**. Keep that line: learners should know, and many open-model licences ask for it.
 
 | Part | Where |
 |---|---|
@@ -21,8 +21,10 @@ Amen is **not a model trained from scratch**. It is an existing model (Qwen 3.8 
 | Checking questions and answers, spotting danger, removing private details | `functions/amen/lib/guard.js` |
 | Daily question limits | `functions/amen/lib/limits.js` |
 | Skills: the first ones, one file each. The owner (`OWNER` in `functions/amen/app.js`, or `AMEN_OWNER` in the settings) changes them on the page, under Settings > Skills or + > Manage skills | `functions/amen/skills/`, `functions/amen/lib/skills.js` |
+| Voice typing: recording in the browser, and turning it into text with Whisper on Groq | `web/src/lib/voice.js`, `web/src/components/VoiceStrip.vue`, `functions/amen/lib/voice.js` |
+| Shortcuts: a message that starts with `/` | `commands` in `web/src/components/Composer.vue` |
 | Reading PDF, Word, text and code files, in the browser | `web/src/lib/files.js` |
-| Saved chats, projects and memory notes for signed-in learners | `functions/amen/lib/chats.js` |
+| Saved chats, projects, study notes (`_notebook`) and memory notes for signed-in learners | `functions/amen/lib/chats.js` |
 | The routes, and the Catalyst wiring | `functions/amen/app.js`, `functions/amen/index.js` |
 | The page (Vue 3, Vite, Pinia) | `web/` |
 | Colours and fonts, taken from the portfolio | top of `web/src/styles/main.css` |
@@ -97,18 +99,21 @@ Until step 8 is done, the site opens but says that Amen is not connected yet.
 | `AMEN_CLAUDE_EFFORT` | `low` | How hard Claude thinks: `low`, `medium` or `high`. Higher is slower and costs more, and must still fit in Catalyst's 30 seconds |
 | `AMEN_CLAUDE_MAX_TOKENS` | `3000` | Longest single reply, including Claude's thinking |
 | `AMEN_QUICKML_ENDPOINT` | none | The QuickML endpoint key. When set, Amen runs on Catalyst's own model and the other host settings are not used |
-| `AMEN_MODEL_NAME` | `GLM 4.7 Flash` | Shown in the About box. Change it if the endpoint uses another model |
+| `AMEN_MODEL_NAME` | `GLM 4.7 Flash` | Given by `/health`. Change it if the endpoint uses another model |
 | `EXA_API_KEY` | none | Turns on web search. Without it, Amen answers without searching and the button is hidden |
 | `AMEN_API_KEY` | none | A Groq key, or another host's. Used only when neither of the two above is set |
 | `AMEN_BASE_URL` | `https://api.groq.com/openai/v1` | The model host |
 | `AMEN_MODEL` | `qwen/qwen3.8-27b` | The open model Amen is built on |
 | `AMEN_FALLBACK_MODEL` | `openai/gpt-oss-120b` | Used when the first is busy. `none` turns it off. With another host, name one yourself |
-| `AMEN_HOST_NAME` | `Groq` | Shown in the About box. Change it when you change the host |
+| `AMEN_HOST_NAME` | `Groq` | Given by `/health`. Change it when you change the host |
 | `AMEN_MAX_TOKENS` | `1600` | Longest single reply; longer answers continue by themselves |
 | `AMEN_EXTRA` | low reasoning for gpt-oss, none for Qwen | Extra request fields, as JSON |
 | `AMEN_GUEST_DAILY` | `5` on Groq, otherwise `10` | Questions a day for each guest address. People behind one school or mobile network can share an address |
 | `AMEN_MEMBER_DAILY` | `10` on Groq, otherwise `40` | Questions a day for each signed-in learner |
 | `AMEN_TOTAL_DAILY` | `80` on Groq, `200` with Claude, otherwise `0` (no limit) | Questions a day for the whole site. **Set this: QuickML charges after its free allowance** |
+| `AMEN_VOICE` | on when `AMEN_API_KEY` is a Groq key | `off` hides voice typing |
+| `AMEN_VOICE_DAILY` | `15` | Voice recordings a day for each signed-in learner |
+| `AMEN_VOICE_URL` | Groq | Another host's `/audio/transcriptions` address, with the same key |
 | `AMEN_SALT` | built in | Mixed into guest addresses before they are counted, so the address itself is never stored |
 
 ## Children
@@ -119,6 +124,7 @@ Many learners are under 18, so the site asks for an age group before the first c
 |---|---|---|
 | Account and saved chats | No. Chats stay in the browser, and the server refuses to save them | Yes |
 | Web search | No | Yes |
+| Voice typing | No. The server refuses the recording | Yes, with an account |
 | Phone numbers, email addresses, Aadhaar numbers | Removed before the model sees them, outside code | Sent as typed |
 | Each question | Checked first. If the check cannot be made, there is no answer | Checked first. If the check cannot be made, it goes on |
 | Each answer | Checked before it is shown | Shown as it is written, and taken back if the check says so |
@@ -132,6 +138,7 @@ What this does not do: it cannot tell a child's real age, and no filter catches 
 Checked in December 2026; look at Zoho's and Exa's pricing pages before launch.
 
 - **Qwen on Groq:** free. The Free plan gives each model 100 requests and 200,000 tokens a day, 10 requests and 8,000 tokens a minute, for the whole site together (Groq cut the requests from 1,000 to 100 on 14 December 2026, and can do so again). Qwen answers; gpt-oss-20b, then gpt-oss-120b, do the checks. That comes to very roughly **80 answers a day and two to four a minute**. Groq calls Qwen 3.8 a preview model, so it can be withdrawn; gpt-oss-120b then answers by itself. Groq's agreement says it does not train on what is sent.
+- **Voice typing on Groq:** free. Each of the two Whisper models has 100 recordings and two hours of sound a day for the whole site, so about **200 recordings a day**, of a minute at most. When one is used up the other takes over; when both are, learners are told to type.
 - **Claude:** no free allowance. At 1,500 tokens in and 500 out, 1,000 answers cost very roughly $8 on Sonnet 5.6 or $0.40 on Haiku 5.5; thinking, searches, long chats and Tamil add to that. The daily total of 200 keeps Sonnet 5.6 near $1.60 a day.
 - **QuickML:** 1,000,000 tokens in and 500,000 out free each month, then paid. An answer uses very roughly 1,500 in and 500 out, more with a search or a long chat. That is about **650 free answers a month**, or 20 a day. `AMEN_TOTAL_DAILY=20` stays near the free allowance; a higher number costs money.
 - **Exa:** about 2,500 free searches a month, no card needed. When they run out, Amen says it could not check the web and answers anyway.
@@ -147,6 +154,7 @@ These need a live Catalyst project and real keys, so they have only been tried w
 - **the call to the QuickML endpoint** (step 1), and whether answers come back within 26 seconds;
 - **answers from Claude**, and whether they come back within 24 seconds;
 - **how well the safety checks judge real messages**, above all in Tamil and in Tamil written in English letters. Try many before launch;
+- **how well voice typing hears Tamil**, and Tamil mixed with English words, on ordinary phones. Every recording is shown to the learner before it is sent, so mistakes can be corrected;
 - real web searches;
 - real answers from the model, above all **how good its Tamil is**. If it falls short, make an endpoint with another model;
 - sign-in, sign-up and saved chats on the live site.
@@ -157,5 +165,5 @@ These need a live Catalyst project and real keys, so they have only been tried w
 - **Web search.** Amen searches by itself for questions about today (prices, dates, news, versions, who holds a post), or when the learner turns on Search the web. The rule is `needsWeb` in `functions/amen/lib/web.js`.
 - **Lessons.** After changing lessons in CTD's Niral Stack, run `node scripts/build-lessons.mjs ../CTD-Niral-Stack` and deploy the function. Quiz questions, tasks and their answers are left out on purpose.
 - **Lesson links.** CTD's Niral Stack is not open yet, so lesson notes are read inside the chat. On opening day, set `LESSONS_OPEN` to `true` in `web/src/config.js`.
-- **Privacy.** Questions go to the model host (Groq with Qwen, Anthropic with Claude, Zoho with QuickML). A question that is searched also goes to Exa. Guests' chats stay in their browser. Signed-in learners' chats, projects (`_projects`), memory notes (`_memory`) and chosen picture (`_profile`) are stored in `AmenChats`, their names in Catalyst's list of users, and the learner can delete them, or the whole account, in Settings. A public site needs a privacy policy that says this; have it checked by someone qualified.
+- **Privacy.** Questions go to the model host (Groq with Qwen, Anthropic with Claude, Zoho with QuickML). A question that is searched also goes to Exa. Guests' chats stay in their browser. Signed-in learners' chats, projects (`_projects`), study notes (`_notebook`), memory notes (`_memory`) and chosen picture (`_profile`) are stored in `AmenChats`, their names in Catalyst's list of users, and the learner can delete them, or the whole account, in Settings. A public site needs a privacy policy that says this; have it checked by someone qualified.
 - **Sign-in styles.** `web/public/css/` is copied from CTD's Niral Stack, with this site's colours and fonts.

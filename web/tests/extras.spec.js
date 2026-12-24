@@ -541,7 +541,7 @@ const tabSize = async page => (await page.locator(".tabrow button").first().boun
 
 for (const wide of [false, true]) test("the bar: tap a tab, or drag the leaf to it, on a " + (wide ? "computer" : "phone"), async ({ page }) => {
   if (wide) { await signedIn(page, "bar1w"); await page.goto("/"); } else await phone(page, "bar1");
-  await expect(page.locator(".tabrow button")).toHaveText(["Chat", "History", "Projects", "Settings"]);
+  await expect(page.locator(".tabrow button")).toHaveText(["Chat", "History", "Projects", "Notes", "Settings"]);
   await expect(current(page)).toHaveText("Chat");
   await box(page).fill("half a question");
   await tab(page, "Projects");
@@ -555,7 +555,7 @@ for (const wide of [false, true]) test("the bar: tap a tab, or drag the leaf to 
   await dragLeaf(page, near); await expect(current(page)).toHaveText("Projects");
   await dragLeaf(page, near / 2); await expect(current(page)).toHaveText("Projects");
   await dragLeaf(page, w * 5); await expect(current(page)).toHaveText("Settings");
-  await dragLeaf(page, -w * 3); await expect(current(page)).toHaveText("Chat");
+  await dragLeaf(page, -w * 5); await expect(current(page)).toHaveText("Chat");
   /* a drag that starts on another tab is not a drag of the leaf */
   const other = await page.locator(".tabrow button").nth(2).boundingBox();
   await page.mouse.move(other.x + 9, other.y + 9); await page.mouse.down(); await (wide ? page.mouse.move(other.x + 9, other.y + 9 - w, { steps: 5 }) : page.mouse.move(other.x + 9 - w, other.y + 9, { steps: 5 })); await page.mouse.up();
@@ -666,7 +666,7 @@ for (const lang of ["en", "ta"]) test("nothing is cut off or wider than the scre
   await page.goto("/");
   for (const width of [360, 600, 700, 900, 1280, 1920]) {
     await page.setViewportSize({ width, height: 720 });
-    for (const n of [1, 2, 3, 0]) {
+    for (const n of [1, 2, 3, 4, 0]) {
       await page.locator(".tabrow button").nth(n).click();
       const cut = await page.locator(".tabrow button > span, .topbar h1 span, .who-name").evaluateAll(all => all.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent));
       expect(cut, String(width)).toEqual([]);

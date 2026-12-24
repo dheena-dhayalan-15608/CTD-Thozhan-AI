@@ -1,10 +1,12 @@
 <script setup>
-/* The message box, on one line: a + for how Amen should help, files, skills and web search, then the text, then send or
-   stop. What is chosen in the + menu shows as a chip above the text, where it can be taken off again. */
+/* The message box, on one line: a + for how Amen should help, files, skills and web search, then the text, a microphone
+   for voice typing, then send or stop. A message that starts with / brings up shortcuts to all of this. What is chosen in the + menu shows as a chip above the text, where it can be taken off again. */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import Ic from "./Ic.vue";
 import SideIcon from "./SideIcon.vue";
 import ChoiceIcon from "./ChoiceIcon.vue";
+import VoiceStrip from "./VoiceStrip.vue";
+import SlashMenu from "./SlashMenu.vue";
 import { useChats } from "../stores/chats.js";
 import { account } from "../account.js";
 import { MODES, MAX_QUESTION } from "../config.js";
@@ -12,17 +14,18 @@ import { useMemory } from "../stores/memory.js";
 import { useSettings } from "../stores/settings.js";
 import { ACCEPT, readFile, size } from "../lib/files.js";
 import { partName } from "../lib/part.js";
+import { canRecord } from "../lib/voice.js";
 import { t } from "../i18n.js";
-const props = defineProps({ reply: Boolean, web: Boolean, can: { type: Object, default: null } });
-const emit = defineEmits(["sent", "file", "signin", "page", "newproject"]);
+const props = defineProps({ reply: Boolean, web: Boolean, can: { type: Object, default: null }, shown: { type: Boolean, default: true } });
+const emit = defineEmits(["sent", "file", "signin", "page", "newproject", "new"]);
 const chats = useChats(), settings = useSettings(), memory = useMemory();
 const text = ref(""), area = ref(null), open = ref(false), root = ref(null), plusBtn = ref(null), picker = ref(null);
 const excess = computed(() => text.value.length - MAX_QUESTION);
 const ready = computed(() => account.ready && !!text.value.trim() && !reading.value && excess.value <= 0 && !chats.live && !chats.opening && !chats.openFailed);
-const note = computed(() => excess.value > 0 ? t("tooLong", { n: excess.value }) : chats.left === null || chats.left > 3 ? t("caution") : chats.left === 1 ? t("leftOne") : chats.left ? t("left", { n: chats.left }) : t("leftNone"));
+const note = computed(() => speaking.value ? t(props.can?.voice?.host ? "voiceWhere" : "voiceWhereElse", { host: props.can?.voice?.host }) : heard.value ? t("voiceCheck") : excess.value > 0 ? t("tooLong", { n: excess.value }) : chats.left === null || chats.left > 3 ? t("caution") : chats.left === 1 ? t("leftOne") : chats.left ? t("left", { n: chats.left }) : t("leftNone"));
 
 function fit() { const a = area.value; if (!a) return; a.style.height = "auto"; a.style.height = Math.min(a.scrollHeight, innerHeight * 0.4) + "px"; }
-watch(text, () => nextTick(fit));
+watch(text, () => { heard.value = false; nextTick(fit); });
 /* Chatting needs no account; files and skills do. A guest sees them, and choosing one opens the sign-in. */
 const member = computed(() => !!account.user);
 function needsAccount() { if (member.value) return false; open.value = false; emit("signin"); return true; }
@@ -79,9 +82,75 @@ function hint(e) {
 }
 function pickSkill(id) { if (needsAccount()) return; chats.skill = chats.skill === id ? "" : id; open.value = false; area.value?.focus(); }
 
-function send() { if (ready.value && chats.send(text.value, files.value.map(chosen))) { text.value = ""; files.value = []; trouble.value = ""; emit("sent"); } }
-const touch = matchMedia("(pointer: coarse)");
+/* voice typing: the words go where the cursor was, for the learner to read and change before sending */
+const voice = computed(() => !!props.can?.voice && canRecord()), speaking = ref(false), heard = ref(false), micBtn = ref(null);
+let cursor = [0, 0];
+function speak() {
+  if (needsAccount()) return;
+  cursor = [area.value.selectionStart, area.value.selectionEnd];
+  trouble.value = ""; open.value = false; speaking.value = true;
+}
+function wrote(said) {
+  const before = text.value.slice(0, cursor[0]), after = text.value.slice(cursor[1]);
+  const start = before + (before && !/\s$/.test(before) ? " " : "") + said;
+  text.value = start + (after && !/^\s/.test(after) ? " " : "") + after;
+  speaking.value = false;
+  /* on a phone the keyboard would cover the words that are to be read */
+  nextTick(() => { heard.value = true; fit(); if (!touch.matches) { area.value.focus({ preventScroll: true }); area.value.setSelectionRange(start.length, start.length); } });
+}
+function quiet(code) { speaking.value = false; if (code) trouble.value = t("e_" + code); nextTick(() => micBtn.value?.focus({ preventScroll: true })); }
+
+/* Shortcuts. "/" at the start of an empty message lists them, and more letters narrow the list: by the command, or by its
+   name in either language. One that says how Amen should help can be followed by the question: "/quiz RAM". */
+const slug = s => (s.name || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || s.id;
+const commands = computed(() => {
+  const can = props.can, own = key => (member.value ? t(key) : t("needAccount")), out = [];
+  const put = (id, words, icon, run, o = {}) => { if (!out.some(c => c.id === id)) out.push({ id, words, icon, run, find: "", ...o }); };
+  for (const m of MODES) put(m, t("m_" + m) + ". " + t("d_" + m), ["choice", m], () => choose(m), { keeps: true, find: t("m_" + m) });
+  if (props.web) put("web", t("webSearch"), ["ic", "globe"], () => { chats.web = true; }, { keeps: true, find: t("webSearch") });
+  put("new", t("newChat"), ["side", "chat"], () => emit("new"), { find: t("newChat") });
+  if (can?.files) put("file", member.value ? t("attach") + ". " + t("attachWhat") : t("needAccount"), ["ic", "clip"], () => needsAccount() || picker.value.click(), { find: t("attach") });
+  if (voice.value) put("voice", own("voiceType"), ["ic", "mic"], speak, { find: t("voiceType") });
+  if (can) put("project", own("toProject"), ["side", "project"], () => { if (needsAccount()) return; toggle(); choosing.value = true; }, { find: t("toProject") });
+  if (can?.notes) put("notes", own("slashNotes"), ["side", "note"], () => openPage("notes"), { find: t("notes") });
+  if (can?.memory) put("memory", own("memoryHint"), ["side", "memory"], () => openPage("memory"), { find: t("memory") });
+  for (const s of can?.skills ? skills.value : []) put(slug(s), member.value ? say(s, "name") + ". " + say(s, "about") : t("needAccount"), ["choice", iconOf(s), say(s, "name")], () => { if (!needsAccount()) { chats.skill = s.id; area.value?.focus(); } }, { keeps: true, find: s.name + " " + (s.nameTa || "") });
+  if (can?.skills) put("skills", own("skillsManage"), ["side", "skill"], () => openPage("skills"), { find: t("skills") });
+  put("history", t("slashHistory"), ["side", "history"], () => emit("page", "history"), { find: t("tab_history") });
+  put("settings", t("slashSettings"), ["side", "settings"], () => emit("page", "settings"), { find: t("tab_settings") });
+  put("theme", t(settings.theme === "dark" ? "slashLight" : "slashDark"), ["ic", settings.theme === "dark" ? "sun" : "moon"], () => settings.toggleTheme(), { find: t("dark") });
+  put("language", settings.lang === "ta" ? "Use the site in English" : "தளத்தைத் தமிழில் பயன்படுத்து", ["ic", "info"], () => settings.chooseLang(settings.lang === "ta" ? "en" : "ta"), { find: "tamil english தமிழ்" });
+  return out;
+});
+const slashAt = ref(0), slashOff = ref(false);
+const slash = computed(() => {
+  const m = !slashOff.value && !speaking.value && /^\/([\p{L}\p{M}\p{N}-]*)$/u.exec(text.value);
+  if (!m) return [];
+  const q = m[1].toLocaleLowerCase(), first = commands.value.filter(c => c.id.startsWith(q));
+  return q ? [...first, ...commands.value.filter(c => !first.includes(c) && c.find.toLocaleLowerCase().split(/[\s.,]+/).some(w => w.startsWith(q)))] : first;
+});
+const slashOpen = computed(() => props.shown && slash.value.length > 0);
+watch(slashOpen, on => { if (on) { open.value = false; place(); } });
+watch(text, now => {
+  slashOff.value = false; slashAt.value = 0;
+  const m = /^\/([a-z0-9-]+)\s([\s\S]*)$/.exec(now), c = m && commands.value.find(x => x.keeps && x.id === m[1]);
+  if (c) { text.value = m[2].trimStart(); c.run(); }
+});
+function command(c) { text.value = ""; c.run(); }
+function slashKey(e) {
+  const n = slash.value.length, to = { ArrowDown: slashAt.value + 1, ArrowUp: slashAt.value - 1 }[e.key];
+  if (to !== undefined) slashAt.value = (to + n) % n;
+  else if (e.key === "Escape") { slashOff.value = true; e.stopPropagation(); }
+  else if ((e.key === "Enter" || e.key === "Tab") && !e.shiftKey) command(slash.value[slashAt.value]);
+  else return false;
+  e.preventDefault();
+  return true;
+}
+
+function send() { if (ready.value && !speaking.value && chats.send(text.value, files.value.map(chosen))) { text.value = ""; files.value = []; trouble.value = ""; emit("sent"); } }
+const touch = matchMedia("(pointer: coarse)"), roomy = matchMedia("(min-width: 861px) and (hover: hover)");
 function key(e) {
+  if (slashOpen.value && !e.isComposing && e.keyCode !== 229 && slashKey(e)) return;
   /* isComposing: Enter that finishes a word in a Tamil keyboard is not Send. On a phone, Enter is a new line. */
   if (e.key !== "Enter" || e.shiftKey || e.isComposing || e.keyCode === 229 || touch.matches) return;
   e.preventDefault();
@@ -94,14 +163,17 @@ function choose(m) { if (chats.skill) chats.skill = ""; chats.choose(m); open.va
 const tall = ref(400), below = ref(false), spot = ref({}), more = ref(false);
 /* an arrow at the foot while there is more below, on a small touch screen */
 function look() { const m = root.value?.querySelector(".plusmenu"); more.value = !!m && m.scrollHeight - m.scrollTop - m.clientHeight > 12; }
-function toggle() {
-  open.value = !open.value; choosing.value = false; tip.value = null;
-  if (!open.value) return;
+function place() {
   const edge = (q, k, or) => document.querySelector(q)?.getBoundingClientRect()[k] ?? or, bar = document.querySelector(".tabbar")?.getBoundingClientRect();
-  const box = root.value.querySelector(".cbox").getBoundingClientRect(), foot = bar && bar.width > bar.height ? bar.top : innerHeight;
+  const box = root.value.querySelector(".cbox").getBoundingClientRect(), seen = window.visualViewport, foot = Math.min(bar && bar.width > bar.height && bar.height ? bar.top : innerHeight, seen ? seen.offsetTop + seen.height : innerHeight);
   below.value = !props.reply && foot - box.bottom > 120;
   tall.value = Math.max(120, below.value ? foot - box.bottom - 14 : box.top - edge(".topbar", "bottom", 0) - 14);
   spot.value = { [below.value ? "top" : "bottom"]: "calc(100% + .45rem)" };
+}
+function toggle() {
+  open.value = !open.value; choosing.value = false; tip.value = null;
+  if (!open.value) return;
+  place();
   nextTick(() => { root.value.querySelector(".plusmenu button")?.focus({ preventScroll: true }); look(); });
 }
 function move(e) {
@@ -130,7 +202,8 @@ defineExpose({ focus: () => { if (!touch.matches) area.value?.focus({ preventScr
       </div>
       <p v-if="trouble" class="trouble bad" role="alert">{{ trouble }}</p>
       <p v-else-if="files.some(f => f.parts.length > 1)" class="trouble quiet">{{ t("fileLong") }}</p>
-      <div class="cbar">
+      <VoiceStrip v-if="speaking" :limit="can?.voice?.seconds" :shown="shown" @text="wrote" @trouble="quiet" @close="quiet()" />
+      <div v-show="!speaking" class="cbar">
         <div class="plus">
           <button ref="plusBtn" type="button" class="plusbtn" aria-haspopup="menu" :aria-expanded="open" :aria-label="t(can ? 'plus' : 'mode')" :title="t(can ? 'plus' : 'mode')" @click="toggle"><Ic n="plus" /></button>
           <div v-if="open" class="plusmenu" :style="{ maxHeight: tall + 'px', ...spot }" role="menu" :aria-label="t(can ? 'plus' : 'mode')" @keydown="move" @scroll.passive="look(); tip = null" @pointerover="hint" @pointerleave="tip = null" @focusin="hint" @focusout="tip = null">
@@ -158,7 +231,9 @@ defineExpose({ focus: () => { if (!touch.matches) area.value?.focus({ preventScr
           <span v-if="open && tip" ref="tipBox" class="tip" :style="tip.style" aria-hidden="true"><b>{{ tip.name }}</b>{{ tip.words }}</span>
           <input v-if="can?.files" ref="picker" type="file" hidden multiple :accept="ACCEPT" @change="attach($event.target.files)">
         </div>
-        <textarea ref="area" v-model="text" rows="1" :placeholder="t(files.length ? 'placeholderFile' : reply ? 'placeholderReply' : 'placeholderShort')" :aria-label="t('placeholder')" aria-describedby="cnote" @keydown="key" @paste="paste" />
+        <SlashMenu v-if="slashOpen" :items="slash" :at="slashAt" :style="{ maxHeight: Math.min(tall, 380) + 'px', ...spot }" @pick="command" @point="i => (slashAt = i)" />
+        <textarea ref="area" v-model="text" rows="1" :placeholder="t(files.length ? 'placeholderFile' : reply ? 'placeholderReply' : roomy.matches ? 'placeholderSlash' : 'placeholderShort')" :aria-label="t('placeholder')" aria-describedby="cnote" aria-autocomplete="list" :aria-controls="slashOpen ? 'slash' : null" :aria-activedescendant="slashOpen ? 'slash-' + slashAt : null" @keydown="key" @paste="paste" />
+        <button v-if="voice" ref="micBtn" type="button" class="micbtn" :aria-label="t('voiceType')" :title="t(member ? 'voiceType' : 'voiceNeeds')" @click="speak"><Ic n="mic" /></button>
         <button v-if="chats.live" type="button" class="sendbtn" :aria-label="t('stop')" :title="t('stop')" @click="chats.stop()"><Ic n="stop" /></button>
         <button v-else type="submit" class="sendbtn" :disabled="!ready" :aria-label="t('send')" :title="t('send')"><Ic n="send" /></button>
       </div>

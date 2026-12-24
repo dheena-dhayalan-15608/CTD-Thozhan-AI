@@ -8,6 +8,7 @@ import { request, streamChat, ApiError } from "../api.js";
 import { account } from "../account.js";
 import { useSettings } from "./settings.js";
 import { useMemory } from "./memory.js";
+import { useNotebook } from "./notebook.js";
 import { t } from "../i18n.js";
 
 const KEY = "thozhan-chats-v1";
@@ -16,7 +17,7 @@ const read = key => { try { const d = JSON.parse(localStorage.getItem(key)); ret
 const titleOf = text => { const line = text.trim().split("\n")[0].trim(); return line.length > 60 ? line.slice(0, 57).trimEnd() + "…" : line; };
 
 export const useChats = defineStore("chats", () => {
-  const settings = useSettings(), memory = useMemory();
+  const settings = useSettings(), memory = useMemory(), notebook = useNotebook();
   const list = ref([]), gone = ref([]), currentId = ref(""), draftMode = ref("answer"), draftSkill = ref(""), web = ref(false);   // web: the learner asked for a web search
   const projects = ref([]), draftProject = ref("");      // [{ id, name }], and the project the next new chat belongs to
   let at = { updated: 0, base: 0, dirty: false };        // when the projects changed here, the account's copy last seen, still to send?
@@ -44,6 +45,7 @@ export const useChats = defineStore("chats", () => {
   /** Loads what this browser has. Call again after the sign-in check. */
   function load() {
     memory.load();
+    notebook.load();
     const d = read(key()) || { chats: [], gone: [] };
     /* an answer that was being written when the page closed stays as it was, marked as unfinished */
     for (const c of d.chats) for (const m of c.messages || []) if (m.busy) { delete m.busy; delete m.searching; m.cut = true; }
@@ -219,13 +221,14 @@ export const useChats = defineStore("chats", () => {
     clearTimeout(timer);
     try { localStorage.removeItem(key()); } catch { /* storage blocked */ }
     memory.forget();
+    notebook.forget();
     list.value = []; gone.value = []; projects.value = [];
     at = { updated: 0, base: 0, dirty: false };
   }
   /** Before signing out: send what is left, then clear this browser's copy, which others may use. */
   async function leave() {
     clearTimeout(timer);
-    await Promise.all([push(), memory.leave()]);
+    await Promise.all([push(), memory.leave(), notebook.leave()]);
     if (sync.value === "ok") { try { localStorage.removeItem(key()); } catch { /* storage blocked */ } }
   }
 
