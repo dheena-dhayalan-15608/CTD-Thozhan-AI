@@ -33,10 +33,10 @@ export function load() {
 /** The widget is seen only between here() and away(). */
 export function here() { root.setAttribute("data-connect", ""); desk.unread = 0; load(); }
 export function away() { root.removeAttribute("data-connect"); }
-/** Opens the chat. The team gets the name and email address, so that it can answer. */
-export function start({ name, email } = {}) {
-  if (name) api().visitor.name(name);
-  if (email) api().visitor.email(email);
+/** Opens the chat. The team gets a learner's name and email address, so that it can answer; a guest has none. */
+export function start(who) {
+  if (who?.name) api().visitor.name(who.name);
+  if (who?.email) api().visitor.email(who.email);
   api().floatwindow.visible("show");
 }
 /** On signing out: the next person at this browser must not find the conversation. */

@@ -73,17 +73,30 @@ test("when Zoho does not allow this address, email is offered, and trying again 
   await expect(page.getByRole("button", { name: "Start chatting" })).toBeEnabled();
 });
 
-test("a guest is asked to sign in, and an under-18 is not shown it", async ({ page, browser }) => {
+test("a guest can write to the team without an account; an under-18 is not shown it", async ({ page, browser }) => {
   await ready(page);
   const got = await salesiq(page);
   await tab(page, "Connect with us");
-  await expect(page.getByRole("dialog")).toBeVisible();
-  expect(got).toHaveLength(0);
+  await expect(page.locator(".ext").first()).toContainText("leave your email address in the chat");
+  await page.getByRole("button", { name: "Start chatting" }).click();
+  await expect(page.locator("#fakechat")).toBeVisible();
+  expect(await page.evaluate(() => __siq)).toEqual(["button:hide", "window:show"]);
+  expect(got).toHaveLength(1);
+  await page.reload();
+  await expect(page.locator(".page h2")).toHaveText("Connect with us");
+  await tab(page, "Chat");
+  await box(page).fill("/conn");
+  await box(page).press("Enter");
+  await expect(page.locator(".page h2")).toHaveText("Connect with us");
   const young = await (await browser.newContext()).newPage();
   await ready(young, { age: "minor" });
   await expect(young.locator(".tabrow button")).toHaveText(["Chat", "History", "Settings"]);
-  await young.goto("/#connect");
+  const asked = await salesiq(young);
+  await young.evaluate(() => { location.hash = "#connect"; });
+  await young.reload();
   await expect(young.locator(".composer")).toBeVisible();
+  await expect(young.locator(".page")).toHaveCount(0);
+  expect(asked).toHaveLength(0);
 });
 
 test("signing out forgets the conversation", async ({ page }) => {

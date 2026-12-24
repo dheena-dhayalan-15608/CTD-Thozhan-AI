@@ -17,7 +17,7 @@ onBeforeUnmount(away);
     <p>{{ t("connChatWhat") }}</p>
     <p v-if="desk.state === 'bad'" class="bad" role="alert">{{ t("connBad") }} <button type="button" class="linkbtn" @click="load">{{ t("retry") }}</button></p>
     <button v-else type="button" class="btn" :disabled="desk.state !== 'ready'" @click="start(account.user)">{{ t(desk.state === "ready" ? "connStart" : "connWait") }}</button>
-    <p class="quiet">{{ t("connNote") }} <a :href="pageLink('privacy')" target="_blank" rel="noopener">{{ t("privacy") }}</a></p>
+    <p class="quiet">{{ t(account.user ? "connNote" : "connNoteGuest") }} <a :href="pageLink('privacy')" target="_blank" rel="noopener">{{ t("privacy") }}</a></p>
   </section>
   <section class="ext">
     <h3><Ic n="mail" />{{ t("connMail") }}</h3>

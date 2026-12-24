@@ -43,11 +43,13 @@ const messages = computed(() => chat.value?.messages || []);
 /* Everything but the chat is a page of its own. The bar has History, Projects, Notes, the Scheduler, Progress, Extensions, Connect with us and Settings; Memory and Skills
    are opened from the + menu or from Settings, and count there as part of the one they were opened from. Projects, Notes, the Scheduler, Memory and Skills need an account, and
    accounts are for 18 and over, so under-18s are not shown them. */
-const PAGES = ["history", "projects", "notes", "planner", "progress", "extensions", "connect", "memory", "skills", "settings"], MEMBERS = ["projects", "notes", "planner", "progress", "extensions", "connect", "memory", "skills"];
+const PAGES = ["history", "projects", "notes", "planner", "progress", "extensions", "connect", "memory", "skills", "settings"], MEMBERS = ["projects", "notes", "planner", "progress", "extensions", "memory", "skills"];
+/* guests can write to the team too, but it is a chat with people, so under-18s are not shown it, not even by its address */
+const closed = p => (MEMBERS.includes(p) && !account.user) || (p === "connect" && settings.age !== "adult");
 const view = ref("chat"), from = ref("chat"), memoryDraft = ref("");
 const lacks = p => ["notes", "planner", "progress", "extensions"].includes(p) && !!health.value && !health.value.can?.[p];      // an older Amen has nowhere to keep them
 const tabs = computed(() => ["chat", "history", ...(settings.age === "adult" ? ["projects", "notes", "planner", "progress", "extensions", "connect"].filter(p => !lacks(p)) : []), "settings"]);
-const page = computed(() => ((MEMBERS.includes(view.value) && !account.user) || lacks(view.value) ? "chat" : view.value));
+const page = computed(() => (closed(view.value) || lacks(view.value) ? "chat" : view.value));
 /* a phone has room for five: what does not fit is behind More */
 const CLOSE = ["chat", "history", "planner", "progress"];
 const bar = computed(() => (upright.value || tabs.value.length <= 5 ? tabs.value : [...tabs.value.filter(k => CLOSE.includes(k)), "more"]));
@@ -62,7 +64,7 @@ function go(to, draft = "") {
 /* the open chat (#chat-<id>) or page (#memory) is in the address, so Back and Reload work */
 function fromAddress() {
   const there = PAGES.find(p => location.hash === "#" + p);
-  if (there && (account.user || !MEMBERS.includes(there))) { view.value = there; return; }
+  if (there && !closed(there)) { view.value = there; return; }
   view.value = "chat";
   const id = /^#chat-([\w-]+)$/.exec(location.hash)?.[1];
   if (id && chats.list.some(c => c.id === id)) { if (id !== chats.currentId || !chat.value?.messages) chats.open(id); } else chats.startNew();
