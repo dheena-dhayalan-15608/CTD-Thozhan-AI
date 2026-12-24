@@ -56,7 +56,7 @@ function measure() {
   if (innerWidth !== width) { width = innerWidth; tallest = 0; }
   if (upright.value) { typing.value = false; return; }
   tallest = Math.max(tallest, v.height);
-  typing.value = v.height < tallest * 0.75 && /^(TEXTAREA|INPUT)$/.test(document.activeElement?.tagName || "");
+  typing.value = v.height < tallest * 0.75 && /^(TEXTAREA|INPUT|IFRAME)$/.test(document.activeElement?.tagName || "");
 }
 const turned = () => { stop(); sheet.value = false; upright.value = side.matches; measure(); };
 onMounted(() => { document.addEventListener("pointerdown", away); side.addEventListener("change", turned); measure(); window.visualViewport?.addEventListener("resize", measure); });

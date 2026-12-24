@@ -24,7 +24,7 @@ Amen is **not a model trained from scratch**. It is an existing model (Qwen 3.8 
 | Voice typing: recording in the browser, and turning it into text with Whisper on Groq | `web/src/lib/voice.js`, `web/src/components/VoiceStrip.vue`, `functions/amen/lib/voice.js` |
 | The Scheduler: days, repeats and the calendar file | `web/src/lib/days.js`, `web/src/stores/planner.js`, `web/src/components/PlannerPage.vue` |
 | Progress: study days, streaks and topics | `web/src/stores/progress.js`, `web/src/components/ProgressPage.vue` |
-| Connect with us: the team's chat (Zoho SalesIQ). This site must be on the brand's list of websites in SalesIQ, or Zoho sends an empty script and the page offers email | `web/src/lib/salesiq.js`, `web/src/components/ConnectPage.vue`, `SALESIQ` in `web/src/config.js` |
+| Connect with us: the team's chat (Zoho SalesIQ). This site must be on the brand's list of websites in SalesIQ, or Zoho sends an empty script and the page offers email | `web/src/lib/salesiq.js`, `web/src/lib/salesiq-look.js` (its colours), `web/src/components/ConnectPage.vue`, `SALESIQ` in `web/src/config.js` |
 | Extensions: the calendar link and GitHub files | `functions/amen/lib/calendar.js`, `web/src/lib/github.js`, `web/src/components/ExtensionsPage.vue` |
 | Lists kept in the browser and the account | `web/src/lib/synced.js` |
 | Shortcuts: a message that starts with `/` | `commands` in `web/src/components/Composer.vue` |

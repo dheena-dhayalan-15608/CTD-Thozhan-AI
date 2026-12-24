@@ -25,11 +25,16 @@ const box = page => page.locator(".composer textarea"), tab = (page, name) => pa
 
 const FAKE = `window._SIQ_WC = "test"; window.__siq = []; (() => {
   const s = $zoho.salesiq, log = n => (...a) => { __siq.push(n + ":" + a.map(String).join()); };
-  document.body.insertAdjacentHTML("beforeend", '<div class="zsiq_theme1"><div id="fakechat" style="position:fixed;right:8px;bottom:8px;width:90px;height:90px;visibility:hidden">chat</div></div><div id="consent_container" style="position:fixed;bottom:0;left:200px">cookies</div>');
-  Object.assign(s, { floatbutton: { visible: log("button") }, visitor: { name: log("name"), email: log("email") }, chat: { agentMessage: f => { window.__reply = f; } },
-    floatwindow: { visible: v => { log("window")(v); fakechat.style.visibility = v === "show" ? "visible" : "hidden"; } }, reset: () => localStorage.setItem("was-reset", "1") });
+  document.body.insertAdjacentHTML("beforeend", '<div class="zsiq_theme1"><div id="zsiq_chat_wrap" style="position:fixed;right:8px;bottom:8px;width:380px;height:600px;visibility:hidden"></div><div id="zsiq_float" style="position:fixed;right:0;bottom:0">x</div></div><div id="consent_container"><div id="gdpr_banner" class="zoho-msgbanr" style="position:fixed;bottom:0;left:0;width:100%"><span>cookies</span><div class="zoho-clkoptn"><div class="zoho-okbtn" id="accept_all" onclick="consent_container.remove()">Accept All</div></div></div></div>');
+  const wrap = document.getElementById("zsiq_chat_wrap");
+  const show = v => { log("window")(v); wrap.className = v === "show" ? "chat-iframe-open" : ""; wrap.style.visibility = v === "show" ? "visible" : "hidden"; if (v !== "show" || wrap.firstChild) return;
+    const f = document.createElement("iframe"); f.id = "siq_chatwindow"; wrap.append(f);
+    f.contentDocument.body.innerHTML = '<div id="app"><div id="siq-embed-home" theme="lloyd"><div class="home-icon-optns"><em class="siqico-chat-start">Chat with us now</em></div></div></div>';
+    f.contentDocument.querySelector(".home-icon-optns").onclick = () => { log("card")("chat"); f.contentDocument.getElementById("siq-embed-home").innerHTML = '<div class="siqcw-header">Chat</div><textarea></textarea>'; }; };
+  Object.assign(s, { floatbutton: { visible: log("button") }, visitor: { name: log("name"), email: log("email") }, chat: { agentMessage: f => { window.__reply = f; } }, floatwindow: { visible: show, close: f => { window.__close = f; } }, reset: () => localStorage.setItem("was-reset", "1") });
   setTimeout(() => s.ready(), 50);
 })();`;
+const windowIn = page => page.evaluate(() => { const [a, b] = ["#zsiq_chat_wrap", ".connroom"].map(q => document.querySelector(q).getBoundingClientRect()); return Math.max(...["x", "y", "width", "height"].map(k => Math.abs(a[k] - b[k]))); });
 async function salesiq(page, body = FAKE) { const got = []; await page.route("https://salesiq.zohopublic.in/**", r => { got.push(r.request().url()); return r.fulfill({ contentType: "text/javascript", body }); }); return got; }
 
 test("the team's chat loads with its page, opens with the learner's name, and stays off the other pages", async ({ page }) => {
@@ -45,19 +50,19 @@ test("the team's chat loads with its page, opens with the learner's name, and st
   expect(got).toHaveLength(1);
   const log = await page.evaluate(() => __siq);
   expect(log[0]).toBe("button:hide");
-  expect(log.at(-1)).toBe("window:show");
+  expect(log).toContain("window:show");
   expect(log.some(l => l.startsWith("email:") && l.includes("@"))).toBe(true);
-  await expect(page.locator("#fakechat")).toBeVisible();
-  await expect(page.locator("#consent_container")).toBeVisible();
+  await expect(page.locator("#siq_chatwindow")).toBeVisible();
+  await expect(page.locator("#gdpr_banner")).toBeVisible();
   /* elsewhere it is out of sight, and a reply is counted on the bar */
   await tab(page, "History");
-  await expect(page.locator("#fakechat")).toBeHidden();
-  await expect(page.locator("#consent_container")).toBeHidden();
+  await expect(page.locator("#siq_chatwindow")).toBeHidden();
+  await expect(page.locator("#gdpr_banner")).toBeHidden();
   await page.evaluate(() => __reply("1", { message: "hi" }));
   await expect(page.locator("[data-tab=connect] .count")).toContainText("1 new");
   await tab(page, "Connect with us");
   await expect(page.locator("[data-tab=connect] .count")).toHaveCount(0);
-  await expect(page.locator("#fakechat")).toBeVisible();
+  await expect(page.locator("#siq_chatwindow")).toBeVisible();
   expect(got).toHaveLength(1);
 });
 
@@ -65,7 +70,7 @@ test("when Zoho does not allow this address, email is offered, and trying again 
   await ready(page, { user: "conn2" });
   await salesiq(page, "\n\n");
   await tab(page, "Connect with us");
-  await expect(page.locator(".ext .bad")).toContainText("could not be opened");
+  await expect(page.locator(".connstart .bad")).toContainText("could not be opened");
   await expect(page.locator(".mailto")).toHaveAttribute("href", /^mailto:.+@/);
   await page.unroute("https://salesiq.zohopublic.in/**");
   await salesiq(page);
@@ -77,10 +82,10 @@ test("a guest can write to the team without an account; an under-18 is not shown
   await ready(page);
   const got = await salesiq(page);
   await tab(page, "Connect with us");
-  await expect(page.locator(".ext").first()).toContainText("leave your email address in the chat");
+  await expect(page.locator(".connwords")).toContainText("leave your email address in the chat");
   await page.getByRole("button", { name: "Start chatting" }).click();
-  await expect(page.locator("#fakechat")).toBeVisible();
-  expect(await page.evaluate(() => __siq)).toEqual(["button:hide", "window:show"]);
+  await expect(page.locator("#siq_chatwindow")).toBeVisible();
+  expect(await page.evaluate(() => __siq)).toEqual(["button:hide", "window:show", "card:chat"]);
   expect(got).toHaveLength(1);
   await page.reload();
   await expect(page.locator(".page h2")).toHaveText("Connect with us");
@@ -116,7 +121,7 @@ for (const lang of ["en", "ta"]) test("Connect with us fits a small phone: " + l
   await salesiq(page);
   await page.locator("[data-tab=more]").click();
   await page.locator(".sheet button").nth(3).click();
-  await expect(page.locator(".ext .btn")).toBeEnabled();
+  await expect(page.locator(".connstart .btn")).toBeEnabled();
   const over = await page.locator(".page").evaluate(e => Math.max(e.scrollWidth - e.clientWidth, ...[...e.querySelectorAll("button,a,h2,h3")].map(x => x.getBoundingClientRect().right - innerWidth)));
   expect(over).toBeLessThanOrEqual(1);
 });
@@ -131,4 +136,52 @@ test("no page of the site names Zoho, except in the email address", async ({ pag
       expect((await page.locator("body").innerText()).replaceAll("@zohomail.in", ""), lang + " " + at).not.toMatch(/zoho|salesiq|catalyst/i);
     }
   }
+});
+
+test("the chat sits in its own panel, covers no words, goes straight to the conversation and wears the site's theme", async ({ page }) => {
+  await ready(page, { user: "conn5" });
+  await salesiq(page);
+  await tab(page, "Connect with us");
+  await page.getByRole("button", { name: "Start chatting" }).click();
+  const chat = page.frameLocator("#siq_chatwindow");
+  await expect(chat.locator("textarea")).toBeFocused();
+  await expect(page.locator("#zsiq_float")).toBeHidden();
+  await expect(page.locator(".connback")).toBeHidden();
+  expect(await windowIn(page)).toBeLessThanOrEqual(1);
+  const apart = () => page.evaluate(() => { const c = document.querySelector("#zsiq_chat_wrap").getBoundingClientRect(); return [...document.querySelectorAll(".connwords>*,.page>h2,#gdpr_banner")].every(e => { const r = e.getBoundingClientRect(); return r.right <= c.left || r.bottom <= c.top || r.left >= c.right || r.top >= c.bottom; }); });
+  expect(await apart()).toBe(true);
+  const ground = () => chat.locator("body").evaluate(b => b.ownerDocument.defaultView.getComputedStyle(b).backgroundColor);
+  const before = await ground();
+  await page.locator(".topbar .iconbtn").first().click();
+  await expect.poll(ground).not.toBe(before);
+  /* it follows the panel when the size of the browser changes */
+  await page.setViewportSize({ width: 1500, height: 900 });
+  await expect.poll(() => windowIn(page)).toBeLessThanOrEqual(1);
+  await page.locator("#accept_all").click();
+  await expect.poll(() => page.locator(".connnotice").evaluate(e => e.offsetHeight)).toBe(0);
+  /* a dialog is above it, and the widget's own way of closing brings the button back */
+  await page.evaluate(() => __close());
+  await expect(page.getByRole("button", { name: "Start chatting" })).toBeEnabled();
+});
+
+test("on a phone the chat fills the page between the bars, and can be closed", async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true })).newPage();
+  await ready(page, { user: "conn6" });
+  await salesiq(page);
+  await page.locator("[data-tab=more]").tap();
+  await page.locator(".sheet").getByRole("button", { name: "Connect with us" }).tap();
+  const go = page.getByRole("button", { name: "Start chatting" });
+  await expect(go).toBeInViewport({ ratio: 1 });
+  await go.tap();
+  await expect(page.locator("#siq_chatwindow")).toBeVisible();
+  await page.locator("#accept_all").tap();
+  await expect.poll(() => windowIn(page)).toBeLessThanOrEqual(1);
+  await expect.poll(async () => (await page.locator("#zsiq_chat_wrap").boundingBox()).height).toBeGreaterThan(500);
+  /* the bar and its sheet are above it */
+  await page.locator("[data-tab=more]").tap();
+  expect(await page.locator(".sheet button").first().evaluate(b => { const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })).toBe(true);
+  await page.locator("[data-tab=more]").tap();
+  await page.getByRole("button", { name: "Close the chat" }).tap();
+  await expect(page.locator("#siq_chatwindow")).toBeHidden();
+  await expect(go).toBeEnabled();
 });
