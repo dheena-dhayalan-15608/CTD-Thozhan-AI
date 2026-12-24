@@ -10,9 +10,10 @@ const { Refusal } = require("./validate");
 const PIECE = 9000;
 const MAX_CHATS = 200;
 const COPIES = 5, ROWS = 60;      // older copies, and rows of one chat, before they are cleared. A query sees 300 rows at most
-/* The projects, the memory notes, the notebook, the study plan and the profile picture are each kept as one more saved text beside the chats. No chat can have these ids:
+/* The projects, the memory notes, the notebook, the study plan, the progress, the calendar's secret and the profile picture are each kept as one more saved text beside the chats. No chat can have these ids:
    validate.js allows no "_". */
-const PROJECTS = "_projects", MEMORY = "_memory", PROFILE = "_profile", NOTEBOOK = "_notebook", PLANNER = "_planner";
+const PROJECTS = "_projects", MEMORY = "_memory", PROFILE = "_profile", NOTEBOOK = "_notebook", PLANNER = "_planner", PROGRESS = "_progress", FEED = "_feed";
+const OWN = [PROJECTS, MEMORY, PROFILE, NOTEBOOK, PLANNER, PROGRESS];
 
 /* Data Store turns emoji and other 4-byte characters into "?", so they are written as \u escapes. */
 const encode = chat => JSON.stringify(chat).replace(/[\u{10000}-\u{10FFFF}]/gu, c => "\\u" + c.charCodeAt(0).toString(16) + "\\u" + c.charCodeAt(1).toString(16));
@@ -29,7 +30,7 @@ function newestComplete(rows) {
   return null;
 }
 
-/** rows: { list(owner), chat(owner, id), insert(rows), remove(rowIds), page(owner) } */
+/** rows: { list(owner), chat(owner, id), several(owner, ids), insert(rows), remove(rowIds), page(owner) } */
 function createChats(rows) {
   return {
     async list(owner) {
@@ -93,25 +94,49 @@ function createChats(rows) {
       const r = await this.save(owner, { id: PLANNER, title: "Study plan", ...doc });
       return r.saved ? r : { saved: false, doc: await this.planner(owner) };
     },
+    async progress(owner) {
+      const got = newestComplete(await rows.chat(owner, PROGRESS));
+      return got && { updated: got.chat.updated, items: got.chat.items };
+    },
+    async saveProgress(owner, doc) {
+      const r = await this.save(owner, { id: PROGRESS, title: "Progress", ...doc });
+      return r.saved ? r : { saved: false, doc: await this.progress(owner) };
+    },
+    /** The newest copy of several saved texts, by id, in one read. When there may be more rows than one query gives, or
+        the query fails, each is read by itself, so that an old copy is never taken for the newest. */
+    async several(owner, ids) {
+      let all = null;
+      try { all = await rows.several(owner, ids); } catch (e) { console.error("Reading several at once failed:", e && e.message); }
+      const out = {};
+      for (const id of ids) out[id] = (newestComplete(all && all.length < 300 ? all.filter(r => r.chat_id === id) : await rows.chat(owner, id)) || {}).chat || null;
+      return out;
+    },
+    /** Everything the page needs at the start, besides the list of chats. */
+    async mine(owner) {
+      const d = await this.several(owner, OWN), pick = (x, f) => x && Object.fromEntries(["updated", ...f].map(k => [k, x[k]]));
+      return { projects: pick(d[PROJECTS], ["projects", "chats"]), memory: d[MEMORY] && { ...pick(d[MEMORY], ["on", "notes"]), off: d[MEMORY].off || [] }, notes: pick(d[NOTEBOOK], ["notes"]), planner: pick(d[PLANNER], ["plans"]), progress: pick(d[PROGRESS], ["items"]), avatar: (d[PROFILE] && d[PROFILE].avatar) || "" };
+    },
+    /** The secret in the address of the learner's calendar, and what the calendar shows. */
+    async feed(owner) { const d = await this.several(owner, [FEED, PLANNER]); return { secret: (d[FEED] && d[FEED].secret) || "", tz: d[FEED] ? d[FEED].tz : undefined, plans: d[PLANNER] ? d[PLANNER].plans : [] }; },
+    async saveFeed(owner, secret, tz) { await this.remove(owner, FEED); if (secret) await this.save(owner, { id: FEED, title: "Calendar", secret, tz, updated: Date.now() }); },
     /** The name of the chosen picture, or "". The learner's name is in Catalyst's own list of users. */
     async avatar(owner) { const got = newestComplete(await rows.chat(owner, PROFILE)); return (got && got.chat.avatar) || ""; },
     async saveAvatar(owner, avatar) { await this.save(owner, { id: PROFILE, title: "Profile", avatar, updated: Date.now() }); },
     /** How much of the learner's is in the Data Store at this moment, counted from the table itself. */
     async counts(owner) {
-      const [list, projects, memory, avatar, book, plan] = await Promise.all([this.list(owner), this.projects(owner), this.memory(owner), this.avatar(owner), this.notebook(owner), this.planner(owner)]);
-      return { chats: list.length, projects: projects ? projects.projects.length : 0, notes: memory ? memory.notes.length : 0, notebook: book ? book.notes.length : 0, plans: plan ? plan.plans.length : 0, avatar };
+      const [list, d] = await Promise.all([this.list(owner), this.mine(owner)]), n = (x, k) => (x ? x[k].length : 0);
+      return { chats: list.length, projects: n(d.projects, "projects"), notes: n(d.memory, "notes"), notebook: n(d.notes, "notes"), plans: n(d.planner, "plans"), avatar: d.avatar };
     },
     async remove(owner, id) {
       const ids = (await rows.chat(owner, id)).map(r => r.ROWID);
       if (ids.length) await rows.remove(ids);
     },
-    /** "Delete all my chats" empties the learner's rows. The picture, the study notes and the study plan are not chats, so they are put back. */
+    /** "Delete all my chats" empties the learner's rows. What is not a chat or a project is put back; the page sends the
+        memory notes again itself. */
     async removeAll(owner) {
-      const avatar = await this.avatar(owner), book = await this.notebook(owner), plan = await this.planner(owner);
+      const keep = await this.several(owner, [PROFILE, NOTEBOOK, PLANNER, PROGRESS, FEED]);
       await this.empty(owner);
-      if (book) await this.saveNotebook(owner, book);
-      if (plan) await this.savePlanner(owner, plan);
-      if (avatar) await this.saveAvatar(owner, avatar);
+      for (const doc of Object.values(keep)) if (doc) await this.save(owner, doc);
     },
     async empty(owner) {
       for (let i = 0; i < 100; i++) {
@@ -129,6 +154,7 @@ function memoryRows() {
   return {
     async list(owner) { return table.filter(r => r.owner === owner && r.part === 0); },
     async chat(owner, id) { return table.filter(r => r.owner === owner && r.chat_id === id).map(r => ({ ...r })); },
+    async several(owner, ids) { return table.filter(r => r.owner === owner && ids.includes(r.chat_id)).map(r => ({ ...r })); },
     async insert(rows) { for (const r of rows) table.push({ ...r, ROWID: String(next++) }); },
     async remove(ids) { table = table.filter(r => !ids.includes(r.ROWID)); },
     async page(owner) { return table.filter(r => r.owner === owner).slice(0, 100); },

@@ -3,7 +3,7 @@
    comes in through `services`, so the same app runs on Catalyst, on a laptop and in tests. */
 const express = require("express");
 const { systemPrompt, isTanglish } = require("./lib/persona");
-const { chatRequest, chatId, savedChat, savedProjects, savedMemory, savedSkills, savedName, savedAvatar, savedNotebook, savedPlanner, spoken, report, Refusal, ROOM, FREE_ROOM } = require("./lib/validate");
+const { chatRequest, chatId, savedChat, savedProjects, savedMemory, savedSkills, savedName, savedAvatar, savedNotebook, savedPlanner, savedProgress, savedFeed, spoken, report, Refusal, ROOM, FREE_ROOM } = require("./lib/validate");
 const { createSkills } = require("./lib/skills");
 const { createSearch } = require("./lib/lessons");
 const { createLimits } = require("./lib/limits");
@@ -12,6 +12,7 @@ const { createQuickml } = require("./lib/quickml");
 const { createClaude } = require("./lib/claude");
 const { createWeb, needsWeb } = require("./lib/web");
 const { createVoice } = require("./lib/voice");
+const { createFeeds, newSecret } = require("./lib/calendar");
 const { createGuard, urgentHelp, withoutPrivate } = require("./lib/guard");
 const { createChats } = require("./lib/chats");
 
@@ -50,7 +51,7 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
   const limits = createLimits({ ...env, ...Object.fromEntries(Object.entries(usual).filter(([k]) => !env[k])) }, { log });
   const web = createWeb(env, { fetchImpl, log });
   const voice = createVoice(env, { fetchImpl, log });
-  const guard = createGuard(provider);
+  const guard = createGuard(provider), feeds = createFeeds(), calendars = env.AMEN_CALENDAR !== "off";
   /* what was stopped, and never who asked or what they wrote, so that problems can be seen */
   const note = async (s, reason, adult) => { try { await s.reports.insert([{ kind: "blocked", reason, age: adult ? "adult" : "under18" }]); } catch (e) { log.error("Could not note a blocked message:", e && e.message); } };
 
@@ -76,7 +77,7 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
 
   app.get("/health", route(async (req, res, s) => res.json({ ok: true, name: "Amen", ready: provider.ready, base: provider.base, host: provider.host, maker: provider.maker, web: web.ready, limits: { guest: limits.guest, member: limits.member },
     /* the page shows only what is listed here, so an older copy of either side still works with the other */
-    can: { memory: true, notes: true, planner: true, profile: true, avatars: true, close: true, files: room.file, ...(voice.ready ? { voice: voice.about } : {}), skills: (await skills.list(s.rows)).filter(k => k.on).map(({ guide, on, ...k }) => k) } })));
+    can: { memory: true, notes: true, planner: true, progress: true, extensions: calendars, profile: true, avatars: true, close: true, files: room.file, ...(voice.ready ? { voice: voice.about } : {}), skills: (await skills.list(s.rows)).filter(k => k.on).map(({ guide, on, ...k }) => k) } })));
 
   app.post("/chat", route(async (req, res, s) => {
     const started = Date.now();
@@ -178,6 +179,7 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
   app.delete("/account", signedIn(async (req, res, chats, uid) => {
     if (!req.body || req.body.confirm !== "DELETE") throw new Refusal(400, "bad_request", "Confirm that the account should be deleted.");
     await chats.empty(uid);
+    feeds.forget(uid);
     try { await services(req).removeUser(); } catch (e) { log.error("The account could not be deleted:", e && e.message); throw new Refusal(502, "account_kept", "The chats are deleted, but the account is still there."); }
     res.json({ ok: true });
   }));
@@ -192,6 +194,21 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
   app.put("/notes", signedIn(async (req, res, chats, uid) => res.json(await chats.saveNotebook(uid, savedNotebook(req.body)))));
   app.get("/planner", signedIn(async (req, res, chats, uid) => res.json({ saved: await chats.planner(uid) })));
   app.put("/planner", signedIn(async (req, res, chats, uid) => res.json(await chats.savePlanner(uid, savedPlanner(req.body)))));
+  app.get("/progress", signedIn(async (req, res, chats, uid) => res.json({ saved: await chats.progress(uid) })));
+  app.put("/progress", signedIn(async (req, res, chats, uid) => res.json(await chats.saveProgress(uid, savedProgress(req.body)))));
+  app.get("/mine", signedIn(async (req, res, chats, uid) => res.json(await chats.mine(uid))));
+
+  /* The study plan for a calendar app. The app has only the address, so the secret in it is the key. */
+  const feedKey = (uid, secret) => (secret ? uid + "-" + secret : "");
+  const calendarOn = fn => signedIn(async (...a) => { if (!calendars) throw new Refusal(404, "not_found", "There is nothing here."); await fn(...a); });
+  app.get("/calendar", calendarOn(async (req, res, chats, uid) => res.json({ key: feedKey(uid, (await chats.feed(uid)).secret) })));
+  app.post("/calendar", calendarOn(async (req, res, chats, uid) => { const { tz } = savedFeed(req.body), secret = newSecret(); await chats.saveFeed(uid, secret, tz); feeds.forget(uid); res.json({ key: feedKey(uid, secret) }); }));
+  app.delete("/calendar", calendarOn(async (req, res, chats, uid) => { await chats.saveFeed(uid, ""); feeds.forget(uid); res.json({ key: "" }); }));
+  app.get("/calendar/:key.ics", route(async (req, res, s) => {
+    const text = calendars && await feeds.text(String(req.params.key), uid => createChats(s.rows).feed(uid));
+    if (!text) throw new Refusal(404, "not_found", "There is nothing here.");
+    res.set({ "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "private, max-age=3600", "X-Robots-Tag": "noindex" }).send(text);
+  }));
   app.get("/chats", signedIn(async (req, res, chats, uid) => res.json({ chats: await chats.list(uid) })));
   app.get("/chats/:id", signedIn(async (req, res, chats, uid) => res.json({ chat: await chats.load(uid, chatId(req.params.id)) })));
   app.put("/chats/:id", signedIn(async (req, res, chats, uid) => res.json(await chats.save(uid, savedChat(req.params.id, req.body)))));

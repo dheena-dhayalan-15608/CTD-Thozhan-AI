@@ -888,3 +888,86 @@ test("days of the study plan, and its calendar file", async () => {
   assert.match(exam, /DTSTART;VALUE=DATE:20270110[\s\S]*TRIGGER:PT9H[\s\S]*TRIGGER:-PT6H/);
   assert.doesNotMatch(exam, /RRULE|DURATION/);
 });
+
+test("progress: numbers and topics only, for adults, kept when all chats are deleted", using({}, async s => {
+  const put = async (body, user = "asha") => { const r = await s.call("PUT", "/progress", { age: "adult", updated: 1000, items: [], ...body }, user); return { status: r.status, ...(await r.json()) }; };
+  const get = async () => (await (await s.call("GET", "/progress", null, "asha")).json()).saved;
+  assert.equal((await s.call("GET", "/progress")).status, 401);
+  const topic = { id: "t-abc1", name: "Java  loops", done: 3, mastered: "2026-12-24", at: 900 };
+  assert.equal((await put({ items: [{ id: "2026-12-24", q: 3, s: 1, n: -4, secret: "what was asked" }, { id: "sum", best: 9, q: 1, s: 2, n: 3 }, topic] })).saved, true);
+  assert.deepEqual((await get()).items, [{ id: "2026-12-24", q: 3, s: 1, n: 0 }, { id: "sum", best: 9, q: 1, s: 2, n: 3 }, { ...topic, name: "Java loops" }]);
+  assert.equal((await put({ age: "minor" })).error, "adults_only");
+  for (const items of ["x", [null], [{ id: "_memory" }], [{ id: "t-abc1" }], [topic, topic], Array(701).fill(topic)]) assert.equal((await put({ updated: 2000, items })).status, 400);
+  assert.equal((await s.call("DELETE", "/chats", null, "asha")).status, 200);
+  assert.equal((await get()).items.length, 3);
+}));
+
+test("everything besides chats comes in one read, and singly when that fails or may be cut short", using({}, async s => {
+  await s.call("PUT", "/notes", { age: "adult", updated: 1000, notes: [{ id: "note-0001", title: "RAM", text: "x", at: 1 }] }, "asha");
+  await s.call("PUT", "/memory", { age: "adult", updated: 1000, notes: [{ id: "memo-0001", text: "Class 10" }] }, "asha");
+  await s.call("PUT", "/avatar", { age: "adult", avatar: "owl" }, "asha");
+  const mine = async user => (await s.call("GET", "/mine", null, user)).json();
+  const all = await mine("asha");
+  assert.deepEqual(all.notes, (await (await s.call("GET", "/notes", null, "asha")).json()).saved);
+  assert.deepEqual(all.memory, (await (await s.call("GET", "/memory", null, "asha")).json()).saved);
+  assert.deepEqual([all.avatar, all.projects, all.planner, all.progress], ["owl", null, null, null]);
+  assert.deepEqual(await mine("ravi"), { projects: null, memory: null, notes: null, planner: null, progress: null, avatar: "" });
+  assert.equal((await s.call("GET", "/mine")).status, 401);
+  const { several } = s.rows, error = console.error;
+  console.error = () => {};
+  try {
+    s.rows.several = async () => { throw new Error("no IN here"); };
+    assert.deepEqual(await mine("asha"), all);
+    s.rows.several = async () => Array(300).fill({ chat_id: "_notebook", rev: 1, part: 0, parts: 1, body: '{"notes":[],"updated":1}' });
+    assert.deepEqual(await mine("asha"), all);
+  } finally { s.rows.several = several; console.error = error; }
+}));
+
+test("the calendar: a private address that follows the plan, can be renewed and turned off", using({}, async s => {
+  const plan = { id: "plan-0001", title: "Java, loops", kind: "study", day: "2026-12-31", time: "19:00", repeat: "weekly", done: [], at: 1 };
+  await s.call("PUT", "/planner", { age: "adult", updated: 1000, plans: [plan, { ...plan, id: "plan-0002", title: "DBMS", kind: "exam", time: "" }] }, "asha");
+  const key = async (method, body, user = "asha") => (await (await s.call(method, "/calendar", body, user)).json()).key;
+  const read = async k => { const r = await s.call("GET", "/calendar/" + k + ".ics"); return { status: r.status, type: r.headers.get("content-type"), text: await r.text() }; };
+  assert.equal((await s.call("GET", "/calendar")).status, 401);
+  assert.equal(await key("GET"), "");
+  assert.equal((await s.call("POST", "/calendar", { age: "minor" }, "asha")).status, 403);
+  const first = await key("POST", { age: "adult", tz: "Asia/Calcutta" });
+  assert.match(first, /^asha-[0-9a-f]{40}$/);
+  assert.equal(await key("GET"), first);
+  const got = await read(first);
+  assert.equal(got.status, 200);
+  assert.match(got.type, /^text\/calendar/);
+  for (const want of ["BEGIN:VTIMEZONE", "DTSTART;TZID=Asia/Kolkata:20261231T190000", "RRULE:FREQ=WEEKLY", "SUMMARY:Java\\, loops", "DTSTART;VALUE=DATE:20261231", "DTEND;VALUE=DATE:20270101"]) assert.ok(got.text.includes(want), want);
+  assert.equal((got.text.match(/BEGIN:VEVENT/g) || []).length, 2);
+  /* no other key opens it, however close */
+  for (const bad of [first.slice(0, -1) + (first.endsWith("0") ? "1" : "0"), "asha-", "ravi-" + first.slice(5), "asha", "_feed-" + first.slice(5), "a".repeat(200)]) assert.equal((await read(bad)).status, 404, bad);
+  const second = await key("POST", { age: "adult", tz: "<script>" });
+  assert.notEqual(second, first);
+  assert.equal((await read(first)).status, 404);
+  assert.equal((await read(second)).status, 200);
+  /* kept when all chats are deleted, gone with the switch and with the account */
+  await s.call("DELETE", "/chats", null, "asha");
+  assert.equal(await key("GET"), second);
+  assert.equal(await key("DELETE"), "");
+  assert.equal((await read(second)).status, 404);
+  const third = await key("POST", { age: "adult", tz: "Europe/London" });
+  assert.match((await read(third)).text, /DTSTART;TZID=Europe\/London/);
+  await s.call("DELETE", "/account", { confirm: "DELETE" }, "asha");
+  assert.equal((await read(third)).status, 404);
+}));
+
+test("calendar sync can be turned off for the whole site", using({ env: { AMEN_CALENDAR: "off" } }, async s => {
+  assert.equal((await s.call("POST", "/calendar", { age: "adult" }, "asha")).status, 404);
+  assert.equal((await (await s.call("GET", "/health")).json()).can.extensions, false);
+}));
+
+test("which GitHub links can be read", async () => {
+  const { parse } = await import("../../../web/src/lib/github.js");
+  for (const [link, want] of [
+    ["https://github.com/dheena-dhayalan-15608/CTD-Thozhan-AI", { owner: "dheena-dhayalan-15608", repo: "CTD-Thozhan-AI", path: "" }],
+    ["github.com/a/b.git", { owner: "a", repo: "b", path: "" }], ["a/b", { owner: "a", repo: "b", path: "" }],
+    ["https://github.com/a/b/blob/main/src/x.py#L10", { owner: "a", repo: "b", path: "main/src/x.py" }],
+    ["https://raw.githubusercontent.com/a/b/refs/heads/main/x.py", { owner: "a", repo: "b", path: "main/x.py" }]
+  ]) assert.deepEqual(parse(link), want, link);
+  for (const bad of ["", "hello", "https://example.com/a/b", "https://github.com", "https://github.com/a", "https://github.com/a/b/issues/1", "javascript:alert(1)//x", "https://github.com.evil.test/a/b"]) assert.equal(parse(bad), null, bad);
+});

@@ -10,6 +10,8 @@ import { useSettings } from "./settings.js";
 import { useMemory } from "./memory.js";
 import { useNotebook } from "./notebook.js";
 import { usePlanner } from "./planner.js";
+import { useProgress } from "./progress.js";
+import { mine } from "../lib/mine.js";
 import { t } from "../i18n.js";
 
 const KEY = "thozhan-chats-v1";
@@ -18,7 +20,7 @@ const read = key => { try { const d = JSON.parse(localStorage.getItem(key)); ret
 const titleOf = text => { const line = text.trim().split("\n")[0].trim(); return line.length > 60 ? line.slice(0, 57).trimEnd() + "…" : line; };
 
 export const useChats = defineStore("chats", () => {
-  const settings = useSettings(), memory = useMemory(), notebook = useNotebook(), planner = usePlanner();
+  const settings = useSettings(), memory = useMemory(), notebook = useNotebook(), planner = usePlanner(), progress = useProgress();
   const list = ref([]), gone = ref([]), currentId = ref(""), draftMode = ref("answer"), draftSkill = ref(""), web = ref(false);   // web: the learner asked for a web search
   const projects = ref([]), draftProject = ref("");      // [{ id, name }], and the project the next new chat belongs to
   let at = { updated: 0, base: 0, dirty: false };        // when the projects changed here, the account's copy last seen, still to send?
@@ -48,6 +50,7 @@ export const useChats = defineStore("chats", () => {
     memory.load();
     notebook.load();
     planner.load();
+    progress.load();
     const d = read(key()) || { chats: [], gone: [] };
     /* an answer that was being written when the page closed stays as it was, marked as unfinished */
     for (const c of d.chats) for (const m of c.messages || []) if (m.busy) { delete m.busy; delete m.searching; m.cut = true; }
@@ -117,7 +120,7 @@ export const useChats = defineStore("chats", () => {
   }
   async function pullProjects() {
     let doc;
-    try { doc = (await request("GET", "/projects")).saved; } catch { return; }
+    try { doc = await mine("projects", "/projects"); } catch { return; }
     if (!doc) { if (projects.value.length) at.dirty = true; }
     else if (at.dirty) { if (doc.updated !== at.base) joinProjects(doc); }
     else {
@@ -225,13 +228,14 @@ export const useChats = defineStore("chats", () => {
     memory.forget();
     notebook.forget();
     planner.forget();
+    progress.forget();
     list.value = []; gone.value = []; projects.value = [];
     at = { updated: 0, base: 0, dirty: false };
   }
   /** Before signing out: send what is left, then clear this browser's copy, which others may use. */
   async function leave() {
     clearTimeout(timer);
-    await Promise.all([push(), memory.leave(), notebook.leave(), planner.leave()]);
+    await Promise.all([push(), memory.leave(), notebook.leave(), planner.leave(), progress.leave()]);
     if (sync.value === "ok") { try { localStorage.removeItem(key()); } catch { /* storage blocked */ } }
   }
 
@@ -302,6 +306,7 @@ export const useChats = defineStore("chats", () => {
     }
     dropFailed(chat);
     chat.messages.push({ role: "user", content: text, at: Date.now(), ...(files.length ? { files } : {}) });
+    progress.count("q");
     answer(chat);
     return true;
   }

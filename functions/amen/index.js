@@ -42,6 +42,8 @@ function services(req) {
         return all;
       },
       chat: (owner, id) => query(`SELECT ROWID, rev, part, parts, body FROM ${TABLE} WHERE owner = '${safe(owner)}' AND chat_id = '${safe(id)}' LIMIT 0, 300`),
+      /* several of the learner's own lists in one query, each with its older copies; ids are written in chats.js */
+      several: (owner, ids) => query(`SELECT ROWID, chat_id, rev, part, parts, body FROM ${TABLE} WHERE owner = '${safe(owner)}' AND chat_id IN (${ids.map(id => `'${safe(id)}'`).join(", ")}) LIMIT 0, 300`),
       page: owner => query(`SELECT ROWID FROM ${TABLE} WHERE owner = '${safe(owner)}' LIMIT 0, 100`),
       insert: rows => table().insertRows(rows),
       remove: ids => table().deleteRows(ids)

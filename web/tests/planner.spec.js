@@ -121,14 +121,14 @@ test("a guest is asked to sign in for the Scheduler, and an older Amen has none"
   const old = await (await browser.newContext()).newPage();
   await old.route("**/server/amen/health", async r => { const d = await (await r.fetch()).json(); delete d.can.planner; await r.fulfill({ json: d }); });
   await ready(old, { user: "plan4" });
-  await expect(old.locator(".tabrow button")).toHaveText(["Chat", "History", "Projects", "Notes", "Settings"]);
+  await expect(old.locator(".tabrow button")).toHaveText(["Chat", "History", "Projects", "Notes", "Progress", "Extensions", "Settings"]);
 });
 
 for (const lang of ["en", "ta"]) test("the Scheduler fits a small phone: " + lang, async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await clock(page);
   await ready(page, { user: "plan5" + lang, lang });
-  await page.locator(".tabrow button").nth(4).click();
+  await page.locator("[data-tab=planner]").click();
   await page.locator(".newplan").click();
   await page.locator(".planform input").first().fill("தரவுத்தள மேலாண்மை அமைப்புகள் Database management systems");
   await page.locator(".planform .btn:not(.quiet)").click();

@@ -204,6 +204,31 @@ function savedPlanner(body) {
   if (new Set(plans.map(p => p.id)).size !== plans.length) bad("Two sessions have the same id.");
   return { updated: b.updated, plans };
 }
+const TOPIC = /^t-[0-9a-z]{1,40}$/;
+/** Counts of what was done on each day, and the learner's topics. */
+function savedProgress(body) {
+  const b = body && typeof body === "object" ? body : {}, bad = m => { throw new Refusal(400, "bad_request", m); }, time = v => Number.isSafeInteger(v) && v > 0 && v <= Date.now() + 86400000;
+  if (b.age !== "adult") throw new Refusal(403, "adults_only", "Only learners aged 18 or over can save progress to an account.");
+  if (!time(b.updated)) bad("The progress has no valid time.");
+  if (!Array.isArray(b.items) || b.items.length > 700) bad("The progress is not in the right form.");
+  const n = v => (Number.isSafeInteger(v) && v > 0 ? Math.min(v, 1000000) : 0), numbers = x => ({ q: n(x.q), s: n(x.s), n: n(x.n) });
+  const items = b.items.map(x => {
+    const id = String((x && x.id) || "");
+    if (DAY.test(id)) return { id, ...numbers(x) };
+    if (id === "sum") return { id, best: n(x.best), ...numbers(x) };
+    const name = String((x && x.name) || "").replace(/\s+/g, " ").trim().slice(0, 80);
+    if (!TOPIC.test(id) || !name) bad("A topic is not in the right form.");
+    return { id, name, done: n(x.done), mastered: DAY.test(x.mastered) ? x.mastered : "", at: time(x.at) ? x.at : b.updated };
+  });
+  if (new Set(items.map(x => x.id)).size !== items.length) bad("Two entries have the same id.");
+  return { updated: b.updated, items };
+}
+/** Turning the calendar on: only the time zone comes from the page. */
+function savedFeed(body) {
+  const b = body && typeof body === "object" ? body : {};
+  if (b.age !== "adult") throw new Refusal(403, "adults_only", "Only learners aged 18 or over can have a calendar.");
+  try { return { tz: /^[A-Za-z0-9_+/-]{2,50}$/.test(b.tz) && new Intl.DateTimeFormat("en", { timeZone: b.tz }) ? (b.tz === "Asia/Calcutta" ? "Asia/Kolkata" : b.tz) : "Asia/Kolkata" }; } catch { return { tz: "Asia/Kolkata" }; }
+}
 function savedName(body) {
   const b = body && typeof body === "object" ? body : {};
   if (b.age !== "adult") throw new Refusal(403, "adults_only", "Accounts are for learners aged 18 or over.");
@@ -252,4 +277,4 @@ function savedSkills(body) {
   return { base: b.base, skills };
 }
 
-module.exports = { savedPlanner, savedNotebook, spoken, savedAvatar, savedName, savedSkills, SKILL_ID, MAX_GUIDE, savedMemory, size, ROOM, FREE_ROOM, savedProjects, Refusal, chatRequest, trimHistory, chatId, savedChat, report };
+module.exports = { savedProgress, savedFeed, savedPlanner, savedNotebook, spoken, savedAvatar, savedName, savedSkills, SKILL_ID, MAX_GUIDE, savedMemory, size, ROOM, FREE_ROOM, savedProjects, Refusal, chatRequest, trimHistory, chatId, savedChat, report };

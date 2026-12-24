@@ -5,6 +5,7 @@ import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import { request } from "../api.js";
 import { account } from "../account.js";
+import { mine } from "../lib/mine.js";
 import { useSettings } from "./settings.js";
 import { size } from "../lib/files.js";
 
@@ -44,7 +45,7 @@ export const useMemory = defineStore("memory", () => {
   async function pull() {
     const who = account.user.id;
     let doc;
-    try { doc = (await request("GET", "/memory")).saved; } catch { return; }
+    try { doc = await mine("memory", "/memory"); } catch { return; }
     if (account.user?.id !== who) return;
     if (!doc) { if (notes.value.length || off.value.length) at.dirty = true; }
     else if (at.dirty) { if (doc.updated !== at.base) join(doc); }

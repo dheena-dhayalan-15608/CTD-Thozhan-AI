@@ -23,6 +23,8 @@ Amen is **not a model trained from scratch**. It is an existing model (Qwen 3.8 
 | Skills: the first ones, one file each. The owner (`OWNER` in `functions/amen/app.js`, or `AMEN_OWNER` in the settings) changes them on the page, under Settings > Skills or + > Manage skills | `functions/amen/skills/`, `functions/amen/lib/skills.js` |
 | Voice typing: recording in the browser, and turning it into text with Whisper on Groq | `web/src/lib/voice.js`, `web/src/components/VoiceStrip.vue`, `functions/amen/lib/voice.js` |
 | The Scheduler: days, repeats and the calendar file | `web/src/lib/days.js`, `web/src/stores/planner.js`, `web/src/components/PlannerPage.vue` |
+| Progress: study days, streaks and topics | `web/src/stores/progress.js`, `web/src/components/ProgressPage.vue` |
+| Extensions: the calendar link and GitHub files | `functions/amen/lib/calendar.js`, `web/src/lib/github.js`, `web/src/components/ExtensionsPage.vue` |
 | Lists kept in the browser and the account | `web/src/lib/synced.js` |
 | Shortcuts: a message that starts with `/` | `commands` in `web/src/components/Composer.vue` |
 | Reading PDF, Word, text and code files, in the browser | `web/src/lib/files.js` |
@@ -116,6 +118,7 @@ Until step 8 is done, the site opens but says that Amen is not connected yet.
 | `AMEN_VOICE` | on when `AMEN_API_KEY` is a Groq key | `off` hides voice typing |
 | `AMEN_VOICE_DAILY` | `15` | Voice recordings a day for each signed-in learner |
 | `AMEN_VOICE_URL` | Groq | Another host's `/audio/transcriptions` address, with the same key |
+| `AMEN_CALENDAR` | on | `off` stops calendar sync for everyone and hides Extensions. Calendar apps keep asking for changes, and the free Data Store counts reads: each app that asks once an hour is about 700 reads a month |
 | `AMEN_SALT` | built in | Mixed into guest addresses before they are counted, so the address itself is never stored |
 
 ## Children
@@ -167,5 +170,5 @@ These need a live Catalyst project and real keys, so they have only been tried w
 - **Web search.** Amen searches by itself for questions about today (prices, dates, news, versions, who holds a post), or when the learner turns on Search the web. The rule is `needsWeb` in `functions/amen/lib/web.js`.
 - **Lessons.** After changing lessons in CTD's Niral Stack, run `node scripts/build-lessons.mjs ../CTD-Niral-Stack` and deploy the function. Quiz questions, tasks and their answers are left out on purpose.
 - **Lesson links.** CTD's Niral Stack is not open yet, so lesson notes are read inside the chat. On opening day, set `LESSONS_OPEN` to `true` in `web/src/config.js`.
-- **Privacy.** Questions go to the model host (Groq with Qwen, Anthropic with Claude, Zoho with QuickML). A question that is searched also goes to Exa. Guests' chats stay in their browser. Signed-in learners' chats, projects (`_projects`), study notes (`_notebook`), study plan (`_planner`), memory notes (`_memory`) and chosen picture (`_profile`) are stored in `AmenChats`, their names in Catalyst's list of users, and the learner can delete them, or the whole account, in Settings. A public site needs a privacy policy that says this; have it checked by someone qualified.
+- **Privacy.** Questions go to the model host (Groq with Qwen, Anthropic with Claude, Zoho with QuickML). A question that is searched also goes to Exa. Guests' chats stay in their browser. Signed-in learners' chats, projects (`_projects`), study notes (`_notebook`), study plan (`_planner`), progress (`_progress`), the secret of their calendar link (`_feed`), memory notes (`_memory`) and chosen picture (`_profile`) are stored in `AmenChats`, their names in Catalyst's list of users, and the learner can delete them, or the whole account, in Settings. A public site needs a privacy policy that says this; have it checked by someone qualified.
 - **Sign-in styles.** `web/public/css/` is copied from CTD's Niral Stack, with this site's colours and fonts.

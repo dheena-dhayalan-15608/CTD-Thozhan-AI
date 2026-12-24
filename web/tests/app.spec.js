@@ -17,7 +17,8 @@ async function ask(page, text) {
   await page.locator(".composer textarea").fill(text);
   await page.locator(".composer textarea").press("Enter");
 }
-const tab = (page, name) => page.locator(".tabrow").getByRole("button", { name }).click();
+/* on a phone, some parts are behind More */
+const tab = async (page, name) => { const b = page.locator(".tabrow").getByRole("button", { name }); if (await b.count()) return b.click(); await page.locator("[data-tab=more]").click(); await page.locator(".sheet").getByRole("button", { name }).click(); };
 const idle = page => expect(page.locator(".amen[aria-busy=true]")).toHaveCount(0, { timeout: 20000 });
 
 /** A pretend Catalyst sign-in. dev/server.mjs accepts "dev-<name>" as that learner's token. */

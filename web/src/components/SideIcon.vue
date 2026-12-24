@@ -4,6 +4,8 @@
    memory - an oil lamp (agal vilakku) that is kept burning; skill - the pen that writes on palm leaf (ezhuthani);
    note - a page with leaf corners, lines of writing and the spark;
    planner - a wall calendar with leaf corners, a day marked by the spark;
+   progress - three leaves, each taller than the one before, under the spark;
+   extensions - two links of a chain in the two colours of the mark, joined at the spark;
    history - a clock drawn in the two curves of the mark; settings - two sliders with palm-leaf knobs;
    kolam - the drawings on the page. */
 defineProps({ n: { type: String, required: true } });
@@ -32,6 +34,14 @@ defineProps({ n: { type: String, required: true } });
     <template v-else-if="n === 'planner'">
       <path d="M8 5h9.500A3.500 3.500 0 0 1 21 8.500V19a1.500 1.500 0 0 1-1.500 1.500H6.500A3.500 3.500 0 0 1 3 17V6.500A1.500 1.500 0 0 1 4.500 5z" /><path class="b" d="M3.200 9.800h17.600M8 2.800v4M16 2.800v4" />
       <path class="c" d="M12 11.300c.4 2.500 1.200 3.300 3.700 3.700-2.500.4-3.300 1.200-3.700 3.700-.4-2.500-1.200-3.300-3.700-3.700 2.500-.4 3.300-1.200 3.700-3.700z" />
+    </template>
+    <template v-else-if="n === 'progress'">
+      <path d="M3.500 20.500v-3.500a3 3 0 0 1 3-3H8v3.500a3 3 0 0 1-3 3zM16 20.500v-10a4 4 0 0 1 4-4h.500v10a4 4 0 0 1-4 4z" /><path class="b" d="M9.800 20.500v-7a3.500 3.500 0 0 1 3.500-3.500h1v7a3.500 3.500 0 0 1-3.500 3.500z" />
+      <path class="c" d="M7.500 2.500c.4 2.500 1.200 3.300 3.700 3.700-2.500.4-3.300 1.200-3.700 3.700-.4-2.500-1.200-3.300-3.700-3.700 2.500-.4 3.300-1.200 3.700-3.700z" />
+    </template>
+    <template v-else-if="n === 'extensions'">
+      <path d="M10.200 7.200l1.600-1.600a4.500 4.500 0 0 1 6.400 6.400l-1.900 1.900" /><path class="b" d="M13.800 16.800l-1.600 1.600a4.500 4.500 0 0 1-6.400-6.400l1.900-1.900" />
+      <path class="c" d="M12 8.300c.4 2.500 1.200 3.300 3.700 3.700-2.500.4-3.300 1.200-3.700 3.700-.4-2.500-1.200-3.300-3.700-3.700 2.500-.4 3.300-1.200 3.700-3.700z" />
     </template>
     <template v-else-if="n === 'memory'">
       <path d="M2.8 12.2h18.4c-.3 4.200-3.900 6.800-9.200 6.800s-8.900-2.600-9.200-6.800z" /><path class="b" d="M8.300 21.500h7.400M12 12v-1.600" />

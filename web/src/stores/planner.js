@@ -4,6 +4,7 @@ import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import { account } from "../account.js";
 import { useSettings } from "./settings.js";
+import { useProgress } from "./progress.js";
 import { synced, newId } from "../lib/synced.js";
 import { dayOf, dateOf, plus, onDay } from "../lib/days.js";
 
@@ -12,7 +13,7 @@ export const MAX_PLAN = 80;
 const SHOWN = "thozhan-reminded", LATE = 30 * 60000;
 
 export const usePlanner = defineStore("planner", () => {
-  const settings = useSettings(), plans = ref([]), now = ref(new Date());
+  const settings = useSettings(), progress = useProgress(), plans = ref([]), now = ref(new Date());
   const doc = synced({ name: "thozhan-plan-v1", path: "/planner", field: "plans", items: plans, age: () => settings.age });
   const today = computed(() => dayOf(now.value)), full = computed(() => plans.value.length >= MAX_PLANS);
   setInterval(() => { now.value = new Date(); }, 20000);
@@ -30,7 +31,7 @@ export const usePlanner = defineStore("planner", () => {
   }
   /* what is over for a month is not kept */
   function old() { const before = plus(today.value, -30); plans.value = plans.value.filter(p => p.repeat || p.day >= before); }
-  function tick(id, day, on) { const p = plans.value.find(x => x.id === id); if (!p) return; p.done = [...p.done.filter(d => d !== day), ...(on ? [day] : [])].sort().slice(-40); p.at = Date.now(); doc.touch(); }
+  function tick(id, day, on) { const p = plans.value.find(x => x.id === id); if (!p || p.done.includes(day) === on) return; progress.count("s", on ? 1 : -1, p.title); p.done = [...p.done.filter(d => d !== day), ...(on ? [day] : [])].sort().slice(-40); p.at = Date.now(); doc.touch(); }
   function remove(id) { plans.value = plans.value.filter(p => p.id !== id); doc.touch(); }
 
   /* the session whose time has come: from its minute until half an hour later, unless it was put away */

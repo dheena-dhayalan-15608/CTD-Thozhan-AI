@@ -13,7 +13,8 @@ test.beforeEach(async ({ page }) => {
 test.afterEach(async ({ page }) => { expect(page.errors).toEqual([]); });
 
 const box = page => page.locator(".composer textarea");
-const tab = (page, name) => page.locator(".tabrow").getByRole("button", { name }).click();
+/* on a phone, some parts are behind More */
+const tab = async (page, name) => { const b = page.locator(".tabrow").getByRole("button", { name }); if (await b.count()) return b.click(); await page.locator("[data-tab=more]").click(); await page.locator(".sheet").getByRole("button", { name }).click(); };
 const plus = async (page, name) => { await page.getByRole("button", { name: "Ways to help, files and skills" }).click(); await page.getByRole("menuitem", { name }).click(); };
 async function ask(page, text) {
   const sent = page.waitForRequest(r => r.url().endsWith("/chat"));
@@ -542,21 +543,24 @@ const tabSize = async page => (await page.locator(".tabrow button").first().boun
 
 for (const wide of [false, true]) test("the bar: tap a tab, or drag the leaf to it, on a " + (wide ? "computer" : "phone"), async ({ page }) => {
   if (wide) { await signedIn(page, "bar1w"); await page.goto("/"); } else await phone(page, "bar1");
-  await expect(page.locator(".tabrow button")).toHaveText(["Chat", "History", "Projects", "Notes", "Scheduler", "Settings"]);
+  await expect(page.locator(".tabrow button")).toHaveText(wide ? ["Chat", "History", "Projects", "Notes", "Scheduler", "Progress", "Extensions", "Settings"] : ["Chat", "History", "Scheduler", "Progress", "More"]);
   await expect(current(page)).toHaveText("Chat");
   await box(page).fill("half a question");
   await tab(page, "Projects");
-  await expect(current(page)).toHaveText("Projects");
+  await expect(current(page)).toHaveText(wide ? "Projects" : "More");
   await expect(box(page)).toBeHidden();
   await tab(page, "Chat");
   await expect(box(page)).toHaveValue("half a question");
 
   const w = await tabSize(page), near = Math.min(w * 0.4, 100);
   await dragLeaf(page, w); await expect(current(page)).toHaveText("History");
-  await dragLeaf(page, near); await expect(current(page)).toHaveText("Projects");
-  await dragLeaf(page, near / 2); await expect(current(page)).toHaveText("Projects");
-  await dragLeaf(page, w * 6); await expect(current(page)).toHaveText("Settings");
-  await dragLeaf(page, -w * 6); await expect(current(page)).toHaveText("Chat");
+  await dragLeaf(page, near); await expect(current(page)).toHaveText(wide ? "Projects" : "Scheduler");
+  await dragLeaf(page, near / 2); await expect(current(page)).toHaveText(wide ? "Projects" : "Scheduler");
+  /* to the end of the bar: Settings, or the sheet that More opens */
+  await dragLeaf(page, w * 9);
+  if (!wide) await page.locator(".sheet").getByRole("button", { name: "Settings" }).click();
+  await expect(current(page)).toHaveText(wide ? "Settings" : "More");
+  await dragLeaf(page, -w * 9); await expect(current(page)).toHaveText("Chat");
   /* a drag that starts on another tab is not a drag of the leaf */
   const other = await page.locator(".tabrow button").nth(2).boundingBox();
   await page.mouse.move(other.x + 9, other.y + 9); await page.mouse.down(); await (wide ? page.mouse.move(other.x + 9, other.y + 9 - w, { steps: 5 }) : page.mouse.move(other.x + 9 - w, other.y + 9, { steps: 5 })); await page.mouse.up();
@@ -605,7 +609,7 @@ test("the pages on a phone: projects, history, notes and settings", async ({ pag
   await dark.click();
   await expect(dark).not.toHaveAttribute("aria-checked", was);
   await page.reload();
-  await expect(current(page)).toHaveText("Settings");
+  await expect(page.locator(".page h2")).toHaveText("Settings");
 });
 
 test("a guest: one sign-in, at the foot of the side bar, or at the top left of a phone; Projects opens it, History and Settings do not", async ({ page }) => {
@@ -657,6 +661,7 @@ test("the bar is along the foot of a phone, and down the left side of a computer
   await tab(page, "Chat"); await box(page).focus();
   await page.setViewportSize({ width: 1440, height: 400 });
   await expect(page.locator(".tabbar")).toBeVisible();
+  await page.locator(".tabrow button").last().scrollIntoViewIfNeeded();
   await expect(page.locator(".tabrow button").last()).toBeInViewport({ ratio: 1 });
   await expect(page.locator(".tabbar .who")).toBeInViewport({ ratio: 1 });
 });
@@ -667,7 +672,7 @@ for (const lang of ["en", "ta"]) test("nothing is cut off or wider than the scre
   await page.goto("/");
   for (const width of [360, 600, 700, 900, 1280, 1920]) {
     await page.setViewportSize({ width, height: 720 });
-    for (const n of [1, 2, 3, 4, 5, 0]) {
+    for (const n of width > 860 ? [1, 2, 3, 4, 5, 6, 7, 0] : [1, 2, 3, 0]) {
       await page.locator(".tabrow button").nth(n).click();
       const cut = await page.locator(".tabrow button > span, .topbar h1 span, .who-name").evaluateAll(all => all.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent));
       expect(cut, String(width)).toEqual([]);
