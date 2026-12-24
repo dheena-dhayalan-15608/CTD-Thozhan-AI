@@ -459,7 +459,7 @@ button.filechip:hover{border-color:var(--accent);background:var(--accent-soft)}
   .topbar .mark{margin-left:calc(2.55rem - 19px)}      /* over the middle of the side bar */
   .tabbar{display:flex;flex-direction:column;position:absolute;left:0;top:calc(3.5rem + env(safe-area-inset-top,0px));bottom:0;width:var(--rail);padding-right:0;border-top:0;border-right:1px solid var(--line-strong)}
   .tabbar .who{flex-direction:column;gap:.25rem;flex:none;margin-top:auto;padding:.7rem .3rem;border-radius:0;border-top:1px solid var(--line)}.tabbar .who .face{margin:0}.tabbar .who-name{max-width:100%;font-size:.92rem;line-height:1.25}
-  .tabscroll{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+  .tabscroll{flex:0 1 auto;min-height:0;padding-top:.75rem;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
   .tabrow{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(var(--n),4.9rem);touch-action:pan-y}
   .tabrow button{height:auto;gap:.25rem;font-size:.92rem;letter-spacing:0}.tabrow .count{left:calc(50% + .7rem)}.tabrow .ic{width:1.7rem;height:1.7rem}
   .leaf{right:0;bottom:auto;width:auto;height:calc(100%/var(--n))}
