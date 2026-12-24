@@ -16,6 +16,7 @@ import { useNotebook } from "../stores/notebook.js";
 import { usePlanner } from "../stores/planner.js";
 import { useProgress } from "../stores/progress.js";
 import { t } from "../i18n.js";
+/* the log is a page of its own, for everyone who is signed in */
 defineProps({ can: { type: Object, default: null } });
 const emit = defineEmits(["removeall", "removeaccount", "under18", "page"]);
 const settings = useSettings(), chats = useChats(), notebook = useNotebook(), planner = usePlanner(), progress = useProgress(), owner = ref(false), kept = ref(null);
@@ -29,11 +30,12 @@ onMounted(async () => { if (account.user) try { owner.value = !!(await request("
 <template>
   <template v-if="account.user">
     <ProfilePanel :editable="!!can?.profile" :pictures="!!can?.avatars" @saved="count" />
-    <ul v-if="can?.memory || can?.skills || can?.voice" class="looks">
+    <ul v-if="can?.memory || can?.skills || can?.voice || can?.activity" class="looks">
       <li v-if="can?.memory"><button type="button" class="into" @click="emit('page', 'memory')"><SideIcon n="memory" /><span><b>{{ t("memory") }}</b><small>{{ t("memoryRow") }}</small></span><Ic n="chevron" /></button></li>
       <li v-if="can?.voice" class="choose"><Ic n="mic" /><span id="voice-row"><b>{{ t("voiceType") }}</b><small>{{ t("voiceRow") }}</small></span>
         <span class="speaks" role="radiogroup" aria-labelledby="voice-row"><button v-for="[l, name] in [['en', 'English'], ['ta', 'தமிழ்']]" :key="l" type="button" role="radio" :lang="l" :aria-checked="settings.voiceLang === l" @click="settings.setVoiceLang(l)">{{ name }}</button></span></li>
       <li v-if="can?.skills"><button type="button" class="into" @click="emit('page', 'skills')"><SideIcon n="skill" /><span><b>{{ t("skills") }}</b><small>{{ t(owner ? "skillsRowOwner" : "skillsRow") }}</small></span><Ic n="chevron" /></button></li>
+      <li v-if="can?.activity"><button type="button" class="into" @click="emit('page', 'activity')"><SideIcon n="activity" /><span><b>{{ t("activity") }}</b><small>{{ t("activityRow") }}</small></span><Ic n="chevron" /></button></li>
     </ul>
   </template>
   <ul class="looks">

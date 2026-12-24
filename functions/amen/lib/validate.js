@@ -27,7 +27,7 @@ function fit(text, room) {
 /* history: letters of the chat; file: size of the attached text; room: size of the chat, files and notes together */
 const ROOM = { history: MAX_HISTORY, file: 24000, room: 80000 }, FREE_ROOM = { history: 8000, file: 8000, room: 16000 };
 
-function chatRequest(body, { history, file, room } = ROOM, skills = []) {
+function chatRequest(body, { history, file, room } = ROOM, skills = [], server = null) {
   const b = body && typeof body === "object" ? body : {};
   if (!Array.isArray(b.messages) || !b.messages.length || b.messages.length > MAX_MESSAGES) throw new Refusal(400, "bad_request", "Send a list of messages.");
   const messages = b.messages.map(m => {
@@ -55,6 +55,7 @@ function chatRequest(body, { history, file, room } = ROOM, skills = []) {
     files: given, fresh,
     memory,
     skill: skills.find(s => s.id === b.skill) || null,
+    server,
     continuing,
     mode: MODES.includes(b.mode) ? b.mode : "answer",
     lang: b.lang === "ta" ? "ta" : "en",
@@ -107,6 +108,9 @@ function notes(list) {
   return out;
 }
 
+/** One line of plain text for a name or a description. */
+const plainLine = (v, max) => String(v || "").replace(/[\s<>]+/g, " ").trim().slice(0, max);
+
 const CHAT_ID = /^[0-9a-zA-Z-]{8,40}$/;
 const MAX_CHAT = 200000;    // characters in one saved chat
 
@@ -143,6 +147,7 @@ function savedChat(id, body) {
     if (Number.isSafeInteger(m.at) && m.at > 0 && m.at < Date.now() + 86400000) out.at = m.at;
     if (m.stopped === true) out.stopped = true;
     if (HELP.includes(m.help)) out.help = m.help;
+    if (m.role === "assistant" && plainLine(m.asked, 40)) out.asked = plainLine(m.asked, 40);
     return out;
   });
   const chat = { id: chatId(id), title: String(b.title || "").slice(0, 120), mode: MODES.includes(b.mode) ? b.mode : "answer", ...(SKILL_ID.test(b.skill) ? { skill: b.skill } : {}), updated, messages };
@@ -277,4 +282,4 @@ function savedSkills(body) {
   return { base: b.base, skills };
 }
 
-module.exports = { savedProgress, savedFeed, savedPlanner, savedNotebook, spoken, savedAvatar, savedName, savedSkills, SKILL_ID, MAX_GUIDE, savedMemory, size, ROOM, FREE_ROOM, savedProjects, Refusal, chatRequest, trimHistory, chatId, savedChat, report };
+module.exports = { plainLine, fit, savedProgress, savedFeed, savedPlanner, savedNotebook, spoken, savedAvatar, savedName, savedSkills, SKILL_ID, MAX_GUIDE, savedMemory, size, ROOM, FREE_ROOM, savedProjects, Refusal, chatRequest, trimHistory, chatId, savedChat, report };

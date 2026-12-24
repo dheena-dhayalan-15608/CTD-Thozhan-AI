@@ -15,7 +15,9 @@ import NotesPage from "./components/NotesPage.vue";
 import PlannerPage from "./components/PlannerPage.vue";
 import ProgressPage from "./components/ProgressPage.vue";
 import ExtensionsPage from "./components/ExtensionsPage.vue";
+import CustomizePage from "./components/CustomizePage.vue";
 import ConnectPage from "./components/ConnectPage.vue";
+import ActivityPage from "./components/ActivityPage.vue";
 import SettingsPage from "./components/SettingsPage.vue";
 import MemoryPanel from "./components/MemoryPanel.vue";
 import SkillsPanel from "./components/SkillsPanel.vue";
@@ -24,15 +26,18 @@ import Ic from "./components/Ic.vue";
 import { useChats } from "./stores/chats.js";
 import { useSettings } from "./stores/settings.js";
 import { usePlanner } from "./stores/planner.js";
+import { useNotebook } from "./stores/notebook.js";
+import { useCustomize } from "./stores/customize.js";
 import { niceTime } from "./lib/days.js";
 import { account, startAccount, noAccount, signOut } from "./account.js";
 import { request } from "./api.js";
 import { loadAvatar, forgetAvatar } from "./avatar.js";
 import { desk, forgetDesk } from "./lib/salesiq.js";
+import { tellVisit } from "./lib/visit.js";
 import { CONTACT_EMAIL } from "./config.js";
 import { t } from "./i18n.js";
 
-const chats = useChats(), settings = useSettings(), planner = usePlanner();
+const chats = useChats(), settings = useSettings(), planner = usePlanner(), notebook = useNotebook(), customize = useCustomize();
 const wide = matchMedia("(min-width: 1180px)"), side = matchMedia("(min-width: 861px)"), upright = ref(side.matches);      // as in main.css: a side bar from 861 on
 const turned = () => { upright.value = side.matches; };
 const health = ref(null), problem = ref("");
@@ -40,15 +45,15 @@ const composer = ref(null), scroller = ref(null), panel = ref(null), dialog = re
 const chat = computed(() => chats.current);
 const messages = computed(() => chat.value?.messages || []);
 
-/* Everything but the chat is a page of its own. The bar has History, Projects, Notes, the Scheduler, Progress, Extensions, HelpDesk (named "connect" in the code and the address) and Settings; Memory and Skills
-   are opened from the + menu or from Settings, and count there as part of the one they were opened from. Projects, Notes, the Scheduler, Memory and Skills need an account, and
+/* Everything but the chat is a page of its own. The bar has History, Projects, Notes, the Scheduler, Progress, Extensions, Customize, HelpDesk (named "connect" in the code and the address) and Settings; Memory, Skills and the Activity log
+   are opened from the + menu, by a shortcut or from Settings, and count there as part of the one they were opened from. Projects, Notes, the Scheduler, Memory and Skills need an account, and
    accounts are for 18 and over, so under-18s are not shown them. */
-const PAGES = ["history", "projects", "notes", "planner", "progress", "extensions", "connect", "memory", "skills", "settings"], MEMBERS = ["projects", "notes", "planner", "progress", "extensions", "memory", "skills"];
+const PAGES = ["history", "projects", "notes", "planner", "progress", "extensions", "customize", "connect", "memory", "skills", "activity", "settings"], MEMBERS = ["projects", "notes", "planner", "progress", "extensions", "customize", "memory", "skills", "activity"];
 /* guests can write to the team too, but it is a chat with people, so under-18s are not shown it, not even by its address */
 const closed = p => (MEMBERS.includes(p) && !account.user) || (p === "connect" && settings.age !== "adult");
 const view = ref("chat"), from = ref("chat"), memoryDraft = ref("");
-const lacks = p => ["notes", "planner", "progress", "extensions"].includes(p) && !!health.value && !health.value.can?.[p];      // an older Amen has nowhere to keep them
-const tabs = computed(() => ["chat", "history", ...(settings.age === "adult" ? ["projects", "notes", "planner", "progress", "extensions", "connect"].filter(p => !lacks(p)) : []), "settings"]);
+const lacks = p => ["notes", "planner", "progress", "extensions", "activity", "customize"].includes(p) && !!health.value && !health.value.can?.[p === "customize" ? "custom" : p];      // an older Amen has nowhere to keep them
+const tabs = computed(() => ["chat", "history", ...(settings.age === "adult" ? ["projects", "notes", "planner", "progress", "extensions", "customize", "connect"].filter(p => !lacks(p)) : []), "settings"]);
 const page = computed(() => (closed(view.value) || lacks(view.value) ? "chat" : view.value));
 /* a phone has room for five: what does not fit is behind More */
 const CLOSE = ["chat", "history", "planner", "progress"];
@@ -93,7 +98,11 @@ async function begin() {
   chats.load();
   fromAddress();
   composer.value?.focus();
+  if (page.value === "chat" && !chats.currentId) nextTick(startHooks);
 }
+watch(() => account.user && health.value?.can?.activity, on => { if (on) tellVisit(); });
+/* what the library has now: a skill in use may have been changed or taken out. The owner hears how many wait */
+watch(() => account.user && settings.age === "adult" && health.value?.can?.custom, on => { if (on) customize.read().then(() => { if (page.value === "chat" && !chats.currentId && chats.mode === "answer" && !chats.skill) startHooks(); }).catch(() => { /* the copy in this browser goes on */ }); });
 /* The other way round is not offered; Settings says how. */
 function toUnder18() { settings.setAge("minor"); location.reload(); }
 const adult = computed(() => settings.age === "adult");
@@ -110,12 +119,32 @@ function toEnd() { const s = scroller.value; if (s) { s.scrollTop = s.scrollHeig
 watch(() => messages.value[messages.value.length - 1]?.content, () => { if (atEnd.value) requestAnimationFrame(() => { if (atEnd.value) toEnd(); }); });
 watch(() => messages.value.length, () => nextTick(toEnd));
 
-function newChat(project) { view.value = "chat"; chats.startNew(typeof project === "string" ? project : ""); nextTick(() => composer.value?.focus()); }
+function newChat(project, hooked = true) { view.value = "chat"; chats.startNew(typeof project === "string" ? project : ""); nextTick(() => { composer.value?.focus(); if (hooked) startHooks(); }); }
+
+/* The learner's hooks (Customize). They choose how Amen helps, keep an answer in Notes or write in the box; nothing is
+   ever sent by itself. */
+const hooksFor = when => (account.user && can.value?.custom ? customize.hooks.filter(h => h.when === when) : []), hooked = ref(null);
+const put = (h, x = "") => { if (composer.value?.empty()) composer.value.write(h.value.replaceAll("{topic}", x)); };
+function startHooks() {
+  if (chats.currentId) return;
+  for (const h of hooksFor("chat")) { if (h.then === "mode") chats.choose(h.value); else if (h.then === "skill" && customize.skills.concat(can.value.skills || []).some(s => s.id === h.value)) chats.skill = h.value; else if (h.then === "ask") put(h); }
+}
+watch(() => chats.live, (now, was) => {
+  const c = !now && was && chats.list.find(x => x.id === was.chatId), m = c?.messages?.[c.messages.length - 1];
+  if (m?.role !== "assistant" || !m.content.trim() || m.error || m.stopped || m.cut || m.help) return;
+  for (const h of hooksFor("answer")) {
+    if (h.then === "ask") { if (c.id === chats.currentId) put(h); continue; }
+    const asked = c.messages[c.messages.length - 2]?.content || "";
+    if (!notebook.notes.some(n => n.text === m.content)) hooked.value = { text: t(notebook.add(asked.trim().split("\n")[0], m.content) ? "hookNoted" : "notesFull", { name: h.name }) };
+  }
+});
+watch(() => planner.ended, e => { const h = e && hooksFor("done").find(x => x.then === "ask"); if (h) hooked.value = { text: t("hookDone", { name: h.name, x: e.title }), start: h.value.replaceAll("{topic}", e.title) }; });
+watch(() => [page.value, messages.value.length], () => { if (hooked.value && !hooked.value.start) hooked.value = null; });
 /* a new chat with the topic written in the box: it is asked only when the learner sends it */
-function study(words) { newChat(); nextTick(() => composer.value?.write(words)); }
+function study(words) { newChat("", false); nextTick(() => composer.value?.write(words)); }
 /* the learner tests themselves on a topic */
 function quiz(words) { study(words); chats.choose("quiz"); }
-function attach(file) { newChat(); nextTick(() => composer.value?.attach([file])); }
+function attach(file) { newChat("", false); nextTick(() => composer.value?.attach([file])); }
 function openChat(id) { view.value = "chat"; chats.open(id); }
 
 let opener = null;
@@ -169,8 +198,10 @@ function onEsc() { if (!dialog.value && panel.value) closePanel(); }
 
       <div v-if="planner.due" class="banner due" role="status"><span>{{ t("planDue", { x: planner.due.plan.title, time: niceTime(planner.due.plan.time, settings.lang) }) }}</span><button type="button" class="btn small" @click="study(t(planner.due.plan.kind === 'exam' ? 'planRevise' : 'planTeach', { x: planner.due.plan.title })); planner.putAway(planner.due)">{{ t("planStart") }}</button><button type="button" class="btn quiet small" @click="planner.putAway(planner.due)">{{ t("close") }}</button></div>
 
+      <div v-if="hooked" class="banner due" role="status"><span>{{ hooked.text }}</span><button v-if="hooked.start" type="button" class="btn small" @click="study(hooked.start); hooked = null">{{ t("planStart") }}</button><button type="button" class="btn quiet small" @click="hooked = null">{{ t("close") }}</button></div>
+
       <div v-if="page !== 'chat'" class="page">
-        <button v-if="page === 'memory' || page === 'skills'" type="button" class="backbtn" @click="go(from)"><Ic n="back" />{{ t(from === "settings" ? "backToSettings" : "backToChat") }}</button>
+        <button v-if="['memory', 'skills', 'activity'].includes(page)" type="button" class="backbtn" @click="go(from)"><Ic n="back" />{{ t(from === "settings" ? "backToSettings" : "backToChat") }}</button>
         <h2>{{ t(page) }}</h2>
         <HistoryPage v-if="page === 'history'" @open="openChat" @dialog="show" />
         <ProjectsPage v-else-if="page === 'projects'" @new="newChat" @open="openChat" @dialog="show" />
@@ -178,9 +209,11 @@ function onEsc() { if (!dialog.value && panel.value) closePanel(); }
         <PlannerPage v-else-if="page === 'planner'" @start="study" />
         <ProgressPage v-else-if="page === 'progress'" @quiz="quiz" />
         <ExtensionsPage v-else-if="page === 'extensions'" @attach="attach" />
+        <CustomizePage v-else-if="page === 'customize'" :site="health?.can?.skills" @page="go" @ask="study" />
         <ConnectPage v-else-if="page === 'connect'" />
         <MemoryPanel v-else-if="page === 'memory'" :key="memoryDraft" :draft="memoryDraft" />
         <SkillsPanel v-else-if="page === 'skills'" :listed="health?.can?.skills" @changed="check" />
+        <ActivityPage v-else-if="page === 'activity'" @open="openChat" />
         <SettingsPage v-else :can="can" @page="go" @removeaccount="show({ kind: 'removeaccount' })" @removeall="dialog = { kind: 'removeall' }" @under18="toUnder18" />
       </div>
       <!-- kept while another page is open, so that a half-written question is still there afterwards -->
@@ -209,7 +242,7 @@ function onEsc() { if (!dialog.value && panel.value) closePanel(); }
       <p class="sr" role="status">{{ chats.live ? t(messages[messages.length - 1]?.searching ? "searching" : "thinking") : "" }}</p>
     </main>
     <SidePanel v-if="panel" :panel="panel" :message="panel.kind === 'code' ? messages[panel.at] : null" @close="closePanel" />
-    <TabBar v-if="settings.age" :tabs="bar" :rest="tabs.filter(k => !bar.includes(k))" :here="here" :now="bar.includes(here) ? here : 'more'" :counts="{ planner: account.user ? planner.left : 0, connect: desk.unread, more: desk.unread }" @go="go"><AccountButton v-if="adult && upright" @click="show({ kind: 'account' })" /></TabBar>
+    <TabBar v-if="settings.age" :tabs="bar" :rest="tabs.filter(k => !bar.includes(k))" :here="here" :now="bar.includes(here) ? here : 'more'" :counts="{ planner: account.user ? planner.left : 0, connect: desk.unread, customize: account.user ? customize.queued : 0, more: desk.unread + (account.user ? customize.queued : 0) }" @go="go"><AccountButton v-if="adult && upright" @click="show({ kind: 'account' })" /></TabBar>
 
     <AgeGate v-if="!settings.age" @done="begin" />
     <ReportDialog v-if="dialog?.kind === 'report'" :question="dialog.question" :answer="dialog.answer" @close="dialog = null" />

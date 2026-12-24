@@ -31,7 +31,8 @@ export const usePlanner = defineStore("planner", () => {
   }
   /* what is over for a month is not kept */
   function old() { const before = plus(today.value, -30); plans.value = plans.value.filter(p => p.repeat || p.day >= before); }
-  function tick(id, day, on) { const p = plans.value.find(x => x.id === id); if (!p || p.done.includes(day) === on) return; progress.count("s", on ? 1 : -1, p.title); p.done = [...p.done.filter(d => d !== day), ...(on ? [day] : [])].sort().slice(-40); p.at = Date.now(); doc.touch(); }
+  const ended = ref(null);      // the session just marked as done, for the learner's hooks
+  function tick(id, day, on) { const p = plans.value.find(x => x.id === id); if (!p || p.done.includes(day) === on) return; progress.count("s", on ? 1 : -1, p.title); if (on) ended.value = { title: p.title, kind: p.kind, at: Date.now() }; p.done = [...p.done.filter(d => d !== day), ...(on ? [day] : [])].sort().slice(-40); p.at = Date.now(); doc.touch(); }
   function remove(id) { plans.value = plans.value.filter(p => p.id !== id); doc.touch(); }
 
   /* the session whose time has come: from its minute until half an hour later, unless it was put away */
@@ -41,5 +42,5 @@ export const usePlanner = defineStore("planner", () => {
   const due = computed(() => (account.user ? onDay(plans.value, today.value).find(e => { const late = now.value - dateOf(e.day, e.plan.time); return e.plan.time && !e.done && late >= 0 && late < LATE && !put_away.value.includes(mark(e)); }) : null) || null);
   function putAway(e) { put_away.value = [...put_away.value, mark(e)].slice(-30); try { localStorage.setItem(SHOWN, JSON.stringify(put_away.value)); } catch { /* storage blocked */ } }
 
-  return { plans, today, now, left, full, due, putAway, put, tick, remove, saved: doc.saved, load: doc.load, flush: doc.flush, leave: doc.leave, forget: doc.forget };
+  return { ended, plans, today, now, left, full, due, putAway, put, tick, remove, saved: doc.saved, load: doc.load, flush: doc.flush, leave: doc.leave, forget: doc.forget };
 });

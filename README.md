@@ -26,6 +26,9 @@ Amen is **not a model trained from scratch**. It is an existing model (Qwen 3.8 
 | Progress: study days, streaks and topics | `web/src/stores/progress.js`, `web/src/components/ProgressPage.vue` |
 | HelpDesk: the team's chat (Zoho SalesIQ). This site must be on the brand's list of websites in SalesIQ, or Zoho sends an empty script and the page offers email | `web/src/lib/salesiq.js`, `web/src/lib/salesiq-look.js` (its colours), `web/src/components/ConnectPage.vue`, `SALESIQ` in `web/src/config.js` |
 | Extensions: the calendar link and GitHub files | `functions/amen/lib/calendar.js`, `web/src/lib/github.js`, `web/src/components/ExtensionsPage.vue` |
+| Activity log: what happened in an account, one row for each entry, written in the same call as the change | `functions/amen/lib/activity.js`, `web/src/lib/activity.js`, `web/src/components/ActivityPage.vue` |
+| Customize: learners' own skills, hooks and plugins, the shared library and the owner's approval | `functions/amen/lib/custom.js`, `web/src/lib/custom.js`, `web/src/stores/customize.js`, `web/src/components/CustomizePage.vue`, `CustomForm.vue`, `CustomThing.vue` |
+| MCP servers from the library: public https addresses only, and only the tools the owner ticked | `functions/amen/lib/mcp.js` |
 | Lists kept in the browser and the account | `web/src/lib/synced.js` |
 | Shortcuts: a message that starts with `/` | `commands` in `web/src/components/Composer.vue` |
 | Reading PDF, Word, text and code files, in the browser | `web/src/lib/files.js` |

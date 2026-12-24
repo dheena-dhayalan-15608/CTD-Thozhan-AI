@@ -145,6 +145,14 @@ function createProvider(env, { fetchImpl = fetch, log = console } = {}) {
     yield { finish: "stop" };
   }
 
+  /* one JSON object, for choosing a tool (mcp.js) */
+  async function* pick(model, messages, signal) {
+    const res = await fetchImpl(url, { method: "POST", signal, headers: { "Content-Type": "application/json", Authorization: "Bearer " + key }, body: JSON.stringify({ model, messages, stream: false, temperature: 0, max_tokens: 700, response_format: { type: "json_object" }, ...extras(model) }) });
+    if (!res.ok) { log.error(`Model host answered ${res.status} for ${model} while choosing a tool.`); throw new ModelError("busy", "The model could not choose."); }
+    yield { text: String((await res.json()).choices[0].message.content || "") };
+    yield { finish: "stop" };
+  }
+
   async function* read(model, messages, signal) {
     const res = await open(model, messages, signal);
     const clean = hideThinking();
@@ -163,7 +171,7 @@ function createProvider(env, { fetchImpl = fetch, log = console } = {}) {
   }
 
   return { ready: !!key, base: NAMES[models[0]] || models[0], host: setting(env, "AMEN_HOST_NAME"), stream: streamWithFallback({ models, read, log }),
-    ...(onGroq(env) ? { quick: streamWithFallback({ models: CHECKERS, read: choose, log }) } : {}) };
+    ...(onGroq(env) ? { quick: streamWithFallback({ models: CHECKERS, read: choose, log }), plan: streamWithFallback({ models: CHECKERS, read: pick, log }) } : {}) };
 }
 
 module.exports = { createProvider, onGroq, streamWithFallback, hideThinking, sseData, ModelError };

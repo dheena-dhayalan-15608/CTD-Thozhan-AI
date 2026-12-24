@@ -76,10 +76,11 @@ export const useMemory = defineStore("memory", () => {
   function use(v) { on.value = v; touch(); }
   /** "Delete all my chats" empties the learner's rows in the account, and the notes are kept there too: send them again. */
   function again() { if (account.user && (notes.value.length || off.value.length)) { at.dirty = true; touch(); } }
+  const flush = () => (at.dirty ? push() : undefined);
   async function leave() { if (!account.user) return; await push(); if (!at.dirty) { try { localStorage.removeItem(key()); } catch { /* storage blocked */ } } }
 
   /** The account is gone: nothing is sent any more, and this browser's copy goes too. */
   function forget() { clearTimeout(timer); at = { updated: 0, base: 0, dirty: false }; try { localStorage.removeItem(key()); } catch { /* storage blocked */ } notes.value = []; off.value = []; }
 
-  return { notes, on, off, turn, active, saved, fits, load, add, change, remove, removeAll, use, again, leave, forget };
+  return { notes, on, off, turn, active, saved, fits, load, add, change, remove, removeAll, use, again, flush, leave, forget };
 });

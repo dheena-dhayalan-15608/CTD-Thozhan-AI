@@ -11,6 +11,7 @@ import { useMemory } from "./memory.js";
 import { useNotebook } from "./notebook.js";
 import { usePlanner } from "./planner.js";
 import { useProgress } from "./progress.js";
+import { useCustomize } from "./customize.js";
 import { mine } from "../lib/mine.js";
 import { t } from "../i18n.js";
 
@@ -20,8 +21,8 @@ const read = key => { try { const d = JSON.parse(localStorage.getItem(key)); ret
 const titleOf = text => { const line = text.trim().split("\n")[0].trim(); return line.length > 60 ? line.slice(0, 57).trimEnd() + "…" : line; };
 
 export const useChats = defineStore("chats", () => {
-  const settings = useSettings(), memory = useMemory(), notebook = useNotebook(), planner = usePlanner(), progress = useProgress();
-  const list = ref([]), gone = ref([]), currentId = ref(""), draftMode = ref("answer"), draftSkill = ref(""), web = ref(false);   // web: the learner asked for a web search
+  const settings = useSettings(), memory = useMemory(), notebook = useNotebook(), planner = usePlanner(), progress = useProgress(), customize = useCustomize();
+  const list = ref([]), gone = ref([]), currentId = ref(""), draftMode = ref("answer"), draftSkill = ref(""), web = ref(false), server = ref("");   // web: the learner asked for a web search; server: the id of a server from the library to ask
   const projects = ref([]), draftProject = ref("");      // [{ id, name }], and the project the next new chat belongs to
   let at = { updated: 0, base: 0, dirty: false };        // when the projects changed here, the account's copy last seen, still to send?
   const live = ref(null);            // the answer being written: { chatId, stop }
@@ -51,6 +52,7 @@ export const useChats = defineStore("chats", () => {
     notebook.load();
     planner.load();
     progress.load();
+    customize.load();
     const d = read(key()) || { chats: [], gone: [] };
     /* an answer that was being written when the page closed stays as it was, marked as unfinished */
     for (const c of d.chats) for (const m of c.messages || []) if (m.busy) { delete m.busy; delete m.searching; m.cut = true; }
@@ -73,7 +75,7 @@ export const useChats = defineStore("chats", () => {
   const waiting = computed(() => !!owner.value && (at.dirty || !!gone.value.length || list.value.some(c => c.dirty)));
   const flush = () => (waiting.value && !live.value ? push() : undefined);
   document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
-  const clean = c => ({ age: settings.age, title: c.title, mode: c.mode, ...(c.skill ? { skill: c.skill } : {}), updated: c.updated, messages: c.messages.map(({ role, content, at, files, sources, web, stopped, help }) => ({ role, content, ...(at ? { at } : {}), ...(files?.length ? { files } : {}), ...(sources?.length ? { sources } : {}), ...(web?.length ? { web } : {}), ...(stopped ? { stopped } : {}), ...(help ? { help } : {}) })) });
+  const clean = c => ({ age: settings.age, title: c.title, mode: c.mode, ...(c.skill ? { skill: c.skill } : {}), updated: c.updated, messages: c.messages.map(({ role, content, at, files, sources, web, asked, stopped, help }) => ({ role, content, ...(at ? { at } : {}), ...(files?.length ? { files } : {}), ...(sources?.length ? { sources } : {}), ...(web?.length ? { web } : {}), ...(asked ? { asked } : {}), ...(stopped ? { stopped } : {}), ...(help ? { help } : {}) })) });
 
   function push() {
     if (!owner.value) return Promise.resolve();
@@ -188,7 +190,7 @@ export const useChats = defineStore("chats", () => {
     catch { if (currentId.value === id) openFailed.value = id; }
     finally { if (opening.value === id) opening.value = ""; }
   }
-  function startNew(projectId = "") { currentId.value = ""; draftProject.value = projectId; draftMode.value = "answer"; draftSkill.value = ""; web.value = false; openFailed.value = ""; }
+  function startNew(projectId = "") { currentId.value = ""; draftProject.value = projectId; draftMode.value = "answer"; draftSkill.value = ""; web.value = false; server.value = ""; openFailed.value = ""; }
   function rename(id, title) { const c = list.value.find(x => x.id === id); if (c && c.messages && title.trim()) { c.title = title.trim().slice(0, 120); touch(c); } }
   function remove(id) {
     if (live.value?.chatId === id) stop();
@@ -229,13 +231,14 @@ export const useChats = defineStore("chats", () => {
     notebook.forget();
     planner.forget();
     progress.forget();
+    customize.forget();
     list.value = []; gone.value = []; projects.value = [];
     at = { updated: 0, base: 0, dirty: false };
   }
   /** Before signing out: send what is left, then clear this browser's copy, which others may use. */
   async function leave() {
     clearTimeout(timer);
-    await Promise.all([push(), memory.leave(), notebook.leave(), planner.leave(), progress.leave()]);
+    await Promise.all([push(), memory.leave(), notebook.leave(), planner.leave(), progress.leave(), customize.leave()]);
     if (sync.value === "ok") { try { localStorage.removeItem(key()); } catch { /* storage blocked */ } }
   }
 
@@ -253,7 +256,7 @@ export const useChats = defineStore("chats", () => {
     let finish = resume ? "time" : "";
     const on = {
       searching: () => { msg.searching = true; },
-      start: d => { delete msg.searching; if (d.web?.length) msg.web = d.web; if (typeof d.left === "number") left.value = d.left; if (d.sources?.length) msg.sources = d.sources; },
+      start: d => { delete msg.searching; if (d.web?.length) msg.web = d.web; if (d.asked) msg.asked = d.asked; if (typeof d.left === "number") left.value = d.left; if (d.sources?.length) msg.sources = d.sources; },
       text: d => { msg.content += d.t; },
       help: d => {
         msg.help = d.kind;
@@ -265,7 +268,7 @@ export const useChats = defineStore("chats", () => {
     };
     const body = more => ({ age: settings.age, mode: chat.mode, lang: settings.lang, ...(chat.skill && owner.value ? { skill: chat.skill } : {}), ...(memory.active.length ? { memory: memory.active } : {}), messages: toSend(chat.messages), ...more });
     try {
-      if (!resume) await streamChat(body({ web: web.value }), { signal: gate.signal, on });
+      if (!resume) await streamChat(body({ web: web.value, ...(server.value && owner.value ? { server: server.value } : {}) }), { signal: gate.signal, on });
       /* Catalyst allows 30 seconds a call, so a long answer comes in parts. Ask for the rest, three times at most. */
       for (let i = 0; i < 3 && (finish === "time" || finish === "length") && msg.content.trim(); i++) {
         const before = msg.content.length;
@@ -327,5 +330,5 @@ export const useChats = defineStore("chats", () => {
   }
   function resume() { const chat = current.value, m = chat?.messages?.[chat.messages.length - 1]; if (m?.role === "assistant") answer(chat, { resume: m }); }
 
-  return { list, sorted, projects, project, addProject, renameProject, removeProject, moveChat, assign, current, currentId, mode, skill, choose, web, live, left, sync, full, opening, openFailed, guestChats, load, open, startNew, rename, remove, removeAll, importGuest, leave, erase, flush, waiting, stop, send, retry, edit, resume };
+  return { list, sorted, projects, project, addProject, renameProject, removeProject, moveChat, assign, current, currentId, mode, skill, choose, web, server, live, left, sync, full, opening, openFailed, guestChats, load, open, startNew, rename, remove, removeAll, importGuest, leave, erase, flush, waiting, stop, send, retry, edit, resume };
 });

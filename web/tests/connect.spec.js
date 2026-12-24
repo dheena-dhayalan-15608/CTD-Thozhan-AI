@@ -120,7 +120,7 @@ for (const lang of ["en", "ta"]) test("HelpDesk fits a small phone: " + lang, as
   await ready(page, { user: "connsmall" + lang, lang });
   await salesiq(page);
   await page.locator("[data-tab=more]").click();
-  await page.locator(".sheet button").nth(3).click();
+  await page.locator(".sheet button").nth(4).click();
   await expect(page.locator(".connstart .btn")).toBeEnabled();
   const over = await page.locator(".page").evaluate(e => Math.max(e.scrollWidth - e.clientWidth, ...[...e.querySelectorAll("button,a,h2,h3")].map(x => x.getBoundingClientRect().right - innerWidth)));
   expect(over).toBeLessThanOrEqual(1);

@@ -12,13 +12,14 @@ import { account } from "../account.js";
 import { MODES, MAX_QUESTION } from "../config.js";
 import { useMemory } from "../stores/memory.js";
 import { useSettings } from "../stores/settings.js";
+import { useCustomize } from "../stores/customize.js";
 import { ACCEPT, readFile, size } from "../lib/files.js";
 import { partName } from "../lib/part.js";
 import { canRecord } from "../lib/voice.js";
 import { t } from "../i18n.js";
 const props = defineProps({ reply: Boolean, web: Boolean, can: { type: Object, default: null }, shown: { type: Boolean, default: true } });
 const emit = defineEmits(["sent", "file", "signin", "page", "newproject", "new"]);
-const chats = useChats(), settings = useSettings(), memory = useMemory();
+const chats = useChats(), settings = useSettings(), memory = useMemory(), customize = useCustomize();
 const text = ref(""), area = ref(null), open = ref(false), root = ref(null), plusBtn = ref(null), picker = ref(null);
 const excess = computed(() => text.value.length - MAX_QUESTION);
 const ready = computed(() => account.ready && !!text.value.trim() && !reading.value && excess.value <= 0 && !chats.live && !chats.opening && !chats.openFailed);
@@ -56,7 +57,11 @@ function drop(e) { dragging.value = false; if (carries(e)) { e.preventDefault();
 
 const skills = computed(() => (props.can?.skills || []).filter(s => !memory.off.includes(s.id)));
 /* a chat that already has a skill keeps it, even when it was turned off later */
-const skill = computed(() => member.value && (props.can?.skills || []).find(s => s.id === chats.skill));
+const skill = computed(() => member.value && [...(props.can?.skills || []), ...theirs.value].find(s => s.id === chats.skill));
+/* the learner's own skills, and those and the servers they use from the library (stores/customize.js) */
+const theirs = computed(() => (member.value && props.can?.custom ? customize.skills : [])), servers = computed(() => (member.value && props.can?.custom ? customize.servers : []));
+const server = computed(() => servers.value.find(s => s.id === chats.server));
+function askServer(id) { chats.server = chats.server === id ? "" : id; open.value = false; area.value?.focus(); }
 const say = (s, k) => (settings.lang === "ta" && s[k + "Ta"]) || s[k];
 /* Memory, and the page where skills are turned on or off */
 function openPage(p) { if (needsAccount()) return; open.value = false; emit("page", p); }
@@ -116,9 +121,14 @@ const commands = computed(() => {
   if (can?.planner) put("schedule", own("slashPlanner"), ["side", "planner"], () => openPage("planner"), { find: t("tab_planner") + " " + t("exams") });
   if (can?.progress) put("progress", own("slashProgress"), ["side", "progress"], () => openPage("progress"), { find: t("tab_progress") });
   if (can?.extensions) put("extensions", own("slashExtensions"), ["side", "extensions"], () => openPage("extensions"), { find: t("tab_extensions") + " github calendar" });
+  if (can?.activity) put("activity", own("slashActivity"), ["side", "activity"], () => openPage("activity"), { find: t("activity") + " log audit" });
+  if (can?.custom) put("customize", own("slashCustomize"), ["side", "customize"], () => openPage("customize"), { find: t("tab_customize") + " skill hook plugin mcp" });
   if (can) put("helpdesk", t("slashConnect"), ["side", "connect"], () => emit("page", "connect"), { find: t("connect") + " connect contact help" });
   if (can?.memory) put("memory", own("memoryHint"), ["side", "memory"], () => openPage("memory"), { find: t("memory") });
   for (const s of can?.skills ? skills.value : []) put(slug(s), member.value ? say(s, "name") + ". " + say(s, "about") : t("needAccount"), ["choice", iconOf(s), say(s, "name")], () => { if (!needsAccount()) { chats.skill = s.id; area.value?.focus(); } }, { keeps: true, find: s.name + " " + (s.nameTa || "") });
+  for (const s of theirs.value) put(slug(s), s.name + ". " + s.about, ["choice", s.id, s.name], () => { chats.skill = s.id; area.value?.focus(); }, { keeps: true, find: s.name });
+  for (const s of servers.value) put(slug(s), t("cuAskServer", { name: s.name }), ["side", "extensions"], () => { chats.server = s.id; area.value?.focus(); }, { keeps: true, find: s.name });
+  customize.prompts.forEach((p, i) => member.value && can?.custom && put(slug({ name: p.name, id: "ask" }) + "-" + (i + 1), p.text, ["side", "customize"], () => write(p.text), { find: p.name + " " + p.text }));
   if (can?.skills) put("skills", own("skillsManage"), ["side", "skill"], () => openPage("skills"), { find: t("skills") });
   put("history", t("slashHistory"), ["side", "history"], () => emit("page", "history"), { find: t("tab_history") });
   put("settings", t("slashSettings"), ["side", "settings"], () => emit("page", "settings"), { find: t("tab_settings") });
@@ -192,14 +202,15 @@ onMounted(() => { document.addEventListener("pointerdown", away); fit(); });
 onBeforeUnmount(() => document.removeEventListener("pointerdown", away));
 /** Puts text in the box, before anything already written there, for the learner to send. */
 function write(words) { text.value = words + (text.value.trim() ? "\n" + text.value : ""); nextTick(() => { fit(); if (!touch.matches) { area.value?.focus({ preventScroll: true }); area.value?.setSelectionRange(words.length, words.length); } }); }
-defineExpose({ write, attach, focus: () => { if (!touch.matches) area.value?.focus({ preventScroll: true }); } });
+defineExpose({ write, attach, empty: () => !text.value.trim(), focus: () => { if (!touch.matches) area.value?.focus({ preventScroll: true }); } });
 </script>
 <template>
   <form ref="root" class="composer" @submit.prevent="send" @dragover="e => { if (carries(e)) { e.preventDefault(); dragging = true; } }" @dragleave.self="dragging = false" @drop="drop">
     <div :class="['cbox', { dragging }]">
-      <div v-if="files.length || reading || skill || chats.mode !== 'answer' || (web && chats.web)" class="files">
+      <div v-if="files.length || reading || skill || server || chats.mode !== 'answer' || (web && chats.web)" class="files">
         <span v-if="chats.mode !== 'answer'" class="filechip modechip"><ChoiceIcon :n="chats.mode" /><span><b>{{ t("m_" + chats.mode) }}</b></span><button type="button" class="chipx" :aria-label="t('skillStop', { name: t('m_' + chats.mode) })" @click="choose('answer')"><Ic n="close" /></button></span>
         <span v-if="skill" class="filechip skillchip"><ChoiceIcon :n="iconOf(skill)" :name="say(skill, 'name')" /><span><b>{{ say(skill, "name") }}</b></span><button type="button" class="chipx" :aria-label="t('skillStop', { name: say(skill, 'name') })" @click="pickSkill(skill.id)"><Ic n="close" /></button></span>
+        <span v-if="server" class="filechip"><SideIcon n="extensions" /><span><b>{{ server.name }}</b></span><button type="button" class="chipx" :aria-label="t('skillStop', { name: server.name })" @click="chats.server = ''"><Ic n="close" /></button></span>
         <span v-if="web && chats.web" class="filechip"><Ic n="globe" /><span><b>{{ t("webSearch") }}</b></span><button type="button" class="chipx" :aria-label="t('skillStop', { name: t('webSearch') })" @click="chats.web = false"><Ic n="close" /></button></span>
         <span v-for="f in files" :key="f.key" class="filechip"><button type="button" class="chipname" :aria-label="t('fileSee', { name: f.name })" :title="t('fileSee', { name: f.name })" @click="emit('file', chosen(f))"><Ic n="file" /><b>{{ f.name }}</b></button>
           <select v-if="f.parts.length > 1" v-model="f.at" :aria-label="t('filePart', { name: f.name })"><option v-for="(p, i) in f.parts" :key="i" :value="i">{{ partName(p.part) }}</option></select>
@@ -219,12 +230,14 @@ defineExpose({ write, attach, focus: () => { if (!touch.matches) area.value?.foc
                 <button v-if="can?.memory" type="button" role="menuitem" tabindex="-1" @click="openPage('memory')"><SideIcon n="memory" /><span class="word"><b>{{ t("memory") }}</b><small>{{ t(member ? "memoryHint" : "needAccount") }}</small></span></button>
                 <button v-if="can" type="button" role="menuitem" tabindex="-1" :class="{ lit: chats.project }" :aria-expanded="choosing" @click="projectsList"><SideIcon n="project" /><span class="word"><b>{{ t("toProject") }}</b><small>{{ !member ? t("needAccount") : chats.project ? t("inProject", { name: chats.project.name }) : t("toProjectHint") }}</small></span></button>
                 <button v-if="web" type="button" role="menuitemcheckbox" tabindex="-1" :aria-checked="chats.web" @click="chats.web = !chats.web; open = false; area.focus()"><Ic n="globe" /><span class="word"><b>{{ t("webSearch") }}</b><small>{{ t("webHint") }}</small></span></button>
+                <button v-for="s in servers" :key="s.id" type="button" role="menuitemcheckbox" tabindex="-1" :aria-checked="chats.server === s.id" @click="askServer(s.id)"><SideIcon n="extensions" /><span class="word"><b>{{ s.name }}</b><small>{{ t("cuServerNote") }}</small></span></button>
               </div>
               <div class="set" role="group" :aria-label="t('mode')">
                 <button v-for="m in MODES" :key="m" type="button" role="menuitemradio" tabindex="-1" :aria-checked="chats.mode === m && !skill" @click="choose(m)"><ChoiceIcon :n="m" /><span class="word"><b>{{ t("m_" + m) }}</b><small>{{ t("d_" + m) }}</small></span></button>
               </div>
               <div v-if="can?.skills" class="set" role="group" :aria-label="t('skills')">
                 <button v-for="s in skills" :key="s.id" type="button" role="menuitemradio" tabindex="-1" :aria-checked="chats.skill === s.id" @click="pickSkill(s.id)"><ChoiceIcon :n="iconOf(s)" :name="say(s, 'name')" /><span class="word"><b>{{ say(s, "name") }}</b><small>{{ member ? say(s, "about") : t("needAccount") }}</small></span></button>
+                <button v-for="s in theirs" :key="s.id" type="button" role="menuitemradio" tabindex="-1" :aria-checked="chats.skill === s.id" @click="pickSkill(s.id)"><ChoiceIcon :n="s.id" :name="s.name" /><span class="word"><b>{{ s.name }}</b><small>{{ s.about }}</small></span></button>
                 <button v-if="member" type="button" role="menuitem" tabindex="-1" @click="openPage('skills')"><SideIcon n="settings" /><span class="word"><b>{{ t("skillsManage") }}</b></span></button>
               </div>
             </div>

@@ -6,7 +6,10 @@
    planner - a wall calendar with leaf corners, a day marked by the spark;
    progress - three leaves, each taller than the one before, under the spark;
    extensions - two links of a chain in the two colours of the mark, joined at the spark;
+   customize - three palm-leaf tiles, and the spark in the place of the fourth;
+   hook - an arrow that turns from one leaf to the next;
    connect - a headset with palm-leaf ear cups, and the spark between them;
+   activity - three moments on a line, the newest one the spark;
    history - a clock drawn in the two curves of the mark; settings - two sliders with palm-leaf knobs;
    kolam - the drawings on the page. */
 defineProps({ n: { type: String, required: true } });
@@ -44,9 +47,21 @@ defineProps({ n: { type: String, required: true } });
       <path d="M10.200 7.200l1.600-1.600a4.500 4.500 0 0 1 6.400 6.400l-1.900 1.900" /><path class="b" d="M13.800 16.800l-1.600 1.600a4.500 4.500 0 0 1-6.400-6.400l1.900-1.900" />
       <path class="c" d="M12 8.300c.4 2.500 1.200 3.300 3.700 3.700-2.500.4-3.300 1.200-3.700 3.700-.4-2.500-1.200-3.300-3.700-3.700 2.500-.4 3.300-1.200 3.700-3.700z" />
     </template>
+    <template v-else-if="n === 'customize'">
+      <path d="M3.500 10.500V6.500a3 3 0 0 1 3-3h4v4a3 3 0 0 1-3 3zM3.500 20.500v-4a3 3 0 0 1 3-3h4v4a3 3 0 0 1-3 3z" /><path class="b" d="M13.500 20.500v-4a3 3 0 0 1 3-3h4v4a3 3 0 0 1-3 3z" />
+      <path class="c" d="M17 2.300c.5 3.100 1.500 4.200 4.700 4.700-3.200.5-4.200 1.600-4.700 4.700-.5-3.100-1.500-4.200-4.700-4.700 3.200-.5 4.200-1.600 4.700-4.700z" />
+    </template>
+    <template v-else-if="n === 'hook'">
+      <path d="M3.500 10.500V7a3.500 3.500 0 0 1 3.500-3.500h3.500V7A3.500 3.500 0 0 1 7 10.500zM13.500 20.500V17a3.500 3.500 0 0 1 3.500-3.500h3.500V17a3.500 3.500 0 0 1-3.500 3.500z" /><path class="b" d="M7 13.500V15a2.500 2.500 0 0 0 2.500 2.500h1.700M9.200 15l2.500 2.500L9.200 20" />
+      <path class="c" d="M17.500 2.300c.4 2.500 1.200 3.300 3.700 3.700-2.500.4-3.300 1.200-3.700 3.700-.4-2.500-1.200-3.300-3.700-3.700 2.500-.4 3.300-1.200 3.700-3.700z" />
+    </template>
     <template v-else-if="n === 'connect'">
       <path d="M4.500 13v-1.500a7.500 7.500 0 0 1 15 0V13M3.500 19v-3.500a3 3 0 0 1 3-3h1V16a3 3 0 0 1-3 3zM20.500 19v-3.500a3 3 0 0 0-3-3h-1V16a3 3 0 0 0 3 3z" /><path class="b" d="M19.500 19.200c-.6 1.500-2.300 2.300-5.500 2.300h-2" />
       <path class="c" d="M12 9.300c.4 2.500 1.200 3.300 3.700 3.700-2.500.4-3.300 1.200-3.700 3.700-.4-2.500-1.200-3.300-3.700-3.700 2.500-.4 3.300-1.200 3.700-3.700z" transform="translate(12 12.500) scale(.72) translate(-12 -13)" />
+    </template>
+    <template v-else-if="n === 'activity'">
+      <path d="M6 10.500v2.500M6 17v4M12 6.500h5.500a3 3 0 0 0 3-3H15a3 3 0 0 0-3 3zM12 16.500h5.500a3 3 0 0 0 3-3H15a3 3 0 0 0-3 3z" /><path class="b" d="M12 20.500h6" /><circle cx="6" cy="15" r="2" />
+      <path class="c" d="M6 1.800c.4 2.500 1.200 3.300 3.700 3.700-2.500.4-3.300 1.200-3.700 3.700-.4-2.500-1.200-3.300-3.700-3.700 2.500-.4 3.300-1.200 3.700-3.700z" />
     </template>
     <template v-else-if="n === 'memory'">
       <path d="M2.8 12.2h18.4c-.3 4.200-3.900 6.800-9.200 6.800s-8.900-2.600-9.200-6.800z" /><path class="b" d="M8.300 21.500h7.400M12 12v-1.600" />
