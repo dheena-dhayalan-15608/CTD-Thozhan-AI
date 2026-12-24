@@ -96,8 +96,8 @@ button:disabled{cursor:default;opacity:.45}
 /* the title is in the middle, however much stands on either side */
 .topbar{display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,auto) minmax(max-content,1fr);align-items:center;gap:.3rem;border-bottom:1px solid var(--line);min-height:calc(3.5rem + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) .7rem 0}
 .topbar>div{display:flex;align-items:center;gap:.1rem}.topbar>div:last-child{justify-content:flex-end}
-.topbar h1{display:flex;align-items:center;gap:.6rem;min-width:0;font-size:1.2rem;padding:.2rem .5rem}.topbar h1 img{flex:none}.topbar h1 span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media (max-width:640px){.topbar{padding-inline:.4rem}.topbar .roomy,.topnew span{display:none}.topnew{width:2.75rem;padding:0;justify-content:center}.who.member .who-name{display:none}.who.member{padding-right:.3rem}.topbar h1{padding-inline:.1rem;font-size:.98rem;gap:.4rem}.topbar h1 img{width:26px;height:26px}:root:lang(ta) .topbar h1{font-size:.86rem}:root:lang(ta) .who-name{font-size:.86rem}}
+.topbar .mark{flex:none;margin-right:.4rem}.topbar h1{display:flex;align-items:center;min-width:0;font-size:1.2rem;padding:.2rem .5rem}.topbar h1 span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:640px){.topbar{padding-inline:.4rem}.topbar .roomy,.topnew span{display:none}.topnew{width:2.75rem;padding:0;justify-content:center}.who.member .who-name{display:none}.who.member{padding-right:.3rem}.topbar h1{padding-inline:.1rem;font-size:.98rem}.topbar .mark{width:30px;height:30px;margin-right:.2rem}.topbar .who{gap:.35rem;padding-right:.2rem}:root:lang(ta) .topbar h1{font-size:.86rem}:root:lang(ta) .who-name{font-size:.86rem}}
 .banner{margin:.7rem 1rem .6rem;padding:.7rem 1rem;border-radius:14px;background:var(--surface);border:1px solid var(--line-strong);font-size:.97rem}
 
 .scroller{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;outline:none;scrollbar-gutter:stable both-edges}
@@ -392,7 +392,7 @@ button.filechip:hover{border-color:var(--accent);background:var(--accent-soft)}
 .ext{display:flex;flex-direction:column;gap:.7rem;padding:1.1rem 1.2rem 1.2rem;border:1px solid var(--line-strong);border-radius:var(--leaf);background:var(--surface)}.ext h3{display:flex;align-items:center;gap:.6rem;margin:0}.ext h3 .ic{width:1.6rem;height:1.6rem}.ext h3>.ic:not(.si){color:var(--accent)}.ext>.btn{align-self:flex-start}
 .ison{padding:.1rem .6rem;border-radius:.8rem .3rem .8rem .3rem;background:var(--accent);color:var(--accent-ink);font:600 .85rem/1.5 var(--body)}
 .extbtns{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem}.extbtns .btn{display:inline-flex;align-items:center;gap:.5rem;text-decoration:none}.extbtns .ic{width:1.1rem;height:1.1rem}.extlink{flex:none;width:100%;background:var(--bg);font-size:.92rem}.ext .topicadd{margin-top:0}
-/* connect with us: the words, and beside them the panel that the team's chat is laid over (lib/salesiq.js) */
+/* HelpDesk: the words, and beside them the panel that the team's chat is laid over (lib/salesiq.js) */
 .page:has(.connect){padding-inline:max(1.1rem,(100% - 60rem)/2)}
 .page>.connect{flex:1 1 0;min-height:24rem;max-height:46rem;display:grid;grid-template:"words chat" auto "notice chat" 1fr/minmax(0,1fr) minmax(20rem,26rem);gap:.9rem 2rem}
 .connwords{grid-area:words;display:flex;flex-direction:column;gap:.9rem}.connnotice{grid-area:notice}.connect .connback{display:none}.mailto{overflow-wrap:anywhere}
@@ -450,17 +450,18 @@ button.filechip:hover{border-color:var(--accent);background:var(--accent-soft)}
 @media (min-width:861px){
   .app{--rail:calc(6.5rem + env(safe-area-inset-left,0px));position:relative}
   .app:has(.tabbar) .main{padding-left:var(--rail)}.app:has(.tabbar) .topbar{margin-left:calc(-1*var(--rail));padding-left:calc(.7rem + env(safe-area-inset-left,0px))}
+  .topbar .mark{margin-left:calc(2.55rem - 19px)}      /* over the middle of the side bar */
   .tabbar{display:flex;flex-direction:column;position:absolute;left:0;top:calc(3.5rem + env(safe-area-inset-top,0px));bottom:0;width:var(--rail);padding-right:0;border-top:0;border-right:1px solid var(--line-strong)}
   .tabbar .who{flex-direction:column;gap:.25rem;flex:none;margin-top:auto;padding:.7rem .3rem;border-radius:0;border-top:1px solid var(--line)}.tabbar .who .face{margin:0}.tabbar .who-name{max-width:100%;font-size:.92rem;line-height:1.25}
   .tabscroll{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
   .tabrow{grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(var(--n),4.9rem);touch-action:pan-y}
   .tabrow button{height:auto;gap:.25rem;font-size:.92rem;letter-spacing:0}.tabrow .count{left:calc(50% + .7rem)}.tabrow .ic{width:1.7rem;height:1.7rem}
-  .tabrow [data-tab=connect]>span{max-width:5rem;white-space:normal;line-height:1.12}
   .leaf{right:0;bottom:auto;width:auto;height:calc(100%/var(--n))}
 }
-@media (min-width:861px) and (max-height:950px){.tabrow{grid-template-rows:repeat(var(--n),4rem)}.tabrow button{gap:.15rem}.tabrow [data-tab=connect]>span{max-width:none;white-space:nowrap;font-size:.76rem}}
+@media (min-width:861px) and (max-height:950px){.tabrow{grid-template-rows:repeat(var(--n),4rem)}.tabrow button{gap:.15rem}}
 @media (min-width:861px) and (max-height:830px){.tabrow{grid-template-rows:repeat(var(--n),3.4rem)}.tabrow button{gap:.05rem;font-size:.84rem;line-height:1.15}.tabrow .ic{width:1.4rem;height:1.4rem}.leaf::before{inset:.12rem .3rem}}
-@media (min-width:861px) and (max-height:690px){.tabrow{grid-template-rows:repeat(var(--n),2.75rem)}.tabrow button{gap:0;font-size:.82rem;line-height:1.1}.tabrow .ic{width:1.35rem;height:1.35rem}.leaf::before{inset:.1rem .3rem}.tabbar .who{padding-block:.3rem}.tabrow [data-tab=connect]>span{max-width:none;white-space:nowrap;font-size:.72rem}}
+@media (min-width:861px) and (max-height:690px){.tabrow{grid-template-rows:repeat(var(--n),2.75rem)}.tabrow button{gap:0;font-size:.82rem;line-height:1.1}.tabrow .ic{width:1.35rem;height:1.35rem}.leaf::before{inset:.1rem .3rem}.tabbar .who{padding-block:.3rem}}
+@media (max-width:350px){.topbar .mark{width:25px;height:25px}.topbar h1{font-size:.84rem}.topbar .who-name{font-size:.84rem}}
 @media (max-width:640px){.skillset.owner small{display:none}}
 @media (max-height:480px){.tabrow button{height:2.75rem}}
 

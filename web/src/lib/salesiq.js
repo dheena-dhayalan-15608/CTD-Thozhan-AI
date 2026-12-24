@@ -1,4 +1,4 @@
-/* The team's chat, a widget from Zoho SalesIQ. It is loaded when Connect with us is first opened, not with the site: it
+/* The team's chat, a widget from Zoho SalesIQ. It is loaded when HelpDesk is first opened, not with the site: it
    shows a cookie notice of its own and tells Zoho that this browser is here, and neither belongs in a chat with Amen.
    The widget would float over the page in its own colours. Here it is laid over an empty panel that the page keeps for
    it (moving it into the page would reload it and lose the conversation), and dressed like the site (salesiq-look.js).

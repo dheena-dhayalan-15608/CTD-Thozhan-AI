@@ -1,5 +1,5 @@
 <script setup>
-/* Connect with us: the CTD team, by email or in a chat. The chat has a panel of the page to itself: beside the words on a
+/* HelpDesk: the CTD team, by email or in a chat. The chat has a panel of the page to itself: beside the words on a
    computer, and over the whole page on a phone once it is started. salesiq.js lays the chat window over that panel. */
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import Ic from "./Ic.vue";

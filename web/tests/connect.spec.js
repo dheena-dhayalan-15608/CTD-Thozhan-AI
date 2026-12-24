@@ -1,4 +1,4 @@
-/* Connect with us. A stand-in is given in place of Zoho's script, so no test reaches the real SalesIQ. */
+/* HelpDesk. A stand-in is given in place of Zoho's script, so no test reaches the real SalesIQ. */
 import { test, expect } from "./base.js";
 
 const errors = new WeakMap();
@@ -44,8 +44,8 @@ test("the team's chat loads with its page, opens with the learner's name, and st
   await box(page).press("Enter");
   await expect(page.locator(".amen .acts").last()).toBeVisible({ timeout: 20000 });
   expect(got).toHaveLength(0);
-  await tab(page, "Connect with us");
-  await expect(page).toHaveTitle(/^Connect with us/);
+  await tab(page, "HelpDesk");
+  await expect(page).toHaveTitle(/^HelpDesk/);
   await page.getByRole("button", { name: "Start chatting" }).click();
   expect(got).toHaveLength(1);
   const log = await page.evaluate(() => __siq);
@@ -60,7 +60,7 @@ test("the team's chat loads with its page, opens with the learner's name, and st
   await expect(page.locator("#gdpr_banner")).toBeHidden();
   await page.evaluate(() => __reply("1", { message: "hi" }));
   await expect(page.locator("[data-tab=connect] .count")).toContainText("1 new");
-  await tab(page, "Connect with us");
+  await tab(page, "HelpDesk");
   await expect(page.locator("[data-tab=connect] .count")).toHaveCount(0);
   await expect(page.locator("#siq_chatwindow")).toBeVisible();
   expect(got).toHaveLength(1);
@@ -69,7 +69,7 @@ test("the team's chat loads with its page, opens with the learner's name, and st
 test("when Zoho does not allow this address, email is offered, and trying again works", async ({ page }) => {
   await ready(page, { user: "conn2" });
   await salesiq(page, "\n\n");
-  await tab(page, "Connect with us");
+  await tab(page, "HelpDesk");
   await expect(page.locator(".connstart .bad")).toContainText("could not be opened");
   await expect(page.locator(".mailto")).toHaveAttribute("href", /^mailto:.+@/);
   await page.unroute("https://salesiq.zohopublic.in/**");
@@ -81,18 +81,18 @@ test("when Zoho does not allow this address, email is offered, and trying again 
 test("a guest can write to the team without an account; an under-18 is not shown it", async ({ page, browser }) => {
   await ready(page);
   const got = await salesiq(page);
-  await tab(page, "Connect with us");
+  await tab(page, "HelpDesk");
   await expect(page.locator(".connwords")).toContainText("leave your email address in the chat");
   await page.getByRole("button", { name: "Start chatting" }).click();
   await expect(page.locator("#siq_chatwindow")).toBeVisible();
   expect(await page.evaluate(() => __siq)).toEqual(["button:hide", "window:show", "card:chat"]);
   expect(got).toHaveLength(1);
   await page.reload();
-  await expect(page.locator(".page h2")).toHaveText("Connect with us");
+  await expect(page.locator(".page h2")).toHaveText("HelpDesk");
   await tab(page, "Chat");
   await box(page).fill("/conn");
   await box(page).press("Enter");
-  await expect(page.locator(".page h2")).toHaveText("Connect with us");
+  await expect(page.locator(".page h2")).toHaveText("HelpDesk");
   const young = await (await browser.newContext()).newPage();
   await ready(young, { age: "minor" });
   await expect(young.locator(".tabrow button")).toHaveText(["Chat", "History", "Settings"]);
@@ -107,7 +107,7 @@ test("a guest can write to the team without an account; an under-18 is not shown
 test("signing out forgets the conversation", async ({ page }) => {
   await ready(page, { user: "conn3" });
   await salesiq(page);
-  await tab(page, "Connect with us");
+  await tab(page, "HelpDesk");
   await expect(page.getByRole("button", { name: "Start chatting" })).toBeEnabled();
   await page.evaluate(() => localStorage.setItem("siq_embed", "{}"));
   await tab(page, "Settings");
@@ -115,7 +115,7 @@ test("signing out forgets the conversation", async ({ page }) => {
   await expect.poll(() => page.evaluate(() => [localStorage.getItem("was-reset"), localStorage.getItem("siq_embed")]).catch(() => null)).toEqual(["1", null]);
 });
 
-for (const lang of ["en", "ta"]) test("Connect with us fits a small phone: " + lang, async ({ page }) => {
+for (const lang of ["en", "ta"]) test("HelpDesk fits a small phone: " + lang, async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await ready(page, { user: "connsmall" + lang, lang });
   await salesiq(page);
@@ -141,7 +141,7 @@ test("no page of the site names Zoho, except in the email address", async ({ pag
 test("the chat sits in its own panel, covers no words, goes straight to the conversation and wears the site's theme", async ({ page }) => {
   await ready(page, { user: "conn5" });
   await salesiq(page);
-  await tab(page, "Connect with us");
+  await tab(page, "HelpDesk");
   await page.getByRole("button", { name: "Start chatting" }).click();
   const chat = page.frameLocator("#siq_chatwindow");
   await expect(chat.locator("textarea")).toBeFocused();
@@ -169,7 +169,7 @@ test("on a phone the chat fills the page between the bars, and can be closed", a
   await ready(page, { user: "conn6" });
   await salesiq(page);
   await page.locator("[data-tab=more]").tap();
-  await page.locator(".sheet").getByRole("button", { name: "Connect with us" }).tap();
+  await page.locator(".sheet").getByRole("button", { name: "HelpDesk" }).tap();
   const go = page.getByRole("button", { name: "Start chatting" });
   await expect(go).toBeInViewport({ ratio: 1 });
   await go.tap();

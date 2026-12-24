@@ -40,7 +40,7 @@ const composer = ref(null), scroller = ref(null), panel = ref(null), dialog = re
 const chat = computed(() => chats.current);
 const messages = computed(() => chat.value?.messages || []);
 
-/* Everything but the chat is a page of its own. The bar has History, Projects, Notes, the Scheduler, Progress, Extensions, Connect with us and Settings; Memory and Skills
+/* Everything but the chat is a page of its own. The bar has History, Projects, Notes, the Scheduler, Progress, Extensions, HelpDesk (named "connect" in the code and the address) and Settings; Memory and Skills
    are opened from the + menu or from Settings, and count there as part of the one they were opened from. Projects, Notes, the Scheduler, Memory and Skills need an account, and
    accounts are for 18 and over, so under-18s are not shown them. */
 const PAGES = ["history", "projects", "notes", "planner", "progress", "extensions", "connect", "memory", "skills", "settings"], MEMBERS = ["projects", "notes", "planner", "progress", "extensions", "memory", "skills"];
@@ -151,9 +151,10 @@ function onEsc() { if (!dialog.value && panel.value) closePanel(); }
     <main class="main">
       <header class="topbar">
         <div>
+          <img class="mark" src="/logo-mark.svg" alt="" width="38" height="38">
           <AccountButton v-if="adult && !upright" @click="show({ kind: 'account' })" />
         </div>
-        <h1><img src="/logo-mark.svg" alt="" width="34" height="34"><span>{{ t("brand") }}</span></h1>
+        <h1><span>{{ t("brand") }}</span></h1>
         <div>
           <button v-if="chat || page !== 'chat'" type="button" class="topnew" :aria-label="t('newChat')" :title="t('newChat')" @click="newChat()"><SideIcon n="chat" /><span>{{ t("newChat") }}</span></button>
           <!-- on a phone these are in Settings; the language stays at hand until the first question -->

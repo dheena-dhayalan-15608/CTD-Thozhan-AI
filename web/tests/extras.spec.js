@@ -220,7 +220,7 @@ test("with an older Amen that has none of this, the page offers none of it", asy
   await page.goto("/");
   await expect(page.getByRole("button", { name: /How should Amen help/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "Ways to help, files and skills" })).toHaveCount(0);
-  await expect(page.locator(".tabrow button")).toHaveText(["Chat", "History", "Projects", "Connect with us", "Settings"]);
+  await expect(page.locator(".tabrow button")).toHaveText(["Chat", "History", "Projects", "HelpDesk", "Settings"]);
 });
 
 /* ---------- Skills ---------- */
@@ -316,7 +316,7 @@ for (const lang of ["en", "ta"]) test("the logo and the name fit the top of a sm
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
   const cut = () => page.locator(".topbar h1 span, .who-name").evaluateAll(all => all.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent));
-  await expect(page.locator(".topbar h1 img")).toBeVisible();
+  await expect(page.locator(".topbar .mark")).toBeVisible();
   expect(await cut()).toEqual([]);
   await ask(page, "what is java");
   await expect(page.locator(".topnew")).toBeVisible();
@@ -543,7 +543,7 @@ const tabSize = async page => (await page.locator(".tabrow button").first().boun
 
 for (const wide of [false, true]) test("the bar: tap a tab, or drag the leaf to it, on a " + (wide ? "computer" : "phone"), async ({ page }) => {
   if (wide) { await signedIn(page, "bar1w"); await page.goto("/"); } else await phone(page, "bar1");
-  await expect(page.locator(".tabrow button")).toHaveText(wide ? ["Chat", "History", "Projects", "Notes", "Scheduler", "Progress", "Extensions", "Connect with us", "Settings"] : ["Chat", "History", "Scheduler", "Progress", "More"]);
+  await expect(page.locator(".tabrow button")).toHaveText(wide ? ["Chat", "History", "Projects", "Notes", "Scheduler", "Progress", "Extensions", "HelpDesk", "Settings"] : ["Chat", "History", "Scheduler", "Progress", "More"]);
   await expect(current(page)).toHaveText("Chat");
   await box(page).fill("half a question");
   await tab(page, "Projects");
@@ -621,7 +621,10 @@ test("a guest: one sign-in, at the foot of the side bar, or at the top left of a
   await expect(page.locator(".topbar .who")).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign in" })).toHaveCount(1);
   who = await page.locator(".topbar .who").boundingBox();
-  expect(who.x).toBeLessThan(30); expect(who.y).toBeLessThan(30);
+  const mark = await page.locator(".topbar .mark").boundingBox();
+  expect(mark.x).toBeLessThan(12); expect(who.x - mark.x - mark.width).toBeLessThan(12); expect(who.y).toBeLessThan(30);
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.locator(".topbar h1 span, .topbar .who-name").evaluateAll(all => all.every(e => e.scrollWidth <= e.clientWidth + 1))).toBe(true);
   await page.setViewportSize({ width: 1280, height: 720 });
   await expect(page.locator(".tabbar .who")).toBeVisible();
   await dragLeaf(page, await tabSize(page) * 2);
