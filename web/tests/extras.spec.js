@@ -220,7 +220,7 @@ test("with an older Amen that has none of this, the page offers none of it", asy
   await page.goto("/");
   await expect(page.getByRole("button", { name: /How should Amen help/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "Ways to help, files and skills" })).toHaveCount(0);
-  await expect(page.locator(".tabrow button")).toHaveText(["Chat", "History", "Projects", "Settings"]);
+  await expect(page.locator(".tabrow button")).toHaveText(["Chat", "History", "Projects", "Connect with us", "Settings"]);
 });
 
 /* ---------- Skills ---------- */
@@ -543,7 +543,7 @@ const tabSize = async page => (await page.locator(".tabrow button").first().boun
 
 for (const wide of [false, true]) test("the bar: tap a tab, or drag the leaf to it, on a " + (wide ? "computer" : "phone"), async ({ page }) => {
   if (wide) { await signedIn(page, "bar1w"); await page.goto("/"); } else await phone(page, "bar1");
-  await expect(page.locator(".tabrow button")).toHaveText(wide ? ["Chat", "History", "Projects", "Notes", "Scheduler", "Progress", "Extensions", "Settings"] : ["Chat", "History", "Scheduler", "Progress", "More"]);
+  await expect(page.locator(".tabrow button")).toHaveText(wide ? ["Chat", "History", "Projects", "Notes", "Scheduler", "Progress", "Extensions", "Connect with us", "Settings"] : ["Chat", "History", "Scheduler", "Progress", "More"]);
   await expect(current(page)).toHaveText("Chat");
   await box(page).fill("half a question");
   await tab(page, "Projects");
@@ -672,7 +672,7 @@ for (const lang of ["en", "ta"]) test("nothing is cut off or wider than the scre
   await page.goto("/");
   for (const width of [360, 600, 700, 900, 1280, 1920]) {
     await page.setViewportSize({ width, height: 720 });
-    for (const n of width > 860 ? [1, 2, 3, 4, 5, 6, 7, 0] : [1, 2, 3, 0]) {
+    for (const n of width > 860 ? [1, 2, 3, 4, 5, 6, 7, 8, 0] : [1, 2, 3, 0]) {
       await page.locator(".tabrow button").nth(n).click();
       const cut = await page.locator(".tabrow button > span, .topbar h1 span, .who-name").evaluateAll(all => all.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent));
       expect(cut, String(width)).toEqual([]);

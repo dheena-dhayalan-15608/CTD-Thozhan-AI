@@ -121,7 +121,7 @@ test("a guest is asked to sign in for the Scheduler, and an older Amen has none"
   const old = await (await browser.newContext()).newPage();
   await old.route("**/server/amen/health", async r => { const d = await (await r.fetch()).json(); delete d.can.planner; await r.fulfill({ json: d }); });
   await ready(old, { user: "plan4" });
-  await expect(old.locator(".tabrow button")).toHaveText(["Chat", "History", "Projects", "Notes", "Progress", "Extensions", "Settings"]);
+  await expect(old.locator(".tabrow button")).toHaveText(["Chat", "History", "Projects", "Notes", "Progress", "Extensions", "Connect with us", "Settings"]);
 });
 
 for (const lang of ["en", "ta"]) test("the Scheduler fits a small phone: " + lang, async ({ page }) => {

@@ -116,6 +116,7 @@ const commands = computed(() => {
   if (can?.planner) put("schedule", own("slashPlanner"), ["side", "planner"], () => openPage("planner"), { find: t("tab_planner") + " " + t("exams") });
   if (can?.progress) put("progress", own("slashProgress"), ["side", "progress"], () => openPage("progress"), { find: t("tab_progress") });
   if (can?.extensions) put("extensions", own("slashExtensions"), ["side", "extensions"], () => openPage("extensions"), { find: t("tab_extensions") + " github calendar" });
+  if (can) put("connect", own("slashConnect"), ["side", "connect"], () => openPage("connect"), { find: t("connect") + " contact help" });
   if (can?.memory) put("memory", own("memoryHint"), ["side", "memory"], () => openPage("memory"), { find: t("memory") });
   for (const s of can?.skills ? skills.value : []) put(slug(s), member.value ? say(s, "name") + ". " + say(s, "about") : t("needAccount"), ["choice", iconOf(s), say(s, "name")], () => { if (!needsAccount()) { chats.skill = s.id; area.value?.focus(); } }, { keeps: true, find: s.name + " " + (s.nameTa || "") });
   if (can?.skills) put("skills", own("skillsManage"), ["side", "skill"], () => openPage("skills"), { find: t("skills") });

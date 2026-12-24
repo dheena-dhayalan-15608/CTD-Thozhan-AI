@@ -150,7 +150,7 @@ test("on a phone, More opens the other parts, says where you are, and closes", a
   await ready(page, { user: "more1" });
   const more = page.locator("[data-tab=more]");
   await more.tap();
-  await expect(page.locator(".sheet button")).toHaveText(["Projects", "Notes", "Extensions", "Settings"]);
+  await expect(page.locator(".sheet button")).toHaveText(["Projects", "Notes", "Extensions", "Connect with us", "Settings"]);
   await page.locator(".welcome h2").tap();
   await expect(page.locator(".sheet")).toHaveCount(0);
   await more.tap();

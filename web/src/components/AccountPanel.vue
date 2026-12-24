@@ -2,6 +2,7 @@
 /* What is saved, signing out and deleting. */
 import { ref } from "vue";
 import { forgetAvatar } from "../avatar.js";
+import { forgetDesk } from "../lib/salesiq.js";
 import { signOut } from "../account.js";
 import { useChats } from "../stores/chats.js";
 import { CONTACT_EMAIL } from "../config.js";
@@ -9,7 +10,7 @@ import { t } from "../i18n.js";
 defineProps({ kept: { type: Object, default: null }, closable: Boolean });
 const emit = defineEmits(["removeall", "removeaccount"]);
 const chats = useChats(), busy = ref(false);
-async function leave() { busy.value = true; await chats.leave(); forgetAvatar(); try { await signOut(); } catch { busy.value = false; } }
+async function leave() { busy.value = true; await chats.leave(); forgetAvatar(); forgetDesk(); try { await signOut(); } catch { busy.value = false; } }
 </script>
 <template>
   <p role="status">{{ chats.sync === "bad" ? t("syncBad") : chats.sync === "busy" || chats.waiting ? t("syncBusy") : t("syncOk") }}<span v-if="kept" class="quiet kept">{{ t("kept", { c: kept.chats, p: kept.projects, b: kept.notebook || 0, s: kept.plans || 0, n: kept.notes, a: t(kept.avatar ? "av_" + kept.avatar : "av_letter") }) }}</span></p>

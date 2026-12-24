@@ -7,7 +7,7 @@ import SideIcon from "./SideIcon.vue";
 import { t } from "../i18n.js";
 const props = defineProps({ tabs: { type: Array, required: true }, now: { type: String, required: true }, counts: { type: Object, default: () => ({}) }, rest: { type: Array, default: () => [] }, here: { type: String, default: "" } });
 const emit = defineEmits(["go"]);
-const ICONS = { chat: "chat", history: "history", projects: "project", notes: "note", planner: "planner", progress: "progress", extensions: "extensions", settings: "settings" };
+const ICONS = { chat: "chat", history: "history", projects: "project", notes: "note", planner: "planner", progress: "progress", extensions: "extensions", connect: "connect", settings: "settings" };
 /* the sheet with the other parts of the site, above the bar */
 const sheet = ref(false), bar = ref(null);
 function pick(tab) { if (tab === "more") sheet.value = !sheet.value; else { sheet.value = false; emit("go", tab); } }
@@ -67,7 +67,7 @@ onBeforeUnmount(() => { document.removeEventListener("pointerdown", away); side.
     <ul v-if="sheet" class="sheet"><li v-for="k in rest" :key="k"><button type="button" :aria-current="k === here ? 'page' : null" @click="pick(k)"><SideIcon :n="ICONS[k]" /><span>{{ t("tab_" + k) }}</span></button></li></ul>
     <div class="tabscroll"><div ref="row" :class="['tabrow', { dragging }]" :style="{ '--n': tabs.length }" @pointerdown="down" @pointermove="drag" @pointerup="up" @pointercancel="stop">
       <span v-if="at >= 0" :key="String(upright)" class="leaf" :style="{ transform: `translate${upright ? 'Y' : 'X'}(calc(${at * 100}% + ${shift}px))` }" aria-hidden="true" />
-      <button v-for="(k, i) in tabs" :key="k" type="button" :data-tab="k" :class="{ on: i === aim }" :aria-current="k === now ? 'page' : null" :aria-expanded="k === 'more' ? sheet : null" @click="tap(k)"><Ic v-if="k === 'more'" n="more" /><SideIcon v-else :n="ICONS[k]" /><span>{{ t("tab_" + k) }}</span><i v-if="counts[k]" class="count"><span class="gone">{{ t("planToday", { n: counts[k] }) }}</span><span aria-hidden="true">{{ counts[k] > 9 ? "9+" : counts[k] }}</span></i></button>
+      <button v-for="(k, i) in tabs" :key="k" type="button" :data-tab="k" :class="{ on: i === aim }" :aria-current="k === now ? 'page' : null" :aria-expanded="k === 'more' ? sheet : null" @click="tap(k)"><Ic v-if="k === 'more'" n="more" /><SideIcon v-else :n="ICONS[k]" /><span>{{ t("tab_" + k) }}</span><i v-if="counts[k]" class="count"><span class="gone">{{ t(k === "planner" ? "planToday" : "connNew", { n: counts[k] }) }}</span><span aria-hidden="true">{{ counts[k] > 9 ? "9+" : counts[k] }}</span></i></button>
     </div></div>
     <slot />
   </nav>

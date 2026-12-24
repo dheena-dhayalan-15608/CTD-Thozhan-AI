@@ -6,6 +6,7 @@
    planner - a wall calendar with leaf corners, a day marked by the spark;
    progress - three leaves, each taller than the one before, under the spark;
    extensions - two links of a chain in the two colours of the mark, joined at the spark;
+   connect - a headset with palm-leaf ear cups, and the spark between them;
    history - a clock drawn in the two curves of the mark; settings - two sliders with palm-leaf knobs;
    kolam - the drawings on the page. */
 defineProps({ n: { type: String, required: true } });
@@ -42,6 +43,10 @@ defineProps({ n: { type: String, required: true } });
     <template v-else-if="n === 'extensions'">
       <path d="M10.200 7.200l1.600-1.600a4.500 4.500 0 0 1 6.400 6.400l-1.900 1.900" /><path class="b" d="M13.800 16.800l-1.600 1.600a4.500 4.500 0 0 1-6.400-6.400l1.900-1.900" />
       <path class="c" d="M12 8.300c.4 2.500 1.200 3.300 3.700 3.700-2.500.4-3.300 1.200-3.700 3.700-.4-2.500-1.200-3.300-3.700-3.700 2.500-.4 3.300-1.200 3.700-3.700z" />
+    </template>
+    <template v-else-if="n === 'connect'">
+      <path d="M4.500 13v-1.500a7.500 7.500 0 0 1 15 0V13M3.500 19v-3.500a3 3 0 0 1 3-3h1V16a3 3 0 0 1-3 3zM20.500 19v-3.500a3 3 0 0 0-3-3h-1V16a3 3 0 0 0 3 3z" /><path class="b" d="M19.500 19.200c-.6 1.500-2.300 2.300-5.500 2.300h-2" />
+      <path class="c" d="M12 9.300c.4 2.500 1.200 3.300 3.700 3.700-2.500.4-3.300 1.200-3.700 3.700-.4-2.500-1.200-3.300-3.700-3.700 2.500-.4 3.300-1.200 3.700-3.700z" transform="translate(12 12.500) scale(.72) translate(-12 -13)" />
     </template>
     <template v-else-if="n === 'memory'">
       <path d="M2.8 12.2h18.4c-.3 4.200-3.900 6.800-9.200 6.800s-8.900-2.600-9.200-6.800z" /><path class="b" d="M8.300 21.500h7.400M12 12v-1.600" />

@@ -15,6 +15,7 @@ import NotesPage from "./components/NotesPage.vue";
 import PlannerPage from "./components/PlannerPage.vue";
 import ProgressPage from "./components/ProgressPage.vue";
 import ExtensionsPage from "./components/ExtensionsPage.vue";
+import ConnectPage from "./components/ConnectPage.vue";
 import SettingsPage from "./components/SettingsPage.vue";
 import MemoryPanel from "./components/MemoryPanel.vue";
 import SkillsPanel from "./components/SkillsPanel.vue";
@@ -27,6 +28,7 @@ import { niceTime } from "./lib/days.js";
 import { account, startAccount, noAccount, signOut } from "./account.js";
 import { request } from "./api.js";
 import { loadAvatar, forgetAvatar } from "./avatar.js";
+import { desk, forgetDesk } from "./lib/salesiq.js";
 import { CONTACT_EMAIL } from "./config.js";
 import { t } from "./i18n.js";
 
@@ -38,13 +40,13 @@ const composer = ref(null), scroller = ref(null), panel = ref(null), dialog = re
 const chat = computed(() => chats.current);
 const messages = computed(() => chat.value?.messages || []);
 
-/* Everything but the chat is a page of its own. The bar has History, Projects, Notes, the Scheduler, Progress, Extensions and Settings; Memory and Skills
+/* Everything but the chat is a page of its own. The bar has History, Projects, Notes, the Scheduler, Progress, Extensions, Connect with us and Settings; Memory and Skills
    are opened from the + menu or from Settings, and count there as part of the one they were opened from. Projects, Notes, the Scheduler, Memory and Skills need an account, and
    accounts are for 18 and over, so under-18s are not shown them. */
-const PAGES = ["history", "projects", "notes", "planner", "progress", "extensions", "memory", "skills", "settings"], MEMBERS = ["projects", "notes", "planner", "progress", "extensions", "memory", "skills"];
+const PAGES = ["history", "projects", "notes", "planner", "progress", "extensions", "connect", "memory", "skills", "settings"], MEMBERS = ["projects", "notes", "planner", "progress", "extensions", "connect", "memory", "skills"];
 const view = ref("chat"), from = ref("chat"), memoryDraft = ref("");
 const lacks = p => ["notes", "planner", "progress", "extensions"].includes(p) && !!health.value && !health.value.can?.[p];      // an older Amen has nowhere to keep them
-const tabs = computed(() => ["chat", "history", ...(settings.age === "adult" ? ["projects", "notes", "planner", "progress", "extensions"].filter(p => !lacks(p)) : []), "settings"]);
+const tabs = computed(() => ["chat", "history", ...(settings.age === "adult" ? ["projects", "notes", "planner", "progress", "extensions", "connect"].filter(p => !lacks(p)) : []), "settings"]);
 const page = computed(() => ((MEMBERS.includes(view.value) && !account.user) || lacks(view.value) ? "chat" : view.value));
 /* a phone has room for five: what does not fit is behind More */
 const CLOSE = ["chat", "history", "planner", "progress"];
@@ -96,7 +98,8 @@ const adult = computed(() => settings.age === "adult");
 /* files and skills need an account, and accounts are for 18 and over */
 const can = computed(() => (adult.value ? health.value?.can : null));
 onBeforeUnmount(() => { side.removeEventListener("change", turned); removeEventListener("popstate", fromAddress); removeEventListener("hashchange", fromAddress); });
-watch(() => [settings.lang, chat.value?.title], () => { document.title = (chat.value?.title ? chat.value.title + " · " : "") + t("brand"); }, { immediate: true });
+/* the name of a chat is not in the title of another page, which the team's chat widget reads */
+watch(() => [settings.lang, chat.value?.title, page.value], () => { document.title = (page.value !== "chat" ? t(page.value) + " · " : chat.value?.title ? chat.value.title + " · " : "") + t("brand"); }, { immediate: true });
 
 /* follow the answer as it grows, unless the learner has scrolled up to read */
 const atEnd = ref(true);
@@ -132,7 +135,7 @@ const sure = ref(false), leaving = ref(false);
 async function removeAccount() {
   failed.value = ""; leaving.value = true;
   try { await chats.erase(); } catch (e) { failed.value = e.code === "account_kept" ? "accountKept" : "accountFailed"; leaving.value = false; return; }
-  forgetAvatar();
+  forgetAvatar(); forgetDesk();
   try { sessionStorage.setItem("thozhan-goodbye", "1"); } catch { /* storage blocked */ }
   try { await signOut(); } catch { location.replace(location.pathname); }
 }
@@ -172,6 +175,7 @@ function onEsc() { if (!dialog.value && panel.value) closePanel(); }
         <PlannerPage v-else-if="page === 'planner'" @start="study" />
         <ProgressPage v-else-if="page === 'progress'" @quiz="quiz" />
         <ExtensionsPage v-else-if="page === 'extensions'" @attach="attach" />
+        <ConnectPage v-else-if="page === 'connect'" />
         <MemoryPanel v-else-if="page === 'memory'" :key="memoryDraft" :draft="memoryDraft" />
         <SkillsPanel v-else-if="page === 'skills'" :listed="health?.can?.skills" @changed="check" />
         <SettingsPage v-else :can="can" @page="go" @removeaccount="show({ kind: 'removeaccount' })" @removeall="dialog = { kind: 'removeall' }" @under18="toUnder18" />
@@ -202,7 +206,7 @@ function onEsc() { if (!dialog.value && panel.value) closePanel(); }
       <p class="sr" role="status">{{ chats.live ? t(messages[messages.length - 1]?.searching ? "searching" : "thinking") : "" }}</p>
     </main>
     <SidePanel v-if="panel" :panel="panel" :message="panel.kind === 'code' ? messages[panel.at] : null" @close="closePanel" />
-    <TabBar v-if="settings.age" :tabs="bar" :rest="tabs.filter(k => !bar.includes(k))" :here="here" :now="bar.includes(here) ? here : 'more'" :counts="{ planner: account.user ? planner.left : 0 }" @go="go"><AccountButton v-if="adult && upright" @click="show({ kind: 'account' })" /></TabBar>
+    <TabBar v-if="settings.age" :tabs="bar" :rest="tabs.filter(k => !bar.includes(k))" :here="here" :now="bar.includes(here) ? here : 'more'" :counts="{ planner: account.user ? planner.left : 0, connect: desk.unread, more: desk.unread }" @go="go"><AccountButton v-if="adult && upright" @click="show({ kind: 'account' })" /></TabBar>
 
     <AgeGate v-if="!settings.age" @done="begin" />
     <ReportDialog v-if="dialog?.kind === 'report'" :question="dialog.question" :answer="dialog.answer" @close="dialog = null" />
