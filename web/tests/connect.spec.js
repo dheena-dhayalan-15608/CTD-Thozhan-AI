@@ -120,3 +120,15 @@ for (const lang of ["en", "ta"]) test("Connect with us fits a small phone: " + l
   const over = await page.locator(".page").evaluate(e => Math.max(e.scrollWidth - e.clientWidth, ...[...e.querySelectorAll("button,a,h2,h3")].map(x => x.getBoundingClientRect().right - innerWidth)));
   expect(over).toBeLessThanOrEqual(1);
 });
+
+test("no page of the site names Zoho, except in the email address", async ({ page }) => {
+  for (const lang of ["en", "ta"]) {
+    if (lang === "en") await ready(page, { user: "conn4" }); else await page.evaluate(() => localStorage.setItem("eaas-lang", "ta"));
+    for (const at of ["/#connect", "/#settings", "/#extensions", "/privacy.html", "/safe-use.html"]) {
+      await page.goto(at); await page.reload();
+      await expect(page.locator("h1").first()).toBeVisible();
+      if (at.includes("#")) await expect(page.locator(".page h2")).toBeVisible();
+      expect((await page.locator("body").innerText()).replaceAll("@zohomail.in", ""), lang + " " + at).not.toMatch(/zoho|salesiq|catalyst/i);
+    }
+  }
+});
