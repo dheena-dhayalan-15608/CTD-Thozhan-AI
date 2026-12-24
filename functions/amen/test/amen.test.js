@@ -716,8 +716,8 @@ test("everything a signed-in learner makes is in the Data Store, under their own
   await s.call("PUT", "/projects", { age, updated: 5, projects: [{ id: pid, name: "Class 10" }], chats: { [id]: pid } }, "ravi");
   await s.call("PUT", "/memory", { age, updated: 5, notes: [{ id: "note-00001", text: "Tamil medium" }], off: ["exam"] }, "ravi");
   await s.call("PUT", "/avatar", { age, avatar: "robot" }, "ravi");
-  assert.deepEqual(await (await s.call("GET", "/saved", null, "ravi")).json(), { chats: 1, projects: 1, notes: 1, notebook: 0, avatar: "robot" });
-  assert.deepEqual(await (await s.call("GET", "/saved", null, "mala")).json(), { chats: 0, projects: 0, notes: 0, notebook: 0, avatar: "" });
+  assert.deepEqual(await (await s.call("GET", "/saved", null, "ravi")).json(), { chats: 1, projects: 1, notes: 1, notebook: 0, plans: 0, avatar: "robot" });
+  assert.deepEqual(await (await s.call("GET", "/saved", null, "mala")).json(), { chats: 0, projects: 0, notes: 0, notebook: 0, plans: 0, avatar: "" });
   const all = [];
   for (const k of [id, "_projects", "_memory", "_profile"]) all.push(...await s.rows.chat("ravi", k));
   assert.equal(all.length, 4);
@@ -756,7 +756,7 @@ test("a learner deletes their own account, with everything in it, and nobody els
   assert.equal((await s.call("DELETE", "/account", { confirm: "DELETE", user_id: "mala" }, "ravi")).status, 200);
   assert.deepEqual(s.removed, ["ravi"]);
   assert.equal(s.rows.size, 3);
-  assert.deepEqual(await (await s.call("GET", "/saved", null, "mala")).json(), { chats: 1, projects: 0, notes: 1, notebook: 0, avatar: "owl" });
+  assert.deepEqual(await (await s.call("GET", "/saved", null, "mala")).json(), { chats: 1, projects: 0, notes: 1, notebook: 0, plans: 0, avatar: "owl" });
 }));
 
 test("when the account cannot be deleted, the page is told so", using({ env: { STUCK: "1" } }, async s => {
@@ -848,3 +848,43 @@ test("study notes: kept in the account, apart from chats, for adults only, and n
   assert.equal((await s.call("DELETE", "/account", { confirm: "DELETE" }, "asha")).status, 200);
   assert.equal(await get(), null);
 }));
+
+test("the study plan: kept in the account for adults, tidied, and kept when all chats are deleted", using({}, async s => {
+  const put = async (body, user = "asha") => { const r = await s.call("PUT", "/planner", { age: "adult", updated: 1000, plans: [], ...body }, user); return { status: r.status, ...(await r.json()) }; };
+  const get = async (user = "asha") => (await (await s.call("GET", "/planner", null, user)).json()).saved;
+  assert.equal((await s.call("GET", "/planner")).status, 401);
+  assert.equal(await get(), null);
+  const plan = { id: "plan-0001", title: " Java   loops ", kind: "study", day: "2026-12-28", time: "19:00", repeat: "weekly", done: ["2026-12-28", "x"], at: 900 };
+  assert.equal((await put({ plans: [plan, { id: "plan-0002", title: "DBMS", kind: "exam", day: "2027-01-10", time: "25:00", repeat: "daily" }] })).saved, true);
+  assert.deepEqual((await get()).plans, [{ ...plan, title: "Java loops", done: ["2026-12-28"] }, { id: "plan-0002", title: "DBMS", kind: "exam", day: "2027-01-10", time: "", repeat: "", done: [], at: 1000 }]);
+  assert.equal(await get("ravi"), null);
+  assert.equal((await put({ updated: 500 })).doc.plans.length, 2);
+  assert.equal((await put({ age: "minor" })).error, "adults_only");
+  for (const plans of ["x", [{ ...plan, day: "2026-13-01" }], [{ ...plan, title: " " }], [{ ...plan, id: "_x" }], [plan, plan], [null], Array.from({ length: 201 }, (_, i) => ({ ...plan, id: "plan-many" + i }))]) assert.equal((await put({ updated: 2000, plans })).status, 400);
+  assert.equal((await (await s.call("GET", "/saved", null, "asha")).json()).plans, 2);
+  assert.equal((await s.call("DELETE", "/chats", null, "asha")).status, 200);
+  assert.equal((await get()).plans.length, 2);
+  assert.deepEqual((await (await s.call("GET", "/chats", null, "asha")).json()).chats, []);
+}));
+
+test("days of the study plan, and its calendar file", async () => {
+  const d = await import("../../../web/src/lib/days.js");
+  const p = (day, repeat = "", more = {}) => ({ id: day + repeat, title: "T", kind: "study", day, time: "", repeat, done: [], ...more });
+  /* over the end of a month, a year and a leap day */
+  assert.equal(d.plus("2026-12-31", 1), "2027-01-01");
+  assert.equal(d.plus("2028-02-28", 1), "2028-02-29");
+  assert.equal(d.daysTo("2026-12-24", "2027-01-05"), 12);
+  assert.equal(d.nextDay(p("2026-12-01", "weekly"), "2026-12-24"), "2026-12-29");
+  assert.equal(d.nextDay(p("2026-12-24", "weekly"), "2026-12-24"), "2026-12-24");
+  assert.equal(d.nextDay(p("2027-03-01", "daily"), "2026-12-24"), "2027-03-01");
+  assert.equal(d.nextDay(p("2026-12-23"), "2026-12-24"), "");
+  const groups = d.ahead([p("2026-12-20"), p("2026-12-21", "", { done: ["2026-12-21"] }), p("2026-12-01", "daily"), p("2026-12-25"), p("2026-12-30"), p("2026-12-31"), p("2026-12-20", "", { kind: "exam", id: "e" })], "2026-12-24");
+  assert.deepEqual(groups.map(g => [g.key, g.list.map(e => e.day)]), [["missed", ["2026-12-20"]], ["today", ["2026-12-24"]], ["tomorrow", ["2026-12-25"]], ["next7", ["2026-12-30"]], ["later", ["2026-12-31"]]]);
+  const file = d.calendarFile(p("2026-12-28", "weekly", { title: "லூப்கள், Java; தரவு அமைப்புகளும் நெறிமுறைகளும் பற்றிய முழுமையான பாடம்", time: "19:05" }), "https://x.test/", new Date("2026-12-24T10:00:00.500Z"));
+  for (const line of file.split("\r\n")) assert.ok(Buffer.byteLength(line) <= 75, line);
+  const whole = file.replace(/\r\n /g, "");
+  for (const want of ["DTSTAMP:20261224T100000Z", "DTSTART:20261228T190500\r\n", "RRULE:FREQ=WEEKLY", "TRIGGER:-PT10M", "SUMMARY:லூப்கள்\\, Java\\; தரவு"]) assert.ok(whole.includes(want), want);
+  const exam = d.calendarFile(p("2027-01-10", "", { kind: "exam" }), "https://x.test/");
+  assert.match(exam, /DTSTART;VALUE=DATE:20270110[\s\S]*TRIGGER:PT9H[\s\S]*TRIGGER:-PT6H/);
+  assert.doesNotMatch(exam, /RRULE|DURATION/);
+});

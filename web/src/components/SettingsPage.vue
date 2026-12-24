@@ -13,13 +13,14 @@ import { pageLink } from "../config.js";
 import { useChats } from "../stores/chats.js";
 import { useSettings } from "../stores/settings.js";
 import { useNotebook } from "../stores/notebook.js";
+import { usePlanner } from "../stores/planner.js";
 import { t } from "../i18n.js";
 defineProps({ can: { type: Object, default: null } });
 const emit = defineEmits(["removeall", "removeaccount", "under18", "page"]);
-const settings = useSettings(), chats = useChats(), notebook = useNotebook(), owner = ref(false), kept = ref(null);
+const settings = useSettings(), chats = useChats(), notebook = useNotebook(), planner = usePlanner(), owner = ref(false), kept = ref(null);
 /* counted from the Data Store itself, so a learner can see that their things have arrived */
 async function count() { if (account.user) try { kept.value = await request("GET", "/saved"); } catch { kept.value = null; } }
-onMounted(async () => { await Promise.all([chats.flush(), notebook.flush()]); count(); });
+onMounted(async () => { await Promise.all([chats.flush(), notebook.flush(), planner.flush()]); count(); });
 
 /* only for the words on the Skills row: the server checks again before anything is changed */
 onMounted(async () => { if (account.user) try { owner.value = !!(await request("GET", "/skills")).owner; } catch { /* the row then says what it says to every learner */ } });

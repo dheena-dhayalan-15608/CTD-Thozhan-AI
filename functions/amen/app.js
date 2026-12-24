@@ -3,7 +3,7 @@
    comes in through `services`, so the same app runs on Catalyst, on a laptop and in tests. */
 const express = require("express");
 const { systemPrompt, isTanglish } = require("./lib/persona");
-const { chatRequest, chatId, savedChat, savedProjects, savedMemory, savedSkills, savedName, savedAvatar, savedNotebook, spoken, report, Refusal, ROOM, FREE_ROOM } = require("./lib/validate");
+const { chatRequest, chatId, savedChat, savedProjects, savedMemory, savedSkills, savedName, savedAvatar, savedNotebook, savedPlanner, spoken, report, Refusal, ROOM, FREE_ROOM } = require("./lib/validate");
 const { createSkills } = require("./lib/skills");
 const { createSearch } = require("./lib/lessons");
 const { createLimits } = require("./lib/limits");
@@ -76,7 +76,7 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
 
   app.get("/health", route(async (req, res, s) => res.json({ ok: true, name: "Amen", ready: provider.ready, base: provider.base, host: provider.host, maker: provider.maker, web: web.ready, limits: { guest: limits.guest, member: limits.member },
     /* the page shows only what is listed here, so an older copy of either side still works with the other */
-    can: { memory: true, notes: true, profile: true, avatars: true, close: true, files: room.file, ...(voice.ready ? { voice: voice.about } : {}), skills: (await skills.list(s.rows)).filter(k => k.on).map(({ guide, on, ...k }) => k) } })));
+    can: { memory: true, notes: true, planner: true, profile: true, avatars: true, close: true, files: room.file, ...(voice.ready ? { voice: voice.about } : {}), skills: (await skills.list(s.rows)).filter(k => k.on).map(({ guide, on, ...k }) => k) } })));
 
   app.post("/chat", route(async (req, res, s) => {
     const started = Date.now();
@@ -190,6 +190,8 @@ function createApp({ env, services, lessons, fetchImpl, log = console, timeLimit
   app.put("/memory", signedIn(async (req, res, chats, uid) => res.json(await chats.saveMemory(uid, savedMemory(req.body)))));
   app.get("/notes", signedIn(async (req, res, chats, uid) => res.json({ saved: await chats.notebook(uid) })));
   app.put("/notes", signedIn(async (req, res, chats, uid) => res.json(await chats.saveNotebook(uid, savedNotebook(req.body)))));
+  app.get("/planner", signedIn(async (req, res, chats, uid) => res.json({ saved: await chats.planner(uid) })));
+  app.put("/planner", signedIn(async (req, res, chats, uid) => res.json(await chats.savePlanner(uid, savedPlanner(req.body)))));
   app.get("/chats", signedIn(async (req, res, chats, uid) => res.json({ chats: await chats.list(uid) })));
   app.get("/chats/:id", signedIn(async (req, res, chats, uid) => res.json({ chat: await chats.load(uid, chatId(req.params.id)) })));
   app.put("/chats/:id", signedIn(async (req, res, chats, uid) => res.json(await chats.save(uid, savedChat(req.params.id, req.body)))));

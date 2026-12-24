@@ -189,6 +189,21 @@ function savedNotebook(body) {
   if (JSON.stringify(notes).length > MAX_BOOK_SIZE * 2) throw new Refusal(413, "notes_full", "There are too many notes.");
   return { updated: b.updated, notes };
 }
+const MAX_PLANS = 100, DAY = /^20\d\d-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/;
+function savedPlanner(body) {
+  const b = body && typeof body === "object" ? body : {}, bad = m => { throw new Refusal(400, "bad_request", m); }, time = v => Number.isSafeInteger(v) && v > 0 && v <= Date.now() + 86400000;
+  if (b.age !== "adult") throw new Refusal(403, "adults_only", "Only learners aged 18 or over can save a plan to an account.");
+  if (!time(b.updated)) bad("The plan has no valid time.");
+  /* two devices joined can have more than one is allowed to add */
+  if (!Array.isArray(b.plans) || b.plans.length > MAX_PLANS * 2) bad("The plan is not in the right form.");
+  const plans = b.plans.map(p => {
+    const title = String((p && p.title) || "").replace(/\s+/g, " ").trim().slice(0, 80), kind = p && p.kind === "exam" ? "exam" : "study";
+    if (!title || !DAY.test(p.day)) bad("A session needs a topic and a day.");
+    return { id: chatId(p.id), title, kind, day: p.day, time: /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(p.time) ? p.time : "", repeat: kind === "study" && ["daily", "weekly"].includes(p.repeat) ? p.repeat : "", done: (Array.isArray(p.done) ? p.done : []).filter(d => DAY.test(d)).slice(-40), at: time(p.at) ? p.at : b.updated };
+  });
+  if (new Set(plans.map(p => p.id)).size !== plans.length) bad("Two sessions have the same id.");
+  return { updated: b.updated, plans };
+}
 function savedName(body) {
   const b = body && typeof body === "object" ? body : {};
   if (b.age !== "adult") throw new Refusal(403, "adults_only", "Accounts are for learners aged 18 or over.");
@@ -237,4 +252,4 @@ function savedSkills(body) {
   return { base: b.base, skills };
 }
 
-module.exports = { savedNotebook, spoken, savedAvatar, savedName, savedSkills, SKILL_ID, MAX_GUIDE, savedMemory, size, ROOM, FREE_ROOM, savedProjects, Refusal, chatRequest, trimHistory, chatId, savedChat, report };
+module.exports = { savedPlanner, savedNotebook, spoken, savedAvatar, savedName, savedSkills, SKILL_ID, MAX_GUIDE, savedMemory, size, ROOM, FREE_ROOM, savedProjects, Refusal, chatRequest, trimHistory, chatId, savedChat, report };

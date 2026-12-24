@@ -353,6 +353,24 @@ button.filechip:hover{border-color:var(--accent);background:var(--accent-soft)}
 .notewrite textarea{min-height:12rem;font-size:1.05rem}
 .noteread header{margin-bottom:1rem}.noteread h3{font-size:1.35rem;overflow-wrap:anywhere}
 .notebtns{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;margin-top:1.4rem}
+/* the study plan: a week in palm leaves, then what comes next */
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.35rem}
+.week button{display:flex;flex-direction:column;align-items:center;gap:.1rem;min-width:0;padding:.55rem .1rem .5rem;border:1px solid var(--line-strong);border-radius:1.1rem .4rem 1.1rem .4rem;background:var(--surface)}
+.week button:hover{background:var(--accent-soft)}.week button:first-child b{color:var(--accent)}.week [aria-pressed="true"]{border-color:var(--accent);background:var(--raised);box-shadow:inset 0 0 0 1px var(--accent)}
+.week span{font-size:.8rem;color:var(--muted);white-space:nowrap}.week b{font:650 1.2rem/1.2 var(--display)}.week i{display:flex;gap:3px;height:.55rem;align-items:center}
+.week em{width:.5rem;height:.5rem;border-radius:80% 20% 80% 20%;background:var(--accent)}.week em.exam{background:var(--bad)}.week em.over{opacity:.35}
+.plans h3{font-size:1.02rem;padding-bottom:.35rem}.plans ul{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.plan{display:flex;flex-wrap:wrap;align-items:center;gap:.2rem .7rem;min-height:3.4rem;padding:.4rem 0;border-bottom:1px solid var(--line)}
+.planname{flex:1;min-width:0;line-height:1.4}.planname b{display:block;overflow-wrap:anywhere}.planname small{color:var(--muted);font-size:.92rem}.plan.done .planname b{color:var(--muted);text-decoration:line-through;font-weight:400}
+.plantick{display:grid;place-items:center;width:2.75rem;height:2.75rem;margin:0 -.5rem 0 -.6rem}.plantick input{width:1.25rem;height:1.25rem;accent-color:var(--accent)}
+.until{padding:.25rem .7rem;border-radius:.95rem .4rem .95rem .4rem;background:var(--bad-soft);color:var(--bad);font-size:.92rem}
+.planmenu{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem;flex-basis:100%}.planmenu button{display:flex;align-items:center;gap:.45rem;min-height:2.5rem;padding:0 .8rem;border-radius:999px}.planmenu button:hover{background:var(--accent-soft)}.planmenu .ic{width:1.1rem;height:1.1rem}
+@media (max-width:640px){.plan:has(.until) .planname{flex-basis:10rem}.plan:has(.until) .btn{margin-left:auto}}
+.planform h3{font-size:1.2rem}.planwhen{display:grid;align-items:end;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.7rem}.planwhen input,.planwhen select{width:100%;min-width:0}
+.stack select{min-height:2.9rem;padding:0 .8rem;border-radius:12px;border:1.5px solid var(--line-strong);background:var(--surface);color:var(--ink);font:inherit;font-weight:400}
+:root[data-theme="dark"] .planform input{color-scheme:dark}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .planform input{color-scheme:dark}}
+.banner.due{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem}.banner.due>span{flex:1 1 14rem}
+.tabrow .count{position:absolute;top:.45rem;left:calc(50% + .55rem);display:grid;place-items:center;min-width:1.15rem;height:1.15rem;padding:0 .25rem;border-radius:.6rem .25rem .6rem .25rem;background:var(--accent);color:var(--accent-ink);font:700 .7rem/1 var(--body)}
 .setfoot{margin-top:1.6rem}.setfoot p+p{margin-top:.4rem}
 .looks .into b,.looks .into small{display:block;line-height:1.4}.looks .into small{color:var(--muted);font-size:.92rem}.looks .into:hover b{text-decoration:underline}
 .profile{display:flex;align-items:center;flex-wrap:wrap;gap:.8rem}.profile .face{width:3.2rem;height:3.2rem;margin:0;font-size:1.4rem}
@@ -379,7 +397,8 @@ button.filechip:hover{border-color:var(--accent);background:var(--accent-soft)}
 .tabrow.dragging .leaf{transition:none}.tabrow.dragging .leaf::before{background:var(--accent-soft)}
 .app:has(.tabbar) .dock,.app:has(.tabbar) .welcome{padding-bottom:.5rem}
 /* with the room for it, the bar is slimmer, and each name stands beside its icon */
-@container (min-width:37rem){.tabrow button{flex-direction:row;gap:.6rem;height:3.5rem;font-size:1rem}}
+@container (max-width:27rem){.tabrow button{font-size:.72rem;letter-spacing:-.02em}:root:lang(ta) .tabrow button{font-size:.68rem;letter-spacing:-.03em}.tabrow button>span{max-width:none;margin:0 -.4rem;overflow:visible}.leaf::before{inset:.3rem .1rem}}
+@container (min-width:50rem){.tabrow button{flex-direction:row;gap:.45rem;height:3.5rem;font-size:.95rem}.tabrow .count{position:static}}
 /* on a computer the bar stands at the left, under the line at the top, with the account at its foot */
 @media (min-width:861px){
   .app{--rail:calc(6.5rem + env(safe-area-inset-left,0px));position:relative}
@@ -387,10 +406,11 @@ button.filechip:hover{border-color:var(--accent);background:var(--accent-soft)}
   .tabbar{display:flex;flex-direction:column;position:absolute;left:0;top:calc(3.5rem + env(safe-area-inset-top,0px));bottom:0;width:var(--rail);padding-right:0;overflow-y:auto;border-top:0;border-right:1px solid var(--line-strong)}
   .tabbar .who{flex-direction:column;gap:.25rem;flex:none;margin-top:auto;padding:.7rem .3rem;border-radius:0;border-top:1px solid var(--line)}.tabbar .who .face{margin:0}.tabbar .who-name{max-width:100%;font-size:.92rem;line-height:1.25}
   .tabrow{flex:none;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(var(--n),4.9rem);touch-action:pan-y}
-  .tabrow button{height:auto;gap:.25rem;font-size:.92rem}.tabrow .ic{width:1.7rem;height:1.7rem}
+  .tabrow button{height:auto;gap:.25rem;font-size:.92rem;letter-spacing:0}.tabrow .count{left:calc(50% + .7rem)}.tabrow .ic{width:1.7rem;height:1.7rem}
   .leaf{right:0;bottom:auto;width:auto;height:calc(100%/var(--n))}
 }
-@media (min-width:861px) and (max-height:560px){.tabrow{grid-template-rows:repeat(var(--n),3.25rem)}.tabrow button{gap:.1rem}.tabrow .ic{width:1.5rem;height:1.5rem}.tabbar .who{padding-block:.3rem}}
+@media (min-width:861px) and (max-height:680px){.tabrow{grid-template-rows:repeat(var(--n),4.1rem)}.tabrow button{gap:.15rem}}
+@media (min-width:861px) and (max-height:560px){.tabrow{grid-template-rows:repeat(var(--n),2.75rem)}.tabrow button{gap:0;font-size:.82rem;line-height:1.1}.tabrow .ic{width:1.35rem;height:1.35rem}.leaf::before{inset:.1rem .3rem}.tabbar .who{padding-block:.3rem}}
 @media (max-width:640px){.skillset.owner small{display:none}}
 @media (max-height:480px){.tabrow button{height:2.75rem}}
 

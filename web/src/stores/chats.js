@@ -9,6 +9,7 @@ import { account } from "../account.js";
 import { useSettings } from "./settings.js";
 import { useMemory } from "./memory.js";
 import { useNotebook } from "./notebook.js";
+import { usePlanner } from "./planner.js";
 import { t } from "../i18n.js";
 
 const KEY = "thozhan-chats-v1";
@@ -17,7 +18,7 @@ const read = key => { try { const d = JSON.parse(localStorage.getItem(key)); ret
 const titleOf = text => { const line = text.trim().split("\n")[0].trim(); return line.length > 60 ? line.slice(0, 57).trimEnd() + "…" : line; };
 
 export const useChats = defineStore("chats", () => {
-  const settings = useSettings(), memory = useMemory(), notebook = useNotebook();
+  const settings = useSettings(), memory = useMemory(), notebook = useNotebook(), planner = usePlanner();
   const list = ref([]), gone = ref([]), currentId = ref(""), draftMode = ref("answer"), draftSkill = ref(""), web = ref(false);   // web: the learner asked for a web search
   const projects = ref([]), draftProject = ref("");      // [{ id, name }], and the project the next new chat belongs to
   let at = { updated: 0, base: 0, dirty: false };        // when the projects changed here, the account's copy last seen, still to send?
@@ -46,6 +47,7 @@ export const useChats = defineStore("chats", () => {
   function load() {
     memory.load();
     notebook.load();
+    planner.load();
     const d = read(key()) || { chats: [], gone: [] };
     /* an answer that was being written when the page closed stays as it was, marked as unfinished */
     for (const c of d.chats) for (const m of c.messages || []) if (m.busy) { delete m.busy; delete m.searching; m.cut = true; }
@@ -222,13 +224,14 @@ export const useChats = defineStore("chats", () => {
     try { localStorage.removeItem(key()); } catch { /* storage blocked */ }
     memory.forget();
     notebook.forget();
+    planner.forget();
     list.value = []; gone.value = []; projects.value = [];
     at = { updated: 0, base: 0, dirty: false };
   }
   /** Before signing out: send what is left, then clear this browser's copy, which others may use. */
   async function leave() {
     clearTimeout(timer);
-    await Promise.all([push(), memory.leave(), notebook.leave()]);
+    await Promise.all([push(), memory.leave(), notebook.leave(), planner.leave()]);
     if (sync.value === "ok") { try { localStorage.removeItem(key()); } catch { /* storage blocked */ } }
   }
 

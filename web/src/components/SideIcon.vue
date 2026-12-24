@@ -3,6 +3,7 @@
    chat - the mark's chat bubble; project - a palm-leaf manuscript (olai chuvadi), many leaves tied into one bundle;
    memory - an oil lamp (agal vilakku) that is kept burning; skill - the pen that writes on palm leaf (ezhuthani);
    note - a page with leaf corners, lines of writing and the spark;
+   planner - a wall calendar with leaf corners, a day marked by the spark;
    history - a clock drawn in the two curves of the mark; settings - two sliders with palm-leaf knobs;
    kolam - the drawings on the page. */
 defineProps({ n: { type: String, required: true } });
@@ -27,6 +28,10 @@ defineProps({ n: { type: String, required: true } });
     <template v-else-if="n === 'note'">
       <path d="M11.500 3.500H8A4 4 0 0 0 4 7.500V19a1.500 1.500 0 0 0 1.500 1.500H15a4 4 0 0 0 4-4V12" /><path class="b" d="M8 11.500h5M8 15.500h7" />
       <path class="c" d="M17.500 1.800c.4 2.500 1.200 3.300 3.700 3.700-2.500.4-3.300 1.200-3.700 3.700-.4-2.500-1.200-3.300-3.700-3.700 2.500-.4 3.300-1.200 3.700-3.700z" />
+    </template>
+    <template v-else-if="n === 'planner'">
+      <path d="M8 5h9.500A3.500 3.500 0 0 1 21 8.500V19a1.500 1.500 0 0 1-1.500 1.500H6.500A3.500 3.500 0 0 1 3 17V6.500A1.500 1.500 0 0 1 4.500 5z" /><path class="b" d="M3.200 9.800h17.600M8 2.800v4M16 2.800v4" />
+      <path class="c" d="M12 11.300c.4 2.500 1.200 3.300 3.700 3.700-2.500.4-3.300 1.200-3.700 3.700-.4-2.500-1.200-3.300-3.700-3.700 2.500-.4 3.300-1.200 3.700-3.700z" />
     </template>
     <template v-else-if="n === 'memory'">
       <path d="M2.8 12.2h18.4c-.3 4.200-3.900 6.800-9.200 6.800s-8.900-2.600-9.200-6.800z" /><path class="b" d="M8.300 21.500h7.400M12 12v-1.600" />

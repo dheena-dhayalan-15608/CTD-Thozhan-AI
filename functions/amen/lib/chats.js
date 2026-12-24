@@ -10,9 +10,9 @@ const { Refusal } = require("./validate");
 const PIECE = 9000;
 const MAX_CHATS = 200;
 const COPIES = 5, ROWS = 60;      // older copies, and rows of one chat, before they are cleared. A query sees 300 rows at most
-/* The projects, the memory notes, the notebook and the profile picture are each kept as one more saved text beside the chats. No chat can have these ids:
+/* The projects, the memory notes, the notebook, the study plan and the profile picture are each kept as one more saved text beside the chats. No chat can have these ids:
    validate.js allows no "_". */
-const PROJECTS = "_projects", MEMORY = "_memory", PROFILE = "_profile", NOTEBOOK = "_notebook";
+const PROJECTS = "_projects", MEMORY = "_memory", PROFILE = "_profile", NOTEBOOK = "_notebook", PLANNER = "_planner";
 
 /* Data Store turns emoji and other 4-byte characters into "?", so they are written as \u escapes. */
 const encode = chat => JSON.stringify(chat).replace(/[\u{10000}-\u{10FFFF}]/gu, c => "\\u" + c.charCodeAt(0).toString(16) + "\\u" + c.charCodeAt(1).toString(16));
@@ -85,23 +85,32 @@ function createChats(rows) {
       const r = await this.save(owner, { id: NOTEBOOK, title: "Notes", ...doc });
       return r.saved ? r : { saved: false, doc: await this.notebook(owner) };
     },
+    async planner(owner) {
+      const got = newestComplete(await rows.chat(owner, PLANNER));
+      return got && { updated: got.chat.updated, plans: got.chat.plans };
+    },
+    async savePlanner(owner, doc) {
+      const r = await this.save(owner, { id: PLANNER, title: "Study plan", ...doc });
+      return r.saved ? r : { saved: false, doc: await this.planner(owner) };
+    },
     /** The name of the chosen picture, or "". The learner's name is in Catalyst's own list of users. */
     async avatar(owner) { const got = newestComplete(await rows.chat(owner, PROFILE)); return (got && got.chat.avatar) || ""; },
     async saveAvatar(owner, avatar) { await this.save(owner, { id: PROFILE, title: "Profile", avatar, updated: Date.now() }); },
     /** How much of the learner's is in the Data Store at this moment, counted from the table itself. */
     async counts(owner) {
-      const [list, projects, memory, avatar, book] = await Promise.all([this.list(owner), this.projects(owner), this.memory(owner), this.avatar(owner), this.notebook(owner)]);
-      return { chats: list.length, projects: projects ? projects.projects.length : 0, notes: memory ? memory.notes.length : 0, notebook: book ? book.notes.length : 0, avatar };
+      const [list, projects, memory, avatar, book, plan] = await Promise.all([this.list(owner), this.projects(owner), this.memory(owner), this.avatar(owner), this.notebook(owner), this.planner(owner)]);
+      return { chats: list.length, projects: projects ? projects.projects.length : 0, notes: memory ? memory.notes.length : 0, notebook: book ? book.notes.length : 0, plans: plan ? plan.plans.length : 0, avatar };
     },
     async remove(owner, id) {
       const ids = (await rows.chat(owner, id)).map(r => r.ROWID);
       if (ids.length) await rows.remove(ids);
     },
-    /** "Delete all my chats" empties the learner's rows. The picture and the study notes are not chats, so they are put back. */
+    /** "Delete all my chats" empties the learner's rows. The picture, the study notes and the study plan are not chats, so they are put back. */
     async removeAll(owner) {
-      const avatar = await this.avatar(owner), book = await this.notebook(owner);
+      const avatar = await this.avatar(owner), book = await this.notebook(owner), plan = await this.planner(owner);
       await this.empty(owner);
       if (book) await this.saveNotebook(owner, book);
+      if (plan) await this.savePlanner(owner, plan);
       if (avatar) await this.saveAvatar(owner, avatar);
     },
     async empty(owner) {

@@ -4,9 +4,9 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import SideIcon from "./SideIcon.vue";
 import { t } from "../i18n.js";
-const props = defineProps({ tabs: { type: Array, required: true }, now: { type: String, required: true } });
+const props = defineProps({ tabs: { type: Array, required: true }, now: { type: String, required: true }, counts: { type: Object, default: () => ({}) } });
 const emit = defineEmits(["go"]);
-const ICONS = { chat: "chat", history: "history", projects: "project", notes: "note", settings: "settings" };
+const ICONS = { chat: "chat", history: "history", projects: "project", notes: "note", planner: "planner", settings: "settings" };
 const row = ref(null), shift = ref(0), dragging = ref(false);
 const side = matchMedia("(min-width: 861px)"), upright = ref(side.matches);      // the same width as in main.css
 const at = computed(() => props.tabs.indexOf(props.now));
@@ -60,7 +60,7 @@ onBeforeUnmount(() => { side.removeEventListener("change", turned); window.visua
   <nav v-show="!typing" class="tabbar" :aria-label="t('tabs')">
     <div ref="row" :class="['tabrow', { dragging }]" :style="{ '--n': tabs.length }" @pointerdown="down" @pointermove="drag" @pointerup="up" @pointercancel="stop">
       <span v-if="at >= 0" :key="String(upright)" class="leaf" :style="{ transform: `translate${upright ? 'Y' : 'X'}(calc(${at * 100}% + ${shift}px))` }" aria-hidden="true" />
-      <button v-for="(k, i) in tabs" :key="k" type="button" :data-tab="k" :class="{ on: i === aim }" :aria-current="k === now ? 'page' : null" @click="tap(k)"><SideIcon :n="ICONS[k]" /><span>{{ t("tab_" + k) }}</span></button>
+      <button v-for="(k, i) in tabs" :key="k" type="button" :data-tab="k" :class="{ on: i === aim }" :aria-current="k === now ? 'page' : null" @click="tap(k)"><SideIcon :n="ICONS[k]" /><span>{{ t("tab_" + k) }}</span><i v-if="counts[k]" class="count"><span class="gone">{{ t("planToday", { n: counts[k] }) }}</span><span aria-hidden="true">{{ counts[k] > 9 ? "9+" : counts[k] }}</span></i></button>
     </div>
     <slot />
   </nav>

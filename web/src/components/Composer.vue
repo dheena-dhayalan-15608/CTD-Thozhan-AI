@@ -113,6 +113,7 @@ const commands = computed(() => {
   if (voice.value) put("voice", own("voiceType"), ["ic", "mic"], speak, { find: t("voiceType") });
   if (can) put("project", own("toProject"), ["side", "project"], () => { if (needsAccount()) return; toggle(); choosing.value = true; }, { find: t("toProject") });
   if (can?.notes) put("notes", own("slashNotes"), ["side", "note"], () => openPage("notes"), { find: t("notes") });
+  if (can?.planner) put("schedule", own("slashPlanner"), ["side", "planner"], () => openPage("planner"), { find: t("tab_planner") + " " + t("exams") });
   if (can?.memory) put("memory", own("memoryHint"), ["side", "memory"], () => openPage("memory"), { find: t("memory") });
   for (const s of can?.skills ? skills.value : []) put(slug(s), member.value ? say(s, "name") + ". " + say(s, "about") : t("needAccount"), ["choice", iconOf(s), say(s, "name")], () => { if (!needsAccount()) { chats.skill = s.id; area.value?.focus(); } }, { keeps: true, find: s.name + " " + (s.nameTa || "") });
   if (can?.skills) put("skills", own("skillsManage"), ["side", "skill"], () => openPage("skills"), { find: t("skills") });
@@ -186,7 +187,9 @@ function move(e) {
 const away = e => { if (open.value && !e.target.closest(".plus")) open.value = false; };
 onMounted(() => { document.addEventListener("pointerdown", away); fit(); });
 onBeforeUnmount(() => document.removeEventListener("pointerdown", away));
-defineExpose({ focus: () => { if (!touch.matches) area.value?.focus({ preventScroll: true }); } });
+/** Puts text in the box, before anything already written there, for the learner to send. */
+function write(words) { text.value = words + (text.value.trim() ? "\n" + text.value : ""); nextTick(() => { fit(); if (!touch.matches) { area.value?.focus({ preventScroll: true }); area.value?.setSelectionRange(words.length, words.length); } }); }
+defineExpose({ write, focus: () => { if (!touch.matches) area.value?.focus({ preventScroll: true }); } });
 </script>
 <template>
   <form ref="root" class="composer" @submit.prevent="send" @dragover="e => { if (carries(e)) { e.preventDefault(); dragging = true; } }" @dragleave.self="dragging = false" @drop="drop">

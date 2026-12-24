@@ -12,7 +12,7 @@ const chats = useChats(), busy = ref(false);
 async function leave() { busy.value = true; await chats.leave(); forgetAvatar(); try { await signOut(); } catch { busy.value = false; } }
 </script>
 <template>
-  <p role="status">{{ chats.sync === "bad" ? t("syncBad") : chats.sync === "busy" || chats.waiting ? t("syncBusy") : t("syncOk") }}<span v-if="kept" class="quiet kept">{{ t("kept", { c: kept.chats, p: kept.projects, b: kept.notebook || 0, n: kept.notes, a: t(kept.avatar ? "av_" + kept.avatar : "av_letter") }) }}</span></p>
+  <p role="status">{{ chats.sync === "bad" ? t("syncBad") : chats.sync === "busy" || chats.waiting ? t("syncBusy") : t("syncOk") }}<span v-if="kept" class="quiet kept">{{ t("kept", { c: kept.chats, p: kept.projects, b: kept.notebook || 0, s: kept.plans || 0, n: kept.notes, a: t(kept.avatar ? "av_" + kept.avatar : "av_letter") }) }}</span></p>
   <div class="stack">
     <button v-if="chats.guestChats" type="button" class="btn" @click="chats.importGuest()">{{ t("importChats", { n: chats.guestChats }) }}</button>
     <button type="button" class="btn quiet" :disabled="busy" @click="leave">{{ t("signOut") }}</button>
