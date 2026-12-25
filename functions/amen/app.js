@@ -3,7 +3,7 @@
    comes in through `services`, so the same app runs on Catalyst, on a laptop and in tests. */
 const express = require("express");
 const { systemPrompt, isTanglish } = require("./lib/persona");
-const { chatRequest, chatId, savedChat, savedProjects, savedMemory, savedSkills, savedName, savedAvatar, savedNotebook, savedPlanner, savedProgress, savedFeed, spoken, report, fit, Refusal, ROOM, FREE_ROOM } = require("./lib/validate");
+const { chatRequest, chatId, savedChat, savedProjects, savedMemory, savedSkills, savedName, savedAvatar, savedNotebook, savedPlanner, savedProgress, savedFeed, spoken, report, fit, plainLine, Refusal, ROOM, FREE_ROOM } = require("./lib/validate");
 const { createSkills } = require("./lib/skills");
 const { createSearch } = require("./lib/lessons");
 const { createLimits } = require("./lib/limits");
@@ -17,6 +17,7 @@ const { createGuard, urgentHelp, withoutPrivate } = require("./lib/guard");
 const { createChats } = require("./lib/chats");
 const { createActivity, device } = require("./lib/activity");
 const { createLibrary, savedCustom, skillIn } = require("./lib/custom");
+const { createSpaces, KEY } = require("./lib/spaces");
 const { createMcp, choose } = require("./lib/mcp");
 
 /* Catalyst stops an Advanced I/O function at 30 seconds. Amen stops writing at 24, which leaves time to check the
@@ -48,7 +49,7 @@ function createApp({ env, services, lessons, fetchImpl, mcpSend, log = console, 
      about 80 answers for everyone, so each learner's share is smaller and less of a long chat is sent. */
   const free = !claude && !own && onGroq(env);
   const usual = claude ? { AMEN_TOTAL_DAILY: "200" } : free ? { AMEN_GUEST_DAILY: "5", AMEN_MEMBER_DAILY: "10", AMEN_TOTAL_DAILY: "80" } : {};
-  const room = free ? FREE_ROOM : ROOM, skills = createSkills({ log }), library = createLibrary({ log }), mcp = createMcp({ send: mcpSend, log });
+  const room = free ? FREE_ROOM : ROOM, skills = createSkills({ log }), library = createLibrary({ log }), mcp = createMcp({ send: mcpSend, log }), spaces = createSpaces();
   const owners = new Set(String(env.AMEN_OWNER || OWNER).split(",").map(s => s.trim().toLowerCase()).filter(Boolean));
   const isOwner = async s => owners.has(String(await s.email()).trim().toLowerCase());
   const limits = createLimits({ ...env, ...Object.fromEntries(Object.entries(usual).filter(([k]) => !env[k])) }, { log });
@@ -80,7 +81,7 @@ function createApp({ env, services, lessons, fetchImpl, mcpSend, log = console, 
 
   app.get("/health", route(async (req, res, s) => res.json({ ok: true, name: "Amen", ready: provider.ready, base: provider.base, host: provider.host, maker: provider.maker, web: web.ready, limits: { guest: limits.guest, member: limits.member },
     /* the page shows only what is listed here, so an older copy of either side still works with the other */
-    can: { memory: true, notes: true, planner: true, progress: true, activity: true, custom: true, extensions: calendars, profile: true, avatars: true, close: true, files: room.file, ...(voice.ready ? { voice: voice.about } : {}), skills: (await skills.list(s.rows)).filter(k => k.on).map(({ guide, on, ...k }) => k) } })));
+    can: { memory: true, notes: true, planner: true, progress: true, activity: true, custom: true, spaces: true, extensions: calendars, profile: true, avatars: true, close: true, files: room.file, ...(voice.ready ? { voice: voice.about } : {}), skills: (await skills.list(s.rows)).filter(k => k.on).map(({ guide, on, ...k }) => k) } })));
 
   app.post("/chat", route(async (req, res, s) => {
     const started = Date.now();
@@ -198,6 +199,7 @@ function createApp({ env, services, lessons, fetchImpl, mcpSend, log = console, 
   app.delete("/account", signedIn(async (req, res, chats, uid) => {
     if (!req.body || req.body.confirm !== "DELETE") throw new Refusal(400, "bad_request", "Confirm that the account should be deleted.");
     await library.forget(services(req).rows, uid);
+    await spaces.forget(services(req).rows, uid);
     await chats.erase(uid);
     feeds.forget(uid);
     try { await services(req).removeUser(); } catch (e) { log.error("The account could not be deleted:", e && e.message); throw new Refusal(502, "account_kept", "The chats are deleted, but the account is still there."); }
@@ -246,6 +248,31 @@ function createApp({ env, services, lessons, fetchImpl, mcpSend, log = console, 
     res.json({ ok: true });
   }));
   app.delete("/library/:id", boss(async (req, res, rows, tell) => { await library.drop(rows, String(req.params.id)); await tell({ k: "review", a: "drop" }); res.json({ ok: true }); }));
+  /* Learn Spaces (lib/spaces.js). Every route asks first whether this learner is in the space. */
+  const inSpace = fn => signedIn(async (req, res, chats, uid, tell) => {
+    const s = services(req), who = async () => ({ name: plainLine(s.name ? await s.name() : "", 80) || "Learner", avatar: await chats.avatar(uid) });
+    const key = () => { if (!KEY.test(req.params.key)) throw new Refusal(404, "not_found", "That is not here."); return req.params.key; };
+    await fn({ rows: s.rows, uid, id: String(req.params.id || ""), item: String(req.params.item || ""), body: req.body, who, key, params: req.params, tell: a => tell({ k: "space", a }), also: (other, a) => createActivity(s.rows, { log }).add(other, { k: "space", a }) }, d => res.json(d || { ok: true }));
+  });
+  app.get("/spaces", inSpace(async (q, send) => send({ spaces: await spaces.list(q.rows, q.uid) })));
+  app.post("/spaces", inSpace(async (q, send) => { const id = await spaces.create(q.rows, q.uid, await q.who(), q.body); await q.tell("new"); send({ id }); }));
+  app.get("/spaces/:id", inSpace(async (q, send) => send(await spaces.view(q.rows, q.uid, q.id, await q.who()))));
+  app.put("/spaces/:id", inSpace(async (q, send) => { await spaces.change(q.rows, q.uid, q.id, q.body); await q.tell(q.body && q.body.code ? "link" : "name"); send(); }));
+  app.delete("/spaces/:id", inSpace(async (q, send) => { await spaces.erase(q.rows, q.uid, q.id); await q.tell("erase"); send(); }));
+  app.get("/spaces/:id/invite/:code", inSpace(async (q, send) => send(await spaces.peek(q.rows, q.uid, q.id, q.params.code))));
+  app.post("/spaces/:id/join", inSpace(async (q, send) => { const state = await spaces.join(q.rows, q.uid, await q.who(), q.id, q.body); if (state === "asked") await q.tell("ask"); send({ state }); }));
+  app.post("/spaces/:id/members/:key", inSpace(async (q, send) => {
+    if (q.body && q.body.role === "owner") { const other = await spaces.hand(q.rows, q.uid, q.id, q.key()); await q.tell("hand"); await q.also(other, "crown"); return send(); }
+    const ok = !!q.body && q.body.ok === true, other = await spaces.settle(q.rows, q.uid, q.id, q.key(), ok);
+    await q.tell(ok ? "yes" : "no"); await q.also(other, ok ? "in" : "notin"); send();
+  }));
+  app.delete("/spaces/:id/members/:key", inSpace(async (q, send) => { const other = await spaces.drop(q.rows, q.uid, q.id, q.key()); await q.tell(other === q.uid ? "leave" : "remove"); if (other !== q.uid) await q.also(other, "out"); send(); }));
+  app.post("/spaces/:id/items", inSpace(async (q, send) => { const item = await spaces.share(q.rows, q.uid, q.id, q.body); await q.tell("share"); send({ item }); }));
+  app.get("/spaces/:id/items/:item", inSpace(async (q, send) => send(await spaces.open(q.rows, q.uid, q.id, q.item))));
+  app.put("/spaces/:id/items/:item", inSpace(async (q, send) => { await spaces.renew(q.rows, q.uid, q.id, q.item, q.body); await q.tell("share"); send(); }));
+  app.delete("/spaces/:id/items/:item", inSpace(async (q, send) => { await spaces.unshare(q.rows, q.uid, q.id, q.item); await q.tell("unshare"); send(); }));
+  app.post("/spaces/:id/items/:item/comments", inSpace(async (q, send) => { const c = await spaces.comment(q.rows, q.uid, q.id, q.item, q.body); await q.tell("comment"); send(c); }));
+  app.delete("/spaces/:id/items/:item/comments/:comment", inSpace(async (q, send) => { await spaces.uncomment(q.rows, q.uid, q.id, q.item, q.params.comment); send(); }));
   app.get("/mine", signedIn(async (req, res, chats, uid) => res.json(await chats.mine(uid))));
 
   /* The study plan for a calendar app. The app has only the address, so the secret in it is the key. */

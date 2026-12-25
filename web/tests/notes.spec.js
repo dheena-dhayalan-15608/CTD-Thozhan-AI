@@ -68,6 +68,7 @@ test("an answer is saved to Notes once, with its long code, and opens from the c
   await expect(page.locator(".notelist li")).toHaveCount(1);
   /* deleting every chat leaves the notes */
   await tab(page, "Settings");
+  await page.locator(".setmenu").getByRole("button", { name: "Account and data" }).click();
   await expect(page.locator(".kept")).toContainText("notes 1, schedule 0, memory notes 0");
   await page.getByRole("button", { name: "Delete all my chats" }).click();
   await page.locator(".modal").getByRole("button", { name: "Delete all my chats" }).click();

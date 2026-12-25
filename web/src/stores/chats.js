@@ -141,6 +141,8 @@ export const useChats = defineStore("chats", () => {
     return id;
   }
   function renameProject(id, name) { const p = projects.value.find(x => x.id === id); if (p && name.trim()) { p.name = name.trim().slice(0, 60); touchProjects(); } }
+  /** Remembers which Learn Space was made from a project. */
+  function setSpace(id, space) { const p = projects.value.find(x => x.id === id); if (p) { p.space = space; touchProjects(); } }
   /** The chats of a deleted project stay, outside any project. */
   function removeProject(id) {
     projects.value = projects.value.filter(p => p.id !== id);
@@ -191,6 +193,12 @@ export const useChats = defineStore("chats", () => {
     finally { if (opening.value === id) opening.value = ""; }
   }
   function startNew(projectId = "") { currentId.value = ""; draftProject.value = projectId; draftMode.value = "answer"; draftSkill.value = ""; web.value = false; server.value = ""; openFailed.value = ""; }
+  /** A chat of the learner's own, made from one that somebody shared. Returns its id. */
+  function adopt(title, messages) {
+    const c = { id: newId(), title: String(title).slice(0, 120), mode: "answer", updated: Date.now(), messages: messages.map(({ role, content, web }) => ({ role, content, at: Date.now(), ...(web?.length ? { web } : {}) })), dirty: !!owner.value };
+    list.value.push(c); save(); pushSoon();
+    return c.id;
+  }
   function rename(id, title) { const c = list.value.find(x => x.id === id); if (c && c.messages && title.trim()) { c.title = title.trim().slice(0, 120); touch(c); } }
   function remove(id) {
     if (live.value?.chatId === id) stop();
@@ -330,5 +338,5 @@ export const useChats = defineStore("chats", () => {
   }
   function resume() { const chat = current.value, m = chat?.messages?.[chat.messages.length - 1]; if (m?.role === "assistant") answer(chat, { resume: m }); }
 
-  return { list, sorted, projects, project, addProject, renameProject, removeProject, moveChat, assign, current, currentId, mode, skill, choose, web, server, live, left, sync, full, opening, openFailed, guestChats, load, open, startNew, rename, remove, removeAll, importGuest, leave, erase, flush, waiting, stop, send, retry, edit, resume };
+  return { list, sorted, projects, project, addProject, setSpace, adopt, renameProject, removeProject, moveChat, assign, current, currentId, mode, skill, choose, web, server, live, left, sync, full, opening, openFailed, guestChats, load, open, startNew, rename, remove, removeAll, importGuest, leave, erase, flush, waiting, stop, send, retry, edit, resume };
 });

@@ -7,9 +7,9 @@ export const AVATARS = ["owl", "elephant", "peacock", "robot", "tiger"];
 import { computed } from "vue";
 import Ic from "./Ic.vue";
 import { account } from "../account.js";
-const props = defineProps({ show: { type: String, default: null } });
+const props = defineProps({ show: { type: String, default: null }, name: { type: String, default: "" } });      // name: of another learner
 const pic = computed(() => (props.show !== null ? props.show : account.user?.avatar || ""));
-const letter = computed(() => (account.user ? (account.user.name || account.user.email || "?").slice(0, 1).toUpperCase() : ""));
+const letter = computed(() => (props.name ? [...props.name][0].toUpperCase() : account.user ? (account.user.name || account.user.email || "?").slice(0, 1).toUpperCase() : ""));
 </script>
 <template>
   <span class="face" aria-hidden="true">

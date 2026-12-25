@@ -10,6 +10,8 @@ import AgeGate from "./components/AgeGate.vue";
 import AccountButton from "./components/AccountButton.vue";
 import TabBar from "./components/TabBar.vue";
 import HistoryPage from "./components/HistoryPage.vue";
+import SpacePage from "./components/SpacePage.vue";
+import JoinDialog from "./components/JoinDialog.vue";
 import ProjectsPage from "./components/ProjectsPage.vue";
 import NotesPage from "./components/NotesPage.vue";
 import PlannerPage from "./components/PlannerPage.vue";
@@ -17,10 +19,7 @@ import ProgressPage from "./components/ProgressPage.vue";
 import ExtensionsPage from "./components/ExtensionsPage.vue";
 import CustomizePage from "./components/CustomizePage.vue";
 import ConnectPage from "./components/ConnectPage.vue";
-import ActivityPage from "./components/ActivityPage.vue";
 import SettingsPage from "./components/SettingsPage.vue";
-import MemoryPanel from "./components/MemoryPanel.vue";
-import SkillsPanel from "./components/SkillsPanel.vue";
 import ReportDialog from "./components/ReportDialog.vue";
 import Ic from "./components/Ic.vue";
 import { useChats } from "./stores/chats.js";
@@ -28,6 +27,7 @@ import { useSettings } from "./stores/settings.js";
 import { usePlanner } from "./stores/planner.js";
 import { useNotebook } from "./stores/notebook.js";
 import { useCustomize } from "./stores/customize.js";
+import { useSpaces } from "./stores/spaces.js";
 import { niceTime } from "./lib/days.js";
 import { account, startAccount, noAccount, signOut } from "./account.js";
 import { request } from "./api.js";
@@ -37,7 +37,7 @@ import { tellVisit } from "./lib/visit.js";
 import { CONTACT_EMAIL } from "./config.js";
 import { t } from "./i18n.js";
 
-const chats = useChats(), settings = useSettings(), planner = usePlanner(), notebook = useNotebook(), customize = useCustomize();
+const chats = useChats(), settings = useSettings(), planner = usePlanner(), notebook = useNotebook(), customize = useCustomize(), spaces = useSpaces();
 const wide = matchMedia("(min-width: 1180px)"), side = matchMedia("(min-width: 861px)"), upright = ref(side.matches);      // as in main.css: a side bar from 861 on
 const turned = () => { upright.value = side.matches; };
 const health = ref(null), problem = ref("");
@@ -46,12 +46,13 @@ const chat = computed(() => chats.current);
 const messages = computed(() => chat.value?.messages || []);
 
 /* Everything but the chat is a page of its own. The bar has History, Projects, Notes, the Scheduler, Progress, Extensions, Customize, HelpDesk (named "connect" in the code and the address) and Settings; Memory, Skills and the Activity log
-   are opened from the + menu, by a shortcut or from Settings, and count there as part of the one they were opened from. Projects, Notes, the Scheduler, Memory and Skills need an account, and
+   are parts of Settings that the + menu and shortcuts open too, and count there as part of the one they were opened from. Projects, Notes, the Scheduler, Memory and Skills need an account, and
    accounts are for 18 and over, so under-18s are not shown them. */
 const PAGES = ["history", "projects", "notes", "planner", "progress", "extensions", "customize", "connect", "memory", "skills", "activity", "settings"], MEMBERS = ["projects", "notes", "planner", "progress", "extensions", "customize", "memory", "skills", "activity"];
 /* guests can write to the team too, but it is a chat with people, so under-18s are not shown it, not even by its address */
 const closed = p => (MEMBERS.includes(p) && !account.user) || (p === "connect" && settings.age !== "adult");
-const view = ref("chat"), from = ref("chat"), memoryDraft = ref("");
+const SET = ["settings", "memory", "skills", "activity"];      // the pages that are shown inside the Settings panel
+const view = ref("chat"), part = ref(""), space = ref(""), from = ref("chat"), memoryDraft = ref("");
 const lacks = p => ["notes", "planner", "progress", "extensions", "activity", "customize"].includes(p) && !!health.value && !health.value.can?.[p === "customize" ? "custom" : p];      // an older Amen has nowhere to keep them
 const tabs = computed(() => ["chat", "history", ...(settings.age === "adult" ? ["projects", "notes", "planner", "progress", "extensions", "customize", "connect"].filter(p => !lacks(p)) : []), "settings"]);
 const page = computed(() => (closed(view.value) || lacks(view.value) ? "chat" : view.value));
@@ -59,23 +60,33 @@ const page = computed(() => (closed(view.value) || lacks(view.value) ? "chat" : 
 const CLOSE = ["chat", "history", "planner", "progress"];
 const bar = computed(() => (upright.value || tabs.value.length <= 5 ? tabs.value : [...tabs.value.filter(k => CLOSE.includes(k)), "more"]));
 const here = computed(() => (tabs.value.includes(page.value) ? page.value : from.value));
-function go(to, draft = "") {
+function go(where, draft = "") {
+  const [to, sub = ""] = where.split("/");
   if (MEMBERS.includes(to) && !account.user) return show({ kind: "account" });
   memoryDraft.value = draft;
   from.value = view.value === "settings" ? "settings" : "chat";
-  view.value = to;
+  view.value = to; part.value = sub; space.value = "";
 }
+/* from the panel itself, so that is where Back leads */
+function within(where) { go(where); from.value = "settings"; }
+function leavePart() { if (page.value !== "settings") go(from.value); else part.value = ""; }
 
 /* the open chat (#chat-<id>) or page (#memory) is in the address, so Back and Reload work */
+function openSpace(id) { go("projects"); space.value = id; }
 function fromAddress() {
+  if (location.hash.startsWith("#join-")) spaces.readInvite();
   const there = PAGES.find(p => location.hash === "#" + p);
+  part.value = /^#settings\/([a-z0-9-]+)$/.exec(location.hash)?.[1] || "";
+  if (part.value) { view.value = "settings"; return; }
+  space.value = (!closed("projects") && /^#space-([a-z0-9]{14})$/.exec(location.hash)?.[1]) || "";
+  if (space.value) { view.value = "projects"; return; }
   if (there && !closed(there)) { view.value = there; return; }
   view.value = "chat";
   const id = /^#chat-([\w-]+)$/.exec(location.hash)?.[1];
   if (id && chats.list.some(c => c.id === id)) { if (id !== chats.currentId || !chat.value?.messages) chats.open(id); } else chats.startNew();
 }
-watch([() => chats.currentId, page], ([id, shown], [before]) => {
-  const want = shown !== "chat" ? "#" + shown : id ? "#chat-" + id : "";
+watch([() => chats.currentId, page, part, space], ([id, shown, sub, room], [before]) => {
+  const want = shown === "projects" && room ? "#space-" + room : shown !== "chat" ? "#" + shown + (shown === "settings" && sub ? "/" + sub : "") : id ? "#chat-" + id : "";
   if (account.ready && location.hash !== want) history.pushState(null, "", want || location.pathname + location.search);
   if (id !== before || shown !== "chat") panel.value = null;
   if (shown === "chat") nextTick(toEnd);
@@ -93,6 +104,7 @@ onMounted(async () => {
   if (settings.age) await begin();
 });
 async function begin() {
+  spaces.readInvite();
   if (settings.age === "adult") await startAccount(); else noAccount();
   loadAvatar();
   chats.load();
@@ -103,6 +115,15 @@ async function begin() {
 watch(() => account.user && health.value?.can?.activity, on => { if (on) tellVisit(); });
 /* what the library has now: a skill in use may have been changed or taken out. The owner hears how many wait */
 watch(() => account.user && settings.age === "adult" && health.value?.can?.custom, on => { if (on) customize.read().then(() => { if (page.value === "chat" && !chats.currentId && chats.mode === "answer" && !chats.skill) startHooks(); }).catch(() => { /* the copy in this browser goes on */ }); });
+/* an invitation to a Learn Space waits until the learner is signed in, and is not for under-18s */
+const notice = ref("");
+watch(() => [spaces.invite, account.ready && settings.age, health.value], ([d, age]) => {
+  if (!d || !age || !health.value) return;
+  if (age !== "adult") { spaces.dropInvite(); notice.value = "spAdults"; }
+  else if (!account.user) { notice.value = "spSignIn"; if (account.available) show({ kind: "account" }); }
+  else if (health.value.can?.spaces) { notice.value = ""; show({ kind: "join" }); }
+});
+watch(() => account.user && settings.age === "adult" && health.value?.can?.spaces, on => { if (on) spaces.load(); });
 /* The other way round is not offered; Settings says how. */
 function toUnder18() { settings.setAge("minor"); location.reload(); }
 const adult = computed(() => settings.age === "adult");
@@ -155,6 +176,14 @@ function show(d) {
   if (d.kind === "account" && account.user) return go("settings");
   failed.value = false; sure.value = false; nameDraft.value = d.title || ""; dialog.value = d;
 }
+async function makeSpace() {
+  const { project, stay } = dialog.value;
+  failed.value = ""; busy.value = true;
+  try { const id = await spaces.create(nameDraft.value.trim()); if (project) chats.setSpace(project, id); dialog.value = null; if (stay) within("settings/space-" + id); else openSpace(id); }
+  catch (e) { failed.value = e?.code === "spaces_full" ? "spTooMany" : "spFailed"; }
+  busy.value = false;
+}
+const busy = ref(false);
 function saveName() {
   const { kind, id, assign } = dialog.value;
   dialog.value = null;
@@ -194,27 +223,25 @@ function onEsc() { if (!dialog.value && panel.value) closePanel(); }
       </header>
       <div v-if="problem" class="banner" role="status">{{ t(problem) }} <button v-if="problem === 'unreachable'" type="button" class="linkbtn" @click="check">{{ t("retry") }}</button></div>
       <div v-if="goodbye" class="banner" role="status">{{ t("accountGone") }} <button type="button" class="linkbtn" @click="goodbye = false">{{ t("close") }}</button></div>
+      <div v-if="notice" class="banner" role="status">{{ t(notice) }} <button v-if="notice === 'spSignIn'" type="button" class="linkbtn" @click="show({ kind: 'account' })">{{ t("signIn") }}</button> <button type="button" class="linkbtn" @click="notice = ''; spaces.dropInvite()">{{ t("close") }}</button></div>
       <div v-if="chats.full" class="banner" role="alert">{{ t("storageFull") }}</div>
 
       <div v-if="planner.due" class="banner due" role="status"><span>{{ t("planDue", { x: planner.due.plan.title, time: niceTime(planner.due.plan.time, settings.lang) }) }}</span><button type="button" class="btn small" @click="study(t(planner.due.plan.kind === 'exam' ? 'planRevise' : 'planTeach', { x: planner.due.plan.title })); planner.putAway(planner.due)">{{ t("planStart") }}</button><button type="button" class="btn quiet small" @click="planner.putAway(planner.due)">{{ t("close") }}</button></div>
 
       <div v-if="hooked" class="banner due" role="status"><span>{{ hooked.text }}</span><button v-if="hooked.start" type="button" class="btn small" @click="study(hooked.start); hooked = null">{{ t("planStart") }}</button><button type="button" class="btn quiet small" @click="hooked = null">{{ t("close") }}</button></div>
 
-      <div v-if="page !== 'chat'" class="page">
-        <button v-if="['memory', 'skills', 'activity'].includes(page)" type="button" class="backbtn" @click="go(from)"><Ic n="back" />{{ t(from === "settings" ? "backToSettings" : "backToChat") }}</button>
-        <h2>{{ t(page) }}</h2>
+      <div v-if="page !== 'chat'" :class="['page', { panelled: SET.includes(page) }]">
+        <h2 v-if="!SET.includes(page)">{{ t(page === "projects" && space ? "space1" : page) }}</h2>
         <HistoryPage v-if="page === 'history'" @open="openChat" @dialog="show" />
-        <ProjectsPage v-else-if="page === 'projects'" @new="newChat" @open="openChat" @dialog="show" />
+        <SpacePage v-else-if="page === 'projects' && space" :id="space" :project="chats.projects.find(p => p.space === space)?.id" @back="space = ''" @open="openChat" @report="d => show({ kind: 'report', ...d })" />
+        <ProjectsPage v-else-if="page === 'projects'" :shared="!!(account.user && can?.spaces)" @space="openSpace" @new="newChat" @open="openChat" @dialog="show" />
         <NotesPage v-else-if="page === 'notes'" :key="memoryDraft" :start="memoryDraft" />
         <PlannerPage v-else-if="page === 'planner'" @start="study" />
         <ProgressPage v-else-if="page === 'progress'" @quiz="quiz" />
         <ExtensionsPage v-else-if="page === 'extensions'" @attach="attach" />
         <CustomizePage v-else-if="page === 'customize'" :site="health?.can?.skills" @page="go" @ask="study" />
         <ConnectPage v-else-if="page === 'connect'" />
-        <MemoryPanel v-else-if="page === 'memory'" :key="memoryDraft" :draft="memoryDraft" />
-        <SkillsPanel v-else-if="page === 'skills'" :listed="health?.can?.skills" @changed="check" />
-        <ActivityPage v-else-if="page === 'activity'" @open="openChat" />
-        <SettingsPage v-else :can="can" @page="go" @removeaccount="show({ kind: 'removeaccount' })" @removeall="dialog = { kind: 'removeall' }" @under18="toUnder18" />
+        <SettingsPage v-else :can="can" :part="page === 'settings' ? part : page" :draft="memoryDraft" :back="page !== 'settings' && from === 'chat' ? 'chat' : ''" @back="leavePart" @open="openChat" @changed="check" @dialog="show" @page="within" @removeaccount="show({ kind: 'removeaccount' })" @removeall="dialog = { kind: 'removeall' }" @under18="toUnder18" />
       </div>
       <!-- kept while another page is open, so that a half-written question is still there afterwards -->
       <div v-show="page === 'chat'" class="talk">
@@ -242,7 +269,7 @@ function onEsc() { if (!dialog.value && panel.value) closePanel(); }
       <p class="sr" role="status">{{ chats.live ? t(messages[messages.length - 1]?.searching ? "searching" : "thinking") : "" }}</p>
     </main>
     <SidePanel v-if="panel" :panel="panel" :message="panel.kind === 'code' ? messages[panel.at] : null" @close="closePanel" />
-    <TabBar v-if="settings.age" :tabs="bar" :rest="tabs.filter(k => !bar.includes(k))" :here="here" :now="bar.includes(here) ? here : 'more'" :counts="{ planner: account.user ? planner.left : 0, connect: desk.unread, customize: account.user ? customize.queued : 0, more: desk.unread + (account.user ? customize.queued : 0) }" @go="go"><AccountButton v-if="adult && upright" @click="show({ kind: 'account' })" /></TabBar>
+    <TabBar v-if="settings.age" :tabs="bar" :rest="tabs.filter(k => !bar.includes(k))" :here="here" :now="bar.includes(here) ? here : 'more'" :counts="{ planner: account.user ? planner.left : 0, projects: spaces.waiting, connect: desk.unread, customize: account.user ? customize.queued : 0, more: desk.unread + spaces.waiting + (account.user ? customize.queued : 0) }" @go="go"><AccountButton v-if="adult && upright" @click="show({ kind: 'account' })" /></TabBar>
 
     <AgeGate v-if="!settings.age" @done="begin" />
     <ReportDialog v-if="dialog?.kind === 'report'" :question="dialog.question" :answer="dialog.answer" @close="dialog = null" />
@@ -250,6 +277,11 @@ function onEsc() { if (!dialog.value && panel.value) closePanel(); }
     <Modal v-else-if="dialog?.kind === 'project'" :title="t('newProject')" @close="dialog = null">
       <p>{{ t("projectWhat") }}</p>
       <form class="stack" @submit.prevent="saveName"><label>{{ t("projectName") }}<input v-model="nameDraft" maxlength="60" :placeholder="t('projectExample')" autofocus></label><button class="btn" :disabled="!nameDraft.trim()">{{ t("create") }}</button></form>
+    </Modal>
+    <JoinDialog v-else-if="dialog?.kind === 'join' && spaces.invite" @close="dialog = null" @go="id => { dialog = null; openSpace(id); }" />
+    <Modal v-else-if="dialog?.kind === 'space'" :title="t('spNew')" @close="dialog = null">
+      <p>{{ t(dialog.project ? "spFromProject" : "spacesWhat") }}</p>
+      <form class="stack" @submit.prevent="makeSpace"><label>{{ t("spName") }}<input v-model="nameDraft" maxlength="60" autofocus></label><p class="quiet">{{ t("spSee") }}</p><p v-if="failed" class="bad" role="alert">{{ t(failed) }}</p><button class="btn" :disabled="busy || !nameDraft.trim()">{{ t("create") }}</button></form>
     </Modal>
     <Modal v-else-if="dialog?.kind === 'move'" :title="t('moveTo')" @close="dialog = null">
       <div class="movelist"><button v-for="p in [...chats.projects, { id: '', name: t('noProject') }]" :key="p.id" type="button" :aria-pressed="(chats.list.find(c => c.id === dialog.id)?.project || '') === p.id" @click="chats.moveChat(dialog.id, p.id); dialog = null"><span>{{ p.name }}</span><Ic v-if="(chats.list.find(c => c.id === dialog.id)?.project || '') === p.id" n="check" /></button></div>

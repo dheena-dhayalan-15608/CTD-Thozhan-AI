@@ -17,6 +17,7 @@ function services(req) {
   return {
     /* Guests may chat, so not being signed in is normal here and is not an error. */
     async user() { return safe((await current())?.user_id); },
+    async name() { const u = await current(); return [u?.first_name, u?.last_name].filter(Boolean).join(" "); },
     async email() { return String((await current())?.email_id || ""); },
     async rename(names) { await rename(db().userManagement(), await current(), names); },
     /** Takes the learner out of this site's own list of users. Their rows are removed before this. */
@@ -44,7 +45,17 @@ function services(req) {
       chat: (owner, id) => query(`SELECT ROWID, rev, part, parts, body FROM ${TABLE} WHERE owner = '${safe(owner)}' AND chat_id = '${safe(id)}' LIMIT 0, 300`),
       /* several of the learner's own lists in one query, each with its older copies; ids are written in chats.js */
       several: (owner, ids) => query(`SELECT ROWID, chat_id, rev, part, parts, body FROM ${TABLE} WHERE owner = '${safe(owner)}' AND chat_id IN (${ids.map(id => `'${safe(id)}'`).join(", ")}) LIMIT 0, 300`),
-      log: owner => query(`SELECT ROWID, rev, body FROM ${TABLE} WHERE owner = '${safe(owner)}' ORDER BY rev DESC LIMIT 0, 300`),
+      log: owner => query(`SELECT ROWID, chat_id, title, rev, body FROM ${TABLE} WHERE owner = '${safe(owner)}' ORDER BY rev DESC LIMIT 0, 300`),
+      /* rows of several owners by their title, for Learn Spaces. Asked for one by one when the query with IN fails */
+      async titled(owners, titles) {
+        const list = v => v.map(x => `'${safe(x)}'`).join(", "), ask = (o, t) => query(`SELECT ROWID, owner, chat_id, title, body FROM ${TABLE} WHERE owner IN (${list(o)}) AND title IN (${list(t)}) LIMIT 0, 300`);
+        try { return await ask(owners, titles); } catch (e) {
+          console.error("Reading by title failed:", e && e.message);
+          const all = [];
+          for (const o of owners) for (const t of titles) all.push(...await query(`SELECT ROWID, owner, chat_id, title, body FROM ${TABLE} WHERE owner = '${safe(o)}' AND title = '${safe(t)}' LIMIT 0, 300`));
+          return all;
+        }
+      },
       page: owner => query(`SELECT ROWID FROM ${TABLE} WHERE owner = '${safe(owner)}' LIMIT 0, 100`),
       insert: rows => table().insertRows(rows),
       remove: ids => table().deleteRows(ids)

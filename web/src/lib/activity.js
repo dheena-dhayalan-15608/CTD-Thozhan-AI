@@ -7,9 +7,9 @@ const KINDS = {
   in: ["account", "in"], out: ["account", "out"], name: ["account", "user"], picture: ["account", "user"],
   chat: ["chats", "chat"], voice: ["chats", "mic"], projects: ["chats", "project"],
   notes: ["study", "note"], planner: ["study", "planner"], topics: ["study", "progress"], calendar: ["study", "extensions"],
-  memory: ["amen", "memory"], custom: ["amen", "customize"], server: ["chats", "extensions"], share: ["amen", "customize"], review: ["amen", "customize"]
+  memory: ["amen", "memory"], custom: ["amen", "customize"], server: ["chats", "extensions"], space: ["spaces", "space"], share: ["amen", "customize"], review: ["amen", "customize"]
 };
-export const GROUPS = ["all", "chats", "study", "amen", "account"];
+export const GROUPS = ["all", "chats", "study", "spaces", "amen", "account"];
 const COUNTS = [["add", "actAdd"], ["chg", "actChg"], ["del", "actDel"], ["done", "progTimes"], ["moved", "actMoved"], ["q", "actAsked"], ["files", "actFiles"]];
 
 /** { group, icon, title, details: [text], chat: the chat's id } or null */
@@ -20,7 +20,7 @@ export function inWords(e) {
   if (e.k === "memory" && "on" in e) details.push(t(e.on ? "actOn" : "actOff"));
   if (e.skills) details.push(t("actSkills"));
   if (typeof e.on === "string" && e.on) details.push(e.on);
-  const more = { chat: "_" + e.a, calendar: e.on ? "_on" : "_off", share: "_" + e.a, review: "_" + e.a }[e.k] || "";
+  const more = { chat: "_" + e.a, calendar: e.on ? "_on" : "_off", share: "_" + e.a, review: "_" + e.a, space: "_" + e.a }[e.k] || "";
   return { group: kind[0], icon: kind[1], title: t("act_" + e.k + more), details, chat: e.k === "chat" ? e.id || "" : "" };
 }
 

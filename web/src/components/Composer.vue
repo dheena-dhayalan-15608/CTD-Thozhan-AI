@@ -88,7 +88,7 @@ function hint(e) {
 function pickSkill(id) { if (needsAccount()) return; chats.skill = chats.skill === id ? "" : id; open.value = false; area.value?.focus(); }
 
 /* voice typing: the words go where the cursor was, for the learner to read and change before sending */
-const voice = computed(() => !!props.can?.voice && canRecord()), speaking = ref(false), heard = ref(false), micBtn = ref(null);
+const voice = computed(() => !!props.can?.voice && settings.voiceOn && canRecord()), speaking = ref(false), heard = ref(false), micBtn = ref(null);
 let cursor = [0, 0];
 function speak() {
   if (needsAccount()) return;

@@ -168,6 +168,7 @@ test("an adult's notes follow the account, and stay when all chats are deleted",
   await ask(page, "hello");
   await page.locator(".who").click();
   const again = page.waitForResponse(r => r.url().endsWith("/memory") && r.request().method() === "PUT");
+  await page.locator(".setmenu").getByRole("button", { name: "Account and data" }).click();
   await page.getByRole("button", { name: "Delete all my chats" }).click();
   await page.locator(".pair").getByRole("button", { name: "Delete all my chats" }).click();
   expect((await again).ok()).toBe(true);
@@ -350,13 +351,11 @@ for (const owner of [true, false]) test("Settings opens Memory and Skills, " + (
   await signedIn(page, owner ? "owner" : "plain");
   await page.goto("/");
   await tab(page, "Settings");
-  await page.locator(".into").filter({ hasText: "Memory" }).click();
+  await page.locator(".setmenu").getByRole("button", { name: "Memory" }).click();
   await expect(page.getByLabel("Add a note")).toBeVisible();
   await expect(current(page)).toHaveText("Settings");
-  await page.getByRole("button", { name: "Back to Settings" }).click();
-  const row = page.locator(".into").filter({ hasText: "Skills" });
-  await expect(row).toContainText(owner ? "for everyone" : "Choose which skills");
-  await row.click();
+  await page.locator(".setmenu").getByRole("button", { name: "Skills" }).click();
+  await expect(page.locator(".setpart header")).toContainText(owner ? "for everyone" : "Choose which skills");
   await expect(page.locator(".skillset li")).toHaveCount(6);
   await expect(page.getByRole("button", { name: "Add a skill" })).toHaveCount(owner ? 1 : 0);
 });
@@ -381,6 +380,7 @@ test("a learner chooses one of five pictures; it is in the account and on every 
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.locator(".page")).toContainText("Your profile was changed");
   await expect(page.locator(".who [data-avatar=peacock]")).toBeVisible();
+  await page.locator(".setmenu").getByRole("button", { name: "Account and data" }).click();
   await expect(page.locator(".kept")).toContainText("picture: Peacock");
   await tab(page, "Chat");
   await ask(page, "hello");
@@ -406,6 +406,7 @@ test("a chat is sent to the account after a pause, not at every answer, and at o
   await expect.poll(() => puts).toEqual([6]);
   await page.evaluate(() => { delete document.hidden; });
   await tab(page, "Settings");
+  await page.locator(".setmenu").getByRole("button", { name: "Account and data" }).click();
   await expect(page.locator(".kept")).toContainText("chats 1,");
   await expect(page.locator(".page")).toContainText("Your chats are saved to your account");
   expect(puts).toEqual([6]);
@@ -416,6 +417,7 @@ test("a learner deletes their own account from Settings", async ({ page }) => {
   await page.goto("/");
   await ask(page, "hello");
   await tab(page, "Settings");
+  await page.locator(".setmenu").getByRole("button", { name: "Account and data" }).click();
   await expect(page.locator(".kept")).toContainText("chats 1,");
   const open = page.locator(".page").getByRole("button", { name: "Delete my account" }), sure = page.locator(".modal").getByRole("button", { name: "Delete my account" });
   await open.click();
@@ -604,12 +606,13 @@ test("the pages on a phone: projects, history, notes and settings", async ({ pag
   await page.locator(".projectcard").getByRole("button", { name: "what is light" }).click();
   await expect(page.locator(".mine")).toContainText("what is light");
   await page.locator(".who").click();
-  await expect(page.locator(".page")).toContainText("Signed in as Ravi");
+  await expect(page.locator(".setwho")).toContainText("Ravi");
+  await page.locator(".setmenu").getByRole("button", { name: "Look and language" }).click();
   const dark = page.getByRole("switch", { name: "Dark theme" }), was = await dark.getAttribute("aria-checked");
   await dark.click();
   await expect(dark).not.toHaveAttribute("aria-checked", was);
   await page.reload();
-  await expect(page.locator(".page h2")).toHaveText("Settings");
+  await expect(page.locator(".page h2")).toHaveText("Look and language");
 });
 
 test("a guest: one sign-in, at the foot of the side bar, or at the top left of a phone; Projects opens it, History and Settings do not", async ({ page }) => {
@@ -632,6 +635,7 @@ test("a guest: one sign-in, at the foot of the side bar, or at the top left of a
   await page.keyboard.press("Escape");
   await expect(current(page)).toHaveText("Chat");
   for (const name of ["History", "Settings"]) { await tab(page, name); await expect(current(page)).toHaveText(name); await expect(page.locator(".modal")).toHaveCount(0); }
+  await page.locator(".setmenu").getByRole("button", { name: "Account and data" }).click();
   await expect(page.locator(".page")).toContainText("only in this browser");
   await tab(page, "Chat");
   await page.locator(".who").click();

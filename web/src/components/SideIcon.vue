@@ -9,6 +9,8 @@
    customize - three palm-leaf tiles, and the spark in the place of the fourth;
    hook - an arrow that turns from one leaf to the next;
    connect - a headset with palm-leaf ear cups, and the spark between them;
+   space - two learners' leaves around one spark;
+   account - a box of one's own things, with the spark coming out of it; safety - a palm leaf as a shield;
    activity - three moments on a line, the newest one the spark;
    history - a clock drawn in the two curves of the mark; settings - two sliders with palm-leaf knobs;
    kolam - the drawings on the page. */
@@ -58,6 +60,18 @@ defineProps({ n: { type: String, required: true } });
     <template v-else-if="n === 'connect'">
       <path d="M4.500 13v-1.500a7.500 7.500 0 0 1 15 0V13M3.500 19v-3.500a3 3 0 0 1 3-3h1V16a3 3 0 0 1-3 3zM20.500 19v-3.500a3 3 0 0 0-3-3h-1V16a3 3 0 0 0 3 3z" /><path class="b" d="M19.500 19.200c-.6 1.500-2.300 2.300-5.500 2.300h-2" />
       <path class="c" d="M12 9.300c.4 2.500 1.200 3.300 3.700 3.700-2.500.4-3.300 1.200-3.700 3.700-.4-2.500-1.200-3.300-3.700-3.700 2.500-.4 3.300-1.200 3.700-3.700z" transform="translate(12 12.500) scale(.72) translate(-12 -13)" />
+    </template>
+    <template v-else-if="n === 'space'">
+      <path d="M8 11.500a3.300 3.300 0 1 0 0-6.600 3.300 3.300 0 0 0 0 6.600zM2.500 20.500V18a4 4 0 0 1 4-4h3.500a4 4 0 0 1 4 4v2.500" /><path class="b" d="M16.500 13a2.700 2.700 0 1 0-.8-5.300M17.500 15.500a4 4 0 0 1 4 4v1" />
+      <path class="c" d="M14.500 1.300c.35 2.100 1 2.800 3.100 3.100-2.100.35-2.800 1-3.100 3.100-.35-2.100-1-2.800-3.100-3.100 2.100-.35 2.800-1 3.100-3.100z" />
+    </template>
+    <template v-else-if="n === 'account'">
+      <path d="M3.500 13.500h17v4a3 3 0 0 1-3 3h-11a3 3 0 0 1-3-3z" /><path class="b" d="M3.500 13.500l2.800-4h1.700M20.500 13.500l-2.800-4H16M9.500 16.800h5" />
+      <path class="c" d="M12 2.300c.5 3.100 1.500 4.200 4.700 4.700-3.200.5-4.200 1.600-4.700 4.700-.5-3.100-1.500-4.200-4.700-4.700 3.200-.5 4.200-1.600 4.700-4.700z" />
+    </template>
+    <template v-else-if="n === 'safety'">
+      <path d="M12 21C6.800 18.700 4 15.200 4 10.500V7.200C7.300 7 9.800 5.700 12 3" /><path class="b" d="M12 3c2.200 2.700 4.700 4 8 4.200v3.300c0 4.700-2.800 8.200-8 10.500" />
+      <path class="c" d="M12 8c.4 2.900 1.300 3.800 4.200 4.200-2.900.4-3.800 1.300-4.200 4.200-.4-2.900-1.300-3.800-4.200-4.200 2.900-.4 3.800-1.300 4.200-4.200z" />
     </template>
     <template v-else-if="n === 'activity'">
       <path d="M6 10.500v2.500M6 17v4M12 6.500h5.500a3 3 0 0 0 3-3H15a3 3 0 0 0-3 3zM12 16.500h5.500a3 3 0 0 0 3-3H15a3 3 0 0 0-3 3z" /><path class="b" d="M12 20.500h6" /><circle cx="6" cy="15" r="2" />

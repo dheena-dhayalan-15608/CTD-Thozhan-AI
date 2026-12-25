@@ -82,7 +82,8 @@ test("the language spoken can be changed while speaking and is remembered, apart
   await expect(box(page)).toHaveValue("RAM என்றால் என்ன?");
   await page.reload();
   await page.locator(".tabrow").getByRole("button", { name: "Settings" }).click();
-  const row = page.locator(".choose");
+  await page.locator(".setmenu").getByRole("button", { name: "Look and language" }).click();
+  const row = page.locator(".choose").filter({ hasText: "Voice typing" });
   await expect(row.getByRole("radio", { name: "தமிழ்" })).toHaveAttribute("aria-checked", "true");
   await row.getByRole("radio", { name: "English" }).click();
   expect(await page.evaluate(() => localStorage.getItem("thozhan-voice-lang"))).toBe("en");

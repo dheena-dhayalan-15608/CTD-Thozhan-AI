@@ -38,9 +38,12 @@ export const useSettings = defineStore("settings", () => {
   const spoken = ref(read("thozhan-voice-lang")), voiceLang = computed(() => (["en", "ta"].includes(spoken.value) ? spoken.value : lang.value));
   function setVoiceLang(l) { spoken.value = l; write("thozhan-voice-lang", l); }
 
+  const voiceOn = ref(read("thozhan-voice") !== "off");
+  function setVoiceOn(on) { voiceOn.value = on; write("thozhan-voice", on ? "on" : "off"); }
+
   /* "minor", "adult" or "" when not asked yet. Only this answer is kept, and only in this browser. */
   const age = ref(["minor", "adult"].includes(read("thozhan-age")) ? read("thozhan-age") : "");
   function setAge(a) { age.value = a; write("thozhan-age", a); }
 
-  return { voiceLang, setVoiceLang, age, setAge, doodles, toggleDoodles, theme, toggleTheme, lang, chooseLang };
+  return { voiceOn, setVoiceOn, voiceLang, setVoiceLang, age, setAge, doodles, toggleDoodles, theme, toggleTheme, lang, chooseLang };
 });

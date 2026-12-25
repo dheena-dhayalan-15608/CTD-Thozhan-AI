@@ -196,6 +196,7 @@ test("a signed-in learner finds the chat on another device, and signing out clea
   await ask(a, "another one");
   await idle(a);
   await a.locator(".who").click();
+  await a.locator(".setmenu").getByRole("button", { name: "Account and data" }).click();
   await a.getByRole("button", { name: "Sign out" }).click();
   await expect.poll(() => a.evaluate(() => window.__signedOut)).toBe(true);
   expect(await a.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith("thozhan-chats")))).toEqual([]);

@@ -27,7 +27,7 @@ async function start({ env = {}, timeLimit, counter = memoryCounter(), delay = 0
   const model1 = askModel && ((key, prompt) => (/^You check messages/.test(prompt) ? Promise.resolve({ status: "success", result: [{ content: "OK" }] }) : askModel(key, prompt)));
   const app = createApp({
     env: { AMEN_BASE_URL: model.url, AMEN_API_KEY: "k", AMEN_MODEL: "one", AMEN_FALLBACK_MODEL: "two", ...(claude ? { AMEN_CLAUDE_API_KEY: "ck", AMEN_CLAUDE_URL: model.url } : {}), ...(search ? { EXA_API_KEY: "exa", EXA_URL: model.url + "/search" } : {}), ...env }, lessons, log: quiet, timeLimit, mcpSend: model.mcpSend,
-    services: req => ({ user: async () => (/^dev-(\w+)$/.exec(req.headers.authorization || "") || [])[1] || "", email: async () => { const n = (/^dev-(\w+)$/.exec(req.headers.authorization || "") || [])[1]; return n ? n + "@Example.com" : ""; }, rename: async n => { renamed.push(n); }, removeUser: async () => { if (env.STUCK) throw new Error("no"); removed.push((/^dev-(\w+)$/.exec(req.headers.authorization || "") || [])[1]); }, counter, rows, reports: { insert: async r => { reports.push(...r); } }, askModel: model1 })
+    services: req => ({ user: async () => (/^dev-(\w+)$/.exec(req.headers.authorization || "") || [])[1] || "", name: async () => { const n = (/^dev-(\w+)$/.exec(req.headers.authorization || "") || [])[1] || ""; return n && n[0].toUpperCase() + n.slice(1) + " K"; }, email: async () => { const n = (/^dev-(\w+)$/.exec(req.headers.authorization || "") || [])[1]; return n ? n + "@Example.com" : ""; }, rename: async n => { renamed.push(n); }, removeUser: async () => { if (env.STUCK) throw new Error("no"); removed.push((/^dev-(\w+)$/.exec(req.headers.authorization || "") || [])[1]); }, counter, rows, reports: { insert: async r => { reports.push(...r); } }, askModel: model1 })
   });
   const server = http.createServer(app);
   await new Promise(r => server.listen(0, "127.0.0.1", r));
@@ -1172,3 +1172,132 @@ test("the connection to a server refuses private addresses whatever the name say
   try { assert.equal(await createMcp({ log: { error: (...a) => errors.push(a.join(" ")) } }).call("https://sneaky.dev/mcp", "x", {}), null); } finally { dns.lookup = real; }
   assert.match(errors[0], /not public/);
 });
+
+/* ---------- Learn Spaces ---------- */
+const sp = s => async (method, path, user, body) => { const r = await s.call(method, "/spaces" + path, body && { age: "adult", ...body }, user), d = await r.json(); return { status: r.status, ...d }; };
+async function withRavi(s) {
+  const go = sp(s), { id } = await go("POST", "", "asha", { name: "Class 12 <b>" }), { code } = await go("GET", "/" + id, "asha");
+  await go("POST", `/${id}/join`, "ravi", { code, say: "Asha's classmate" });
+  const [w] = (await go("GET", "/" + id, "asha")).waiting;
+  await go("POST", `/${id}/members/${w.key}`, "asha", { ok: true });
+  return { go, id, code, ravi: w.key, asha: (await go("GET", "/" + id, "asha")).me };
+}
+
+test("a space is joined by a link and the owner's yes, and members never see an email or an account", using({}, async s => {
+  const go = sp(s);
+  assert.equal((await go("GET", "", "")).status, 401);
+  assert.equal((await s.call("POST", "/spaces", { name: "x" }, "asha")).status, 403);
+  assert.equal((await go("POST", "", "asha", { name: " " })).status, 400);
+  const { id } = await go("POST", "", "asha", { name: "Class 12" }), first = await go("GET", "/" + id, "asha");
+  assert.deepEqual([first.name, first.owner, first.members.length, first.members[0].name], ["Class 12", true, 1, "Asha K"]);
+  assert.match(first.code, /^[a-z0-9]{12}$/);
+  /* without the link, a stranger learns nothing, not even that the space is there */
+  for (const [m, p, b] of [["GET", ""], ["PUT", "", { name: "x" }], ["DELETE", ""], ["GET", "/invite/aaaaaaaaaaaa"], ["POST", "/join", { code: "aaaaaaaaaaaa" }], ["POST", "/items", { kind: "note", title: "x", text: "y" }], ["GET", "/items/it-aaaaaaaaaa"]]) assert.equal((await go(m, "/" + id + p, "ravi", b)).status, 404, m + p);
+  assert.equal((await go("GET", "/nothere1234567", "ravi")).status, 404);
+  const peek = await go("GET", `/${id}/invite/${first.code}`, "ravi");
+  assert.deepEqual([peek.name, peek.owner, peek.members, peek.state], ["Class 12", "Asha K", 1, ""]);
+  assert.equal((await go("POST", `/${id}/join`, "ravi", { code: first.code, say: "Hi <i>" })).state, "asked");
+  assert.equal((await go("POST", `/${id}/join`, "ravi", { code: first.code })).state, "asked");
+  /* asking is not being in */
+  assert.equal((await go("GET", "/" + id, "ravi")).status, 404);
+  assert.deepEqual((await go("GET", "", "ravi")).spaces, [{ id, name: "Class 12", state: "asked" }]);
+  assert.deepEqual((await go("GET", "", "asha")).spaces, [{ id, name: "Class 12", state: "owner", waiting: 1 }]);
+  const [w] = (await go("GET", "/" + id, "asha")).waiting;
+  assert.deepEqual([w.name, w.say], ["Ravi K", "Hi i"]);
+  assert.equal((await go("POST", `/${id}/members/${w.key}`, "ravi", { ok: true })).status, 404);
+  assert.equal((await go("POST", `/${id}/members/${w.key}`, "asha", { ok: true })).status, 200);
+  const seen = await go("GET", "/" + id, "ravi");
+  assert.deepEqual([seen.members.map(m => m.name), seen.code, seen.waiting], [["Asha K", "Ravi K"], undefined, undefined]);
+  assert.doesNotMatch(JSON.stringify([seen, peek, w]), /example\.com|"uid"|"asha"|"ravi"/i);
+  /* a member who is not the owner cannot change the space or its members */
+  for (const [m, p, b] of [["PUT", "", { name: "x" }], ["DELETE", ""], ["DELETE", "/members/" + first.me], ["POST", "/members/" + first.me, { role: "owner" }]]) assert.equal((await go(m, "/" + id + p, "ravi", b)).status, 403, m + p);
+  /* a new link ends the old one, and no link lets nobody in */
+  await go("PUT", "/" + id, "asha", { code: "new" });
+  assert.equal((await go("POST", `/${id}/join`, "meena", { code: first.code })).status, 404);
+  await go("PUT", "/" + id, "asha", { code: "off" });
+  assert.equal((await go("POST", `/${id}/join`, "meena", { code: "" })).status, 404);
+  await go("PUT", "/" + id, "asha", { name: "Class 12 B" });
+  assert.equal((await go("GET", "", "ravi")).spaces[0].name, "Class 12 B");
+}));
+
+test("someone turned away or taken out is out at once, and what they shared goes with them", using({}, async s => {
+  const { go, id, code, ravi, asha } = await withRavi(s);
+  await go("POST", `/${id}/join`, "meena", { code });
+  const [w] = (await go("GET", "/" + id, "asha")).waiting;
+  await go("POST", `/${id}/members/${w.key}`, "asha", { ok: false });
+  assert.deepEqual((await go("GET", "", "meena")).spaces, []);
+  const mine = (await go("POST", `/${id}/items`, "asha", { kind: "note", title: "Mine", text: "a" })).item, his = (await go("POST", `/${id}/items`, "ravi", { kind: "note", title: "His", text: "b" })).item;
+  await go("POST", `/${id}/items/${mine}/comments`, "ravi", { text: "ravi says" });
+  await go("POST", `/${id}/items/${mine}/comments`, "asha", { text: "asha says" });
+  await go("POST", `/${id}/items/${his}/comments`, "asha", { text: "on his" });
+  assert.equal((await go("DELETE", `/${id}/members/${asha}`, "asha")).error, "owner_stays");
+  assert.equal((await go("DELETE", `/${id}/members/${ravi}`, "asha")).status, 200);
+  assert.equal((await go("GET", "/" + id, "ravi")).status, 404);
+  assert.equal((await go("GET", `/${id}/items/${mine}`, "ravi")).status, 404);
+  const left = await go("GET", "/" + id, "asha");
+  assert.deepEqual([left.items.map(x => x.title), left.members.length], [["Mine"], 1]);
+  assert.deepEqual((await go("GET", `/${id}/items/${mine}`, "asha")).comments.map(c => c.text), ["asha says"]);
+  const log = async u => (await (await s.call("GET", "/activity", null, u)).json()).items.filter(e => e.k === "space").map(e => e.a);
+  assert.deepEqual(await log("ravi"), ["out", "comment", "share", "in", "ask"]);
+  assert.deepEqual(await log("meena"), ["notin", "ask"]);
+}));
+
+test("members share a copy of a chat, a note or a session, comment, and change only their own", using({}, async s => {
+  const { go, id } = await withRavi(s), on = "/" + id + "/items";
+  const chat = await go("POST", on, "asha", { kind: "chat", title: "Loops 😀", messages: [{ role: "user", content: "what is a loop 😀", files: [{ name: "secret.pdf", text: "SECRETFILE" }] }, { role: "assistant", content: "x".repeat(30000), web: [{ n: 1, title: "t", url: "javascript:x" }] }, { role: "system", content: "no" }] });
+  assert.equal(chat.status, 200);
+  const got = await go("GET", `${on}/${chat.item}`, "ravi");
+  assert.deepEqual([got.title, got.messages.length, got.messages[0].content, got.messages[1].content.length, got.messages[1].web], ["Loops 😀", 2, "what is a loop 😀", 30000, []]);
+  assert.doesNotMatch(JSON.stringify(got), /SECRETFILE|secret\.pdf/);
+  for (const b of [{ kind: "chat", title: "x", messages: [] }, { kind: "note", title: "x" }, { kind: "note", text: "x" }, { kind: "plan", title: "x", day: "soon" }, { kind: "file", title: "x" }]) assert.equal((await go("POST", on, "ravi", b)).status, 400, JSON.stringify(b));
+  assert.equal((await go("POST", on, "ravi", { kind: "chat", title: "x", messages: [{ role: "user", content: "x".repeat(100001) }] })).status, 413);
+  await go("POST", on, "ravi", { kind: "plan", title: "DBMS", what: "exam", day: "2026-12-31", time: "09:30", repeat: "daily" });
+  const plan = (await go("GET", "/" + id, "asha")).items.find(x => x.kind === "plan");
+  assert.deepEqual([plan.what, plan.day, plan.time, plan.repeat], ["exam", "2026-12-31", "09:30", ""]);
+  /* a newer copy, from the one who shared it only */
+  assert.equal((await go("PUT", `${on}/${chat.item}`, "ravi", { kind: "chat", title: "Mine now", messages: [{ role: "user", content: "z" }] })).status, 404);
+  assert.equal((await go("PUT", `${on}/${chat.item}`, "asha", { kind: "chat", title: "Loops 2", messages: [{ role: "user", content: "again" }] })).status, 200);
+  assert.deepEqual((await go("GET", `${on}/${chat.item}`, "ravi")).messages, [{ role: "user", content: "again" }]);
+  assert.equal((await go("GET", "/" + id, "ravi")).items.length, 2);
+  /* comments: the writer or the owner takes one away */
+  assert.equal((await go("POST", `${on}/${chat.item}/comments`, "ravi", { text: "  " })).status, 400);
+  const a = await go("POST", `${on}/${chat.item}/comments`, "asha", { text: "by asha" }), r = await go("POST", `${on}/${chat.item}/comments`, "ravi", { text: "by ravi 😀" });
+  assert.equal((await go("DELETE", `${on}/${chat.item}/comments/${a.id}`, "ravi")).status, 403);
+  assert.equal((await go("DELETE", `${on}/${chat.item}/comments/${r.id}`, "asha")).status, 200);
+  assert.deepEqual((await go("GET", `${on}/${chat.item}`, "ravi")).comments.map(c => c.text), ["by asha"]);
+  assert.equal((await go("DELETE", `${on}/${chat.item}`, "ravi")).status, 403);
+  assert.equal((await go("DELETE", `${on}/${chat.item}`, "asha")).status, 200);
+  assert.equal((await go("GET", `${on}/${chat.item}`, "asha")).status, 404);
+}));
+
+test("a space passes on when its owner's account goes, and an empty one leaves nothing behind", using({}, async s => {
+  const { go, id, asha } = await withRavi(s);
+  await go("POST", `/${id}/items`, "asha", { kind: "note", title: "Mine", text: "a" });
+  await go("POST", `/${id}/items`, "ravi", { kind: "note", title: "His", text: "b" });
+  await s.call("DELETE", "/account", { confirm: "DELETE" }, "asha");
+  const now = await go("GET", "/" + id, "ravi");
+  assert.deepEqual([now.owner, now.members.map(m => m.name), now.items.map(x => x.title)], [true, ["Ravi K"], ["His"]]);
+  assert.doesNotMatch(JSON.stringify(now), new RegExp(asha));
+  await s.call("DELETE", "/account", { confirm: "DELETE" }, "ravi");
+  assert.equal(s.rows.total, 0);
+  /* deleted by the owner, it is gone for everyone */
+  const again = await withRavi(s);
+  assert.equal((await go("DELETE", "/" + again.id, "asha")).status, 200);
+  assert.deepEqual((await go("GET", "", "ravi")).spaces, []);
+  assert.equal(s.rows.size, 0);
+  /* handed over, the old owner can leave */
+  const third = await withRavi(s);
+  assert.equal((await go("POST", `/${third.id}/members/${third.ravi}`, "asha", { role: "owner" })).status, 200);
+  assert.equal((await go("GET", "/" + third.id, "ravi")).owner, true);
+  assert.equal((await go("DELETE", `/${third.id}/members/${third.asha}`, "asha")).status, 200);
+  assert.deepEqual((await go("GET", "/" + third.id, "ravi")).members.map(m => m.role), ["owner"]);
+}));
+
+test("spaces have limits", using({}, async s => {
+  const go = sp(s);
+  for (let i = 0; i < 5; i++) assert.equal((await go("POST", "", "asha", { name: "S" + i })).status, 200);
+  assert.equal((await go("POST", "", "asha", { name: "S6" })).error, "spaces_full");
+  const id = (await go("GET", "", "asha")).spaces[0].id, { code } = await go("GET", "/" + id, "asha");
+  for (let i = 0; i < 20; i++) assert.equal((await go("POST", `/${id}/join`, "u" + i, { code })).state, "asked");
+  assert.equal((await go("POST", `/${id}/join`, "late", { code })).error, "space_full");
+}));

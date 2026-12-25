@@ -165,7 +165,8 @@ function savedProjects(body) {
   const projects = b.projects.map(p => {
     const name = String(p?.name || "").trim().slice(0, 60);
     if (!name) bad("A project has no name.");
-    return { id: chatId(p.id), name };
+    /* the Learn Space made from this project, if there is one */
+    return { id: chatId(p.id), name, ...(/^[a-z0-9]{14}$/.test(p.space) ? { space: p.space } : {}) };
   });
   const ids = new Set(projects.map(p => p.id));
   const chats = Object.fromEntries(Object.entries(b.chats && typeof b.chats === "object" ? b.chats : {}).filter(([c, p]) => CHAT_ID.test(c) && ids.has(p)).slice(0, 300));

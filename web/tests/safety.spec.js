@@ -41,6 +41,7 @@ test("under 18: no account, no web search, and the server is told", async ({ pag
   await page.keyboard.press("Escape");
   await expect(page.locator(".who")).toHaveCount(0);
   await tab(page, "Settings");
+  await page.locator(".setmenu").getByRole("button", { name: "Account and data" }).click();
   await expect(page.locator(".page")).toContainText("only in this browser");
   await expect(page.locator("body")).not.toContainText("Sign in");
   await tab(page, "Chat");
@@ -71,6 +72,7 @@ test("an adult can say they are under 18 after all", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".who")).toContainText("Sign in");
   await tab(page, "Settings");
+  await page.locator(".setmenu").getByRole("button", { name: "Privacy and safety" }).click();
   await expect(page.getByRole("button", { name: "About Amen" })).toHaveCount(0);
   await expect(page.locator(".setfoot a")).toHaveText(["Using Amen safely", "Privacy"]);
   await page.getByRole("button", { name: "I am under 18" }).click();

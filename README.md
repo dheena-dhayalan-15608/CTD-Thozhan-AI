@@ -28,6 +28,8 @@ Amen is **not a model trained from scratch**. It is an existing model (Qwen 3.8 
 | Extensions: the calendar link and GitHub files | `functions/amen/lib/calendar.js`, `web/src/lib/github.js`, `web/src/components/ExtensionsPage.vue` |
 | Activity log: what happened in an account, one row for each entry, written in the same call as the change | `functions/amen/lib/activity.js`, `web/src/lib/activity.js`, `web/src/components/ActivityPage.vue` |
 | Customize: learners' own skills, hooks and plugins, the shared library and the owner's approval | `functions/amen/lib/custom.js`, `web/src/lib/custom.js`, `web/src/stores/customize.js`, `web/src/components/CustomizePage.vue`, `CustomForm.vue`, `CustomThing.vue` |
+| Settings: the panel, its menu and its parts, and the cards that turn tools on and off | `web/src/components/SettingsPage.vue`, `ToolsPanel.vue`, `LooksPanel.vue` |
+| Learn Spaces: shared projects, their members, invitations, shared chats, notes, plan and comments | `functions/amen/lib/spaces.js` (it says how the rows are kept), `web/src/stores/spaces.js`, `web/src/components/SpacePage.vue`, `SpaceMembers.vue`, `SpaceThing.vue`, `JoinDialog.vue` |
 | MCP servers from the library: public https addresses only, and only the tools the owner ticked | `functions/amen/lib/mcp.js` |
 | Lists kept in the browser and the account | `web/src/lib/synced.js` |
 | Shortcuts: a message that starts with `/` | `commands` in `web/src/components/Composer.vue` |

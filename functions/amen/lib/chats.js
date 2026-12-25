@@ -172,6 +172,7 @@ function memoryRows() {
     async insert(rows) { for (const r of rows) table.push({ ...r, ROWID: String(next++) }); },
     async remove(ids) { table = table.filter(r => !ids.includes(r.ROWID)); },
     async log(owner) { return table.filter(r => r.owner === owner).sort((a, b) => b.rev - a.rev).slice(0, 300).map(r => ({ ...r })); },
+    async titled(owners, titles) { return table.filter(r => owners.includes(r.owner) && titles.includes(r.title)).slice(0, 300).map(r => ({ ...r })); },
     async page(owner) { return table.filter(r => r.owner === owner).slice(0, 100); },
     /* for tests: size leaves the activity log out, total does not */
     get size() { return table.filter(r => r.chat_id !== "_log").length; },
@@ -179,4 +180,4 @@ function memoryRows() {
   };
 }
 
-module.exports = { createChats, memoryRows };
+module.exports = { createChats, memoryRows, encode };

@@ -62,6 +62,7 @@ test("a learner sees what happened in their account, and the words they wrote ar
   await expect(events(page).first()).toContainText("Deleted a chat");
   await expect(events(page).filter({ hasText: "Opened the site" })).toHaveCount(1);
   await tab(page, "Settings");
+  await page.locator(".setmenu").getByRole("button", { name: "Account and data" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect.poll(() => page.evaluate(() => window.__out)).toBe(true);
   expect((await (await page.request.get("/server/amen/activity", { headers: { Authorization: "dev-act1" } })).json()).items[0].k).toBe("out");

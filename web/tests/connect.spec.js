@@ -111,6 +111,7 @@ test("signing out forgets the conversation", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Start chatting" })).toBeEnabled();
   await page.evaluate(() => localStorage.setItem("siq_embed", "{}"));
   await tab(page, "Settings");
+  await page.locator(".setmenu").getByRole("button", { name: "Account and data" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect.poll(() => page.evaluate(() => [localStorage.getItem("was-reset"), localStorage.getItem("siq_embed")]).catch(() => null)).toEqual(["1", null]);
 });
