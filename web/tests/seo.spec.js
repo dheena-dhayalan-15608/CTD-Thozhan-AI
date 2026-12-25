@@ -15,7 +15,10 @@ test("each page has its own title and description, one address, and data that ca
     expect(one(/<link rel="canonical" href="([^"]+)"/g)).toBe(SITE + path);
     expect(one(/<meta property="og:url" content="([^"]+)"/g)).toBe(SITE + path);
     expect(html).not.toMatch(/noindex/i);
-    for (const [, data] of html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)) expect(JSON.parse(data)["@graph"].length).toBeGreaterThan(1);
+    /* the data for search engines: on every page but the two about rules */
+    const data = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)];
+    expect(data.length, path + " has its data").toBe(["safe-use.html", "privacy.html"].includes(path) ? 0 : 1);
+    for (const [, json] of data) expect(JSON.parse(json)["@graph"].length).toBeGreaterThan(1);
   }
   expect(titles.size).toBe(PAGES.length);
   expect(await read(request, "")).toMatch(/<h1>CTD Thozhan AI: free AI for education<\/h1>/);
