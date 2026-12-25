@@ -10,5 +10,5 @@ export const SALESIQ = "https://salesiq.zohopublic.in/widget?wc=siqd41ddc76ba31b
 export const CONTACT_EMAIL = "dhayalan.deenu.prem@zohomail.in";
 export const MODES = ["answer", "simple", "guide", "quiz", "debug"];
 export const MAX_QUESTION = 8000;
-/* privacy.html and safe-use.html, always the newest */
+/* the pages in web/public, always the newest */
 export const pageLink = name => `./${name}.html?v=${__BUILT__}`;

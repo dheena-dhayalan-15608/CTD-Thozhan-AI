@@ -131,7 +131,7 @@ const adult = computed(() => settings.age === "adult");
 const can = computed(() => (adult.value ? health.value?.can : null));
 onBeforeUnmount(() => { side.removeEventListener("change", turned); removeEventListener("popstate", fromAddress); removeEventListener("hashchange", fromAddress); });
 /* the name of a chat is not in the title of another page, which the team's chat widget reads */
-watch(() => [settings.lang, chat.value?.title, page.value], () => { document.title = (page.value !== "chat" ? t(page.value) + " · " : chat.value?.title ? chat.value.title + " · " : "") + t("brand"); }, { immediate: true });
+watch(() => [settings.lang, chat.value?.title, page.value], () => { document.title = page.value !== "chat" ? t(page.value) + " · " + t("brand") : chat.value?.title ? chat.value.title + " · " + t("brand") : t("siteTitle"); }, { immediate: true });
 
 /* follow the answer as it grows, unless the learner has scrolled up to read */
 const atEnd = ref(true);

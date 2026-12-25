@@ -9,3 +9,14 @@ p,ul{margin:.5rem 0}ul{padding-left:1.4rem}li{margin:.35rem 0}
 a{color:var(--accent)}nav{display:flex;flex-wrap:wrap;gap:.3rem 1.2rem}
 section+section{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--line)}
 .date{color:var(--muted)}
+/* the pages that say what the site is: CTD's drawings behind them, cards and a button */
+h3{font-family:"Anek Tamil","Mukta Malar",system-ui,sans-serif;font-size:1.1rem;line-height:1.3;margin:1.1rem 0 .2rem}
+.lead{font-size:1.25rem;line-height:1.55}ol{margin:.5rem 0;padding-left:1.6rem}
+.btn{display:inline-block;margin:.4rem 0;padding:.6rem 1.4rem;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:600;text-decoration:none}.btn:hover{background:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cards{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:.8rem}
+.cards li{margin:0;padding:.9rem 1.1rem;border:1px solid var(--line);border-radius:.3rem 1.4rem .3rem 1.4rem;background:var(--card)}.cards h3{margin-top:0}.cards p{margin:0}
+.say{padding:.5rem .9rem;border-left:3px solid var(--accent);background:var(--card)}
+:root{--card:#ECE9E3}@media (prefers-color-scheme:dark){:root{--card:#25302C}}
+.drawn::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--ink);opacity:.06;-webkit-mask:url("doodles.svg") 0 0/352px auto;mask:url("doodles.svg") 0 0/352px auto}
+@media print,(prefers-contrast:more),(forced-colors:active){.drawn::before{display:none}}

@@ -37,6 +37,7 @@ Amen is **not a model trained from scratch**. It is an existing model (Qwen 3.8 
 | Saved chats, projects, study notes (`_notebook`), study plan (`_planner`) and memory notes for signed-in learners | `functions/amen/lib/chats.js` |
 | The routes, and the Catalyst wiring | `functions/amen/app.js`, `functions/amen/index.js` |
 | The page (Vue 3, Vite, Pinia) | `web/` |
+| For search engines: the pages that say what the site is, `robots.txt`, `sitemap.xml` and the picture shown with a shared link (`share.jpg`). A new page goes in the sitemap too; the home page's own words are in `web/index.html`. When what Amen can do changes, change these pages, in both languages | `web/public/ai-for-education.html`, `ai-for-education-ta.html`, `study-with-ai.html` |
 | Colours and fonts, taken from the portfolio | top of `web/src/styles/main.css` |
 | The drawings behind the page: CTD's own, one tile that repeats (Tamil letters from Baloo Thambi 2, SIL Open Font License) | `web/public/doodles.svg` |
 | All words on the page, English and Tamil | `web/src/i18n.js` |
