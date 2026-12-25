@@ -58,7 +58,7 @@ const ICON = { skill: "skill", hook: "hook", plugin: "customize", server: "exten
 </script>
 <template>
   <p class="quiet">{{ t("cuWhat") }}</p>
-  <div class="speaks" role="radiogroup" :aria-label="t('actShow')"><button v-for="k in tabs" :key="k" type="button" role="radio" :aria-checked="tab === k" @click="go(k)">{{ t("cuTab_" + k) }}<template v-if="k === 'waiting' && state.queue.length"> ({{ state.queue.length }})</template></button></div>
+  <div class="speaks" v-radios role="radiogroup" :aria-label="t('actShow')"><button v-for="k in tabs" :key="k" type="button" role="radio" :aria-checked="tab === k" @click="go(k)">{{ t("cuTab_" + k) }}<template v-if="k === 'waiting' && state.queue.length"> ({{ state.queue.length }})</template></button></div>
   <p v-if="failed" class="bad" role="alert">{{ t("cuFailed") }} <button type="button" class="linkbtn" @click="load">{{ t("retry") }}</button></p>
   <CustomForm v-if="draft" :key="draft.id + draft.kind + draft.name" :draft="draft" :own="mine.own" :skills="skills" :busy="busy === 'form'" :trouble="trouble" @save="save" @cancel="write(null)" />
   <template v-else>
@@ -91,7 +91,7 @@ const ICON = { skill: "skill", hook: "hook", plugin: "customize", server: "exten
     </template>
     <template v-else-if="tab === 'shared'">
       <p>{{ t("cuSharedWhat") }}</p>
-      <div v-if="mine.library.length" class="speaks" role="radiogroup" :aria-label="t('cuKind')"><button v-for="k in ['', ...KINDS]" :key="k" type="button" role="radio" :aria-checked="kind === k" @click="kind = k">{{ t(k ? "cuAll_" + k : "actg_all") }}</button></div>
+      <div v-if="mine.library.length" class="speaks" v-radios role="radiogroup" :aria-label="t('cuKind')"><button v-for="k in ['', ...KINDS]" :key="k" type="button" role="radio" :aria-checked="kind === k" @click="kind = k">{{ t(k ? "cuAll_" + k : "actg_all") }}</button></div>
       <p v-if="!shelf.length" class="quiet" role="status">{{ t("cuNoShared") }}</p>
       <section v-for="x in shelf" :key="x.id" class="ext thing">
         <h3><SideIcon :n="ICON[x.kind]" /><span>{{ x.name }}</span><small>{{ t(x.kind + "1") }}</small></h3>

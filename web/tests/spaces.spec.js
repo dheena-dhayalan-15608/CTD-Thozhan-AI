@@ -219,3 +219,126 @@ for (const lang of ["en", "ta"]) test("Learn Spaces fit a small phone: " + lang,
   await expect(page.locator(".spacetop")).toBeVisible();
   for (let i = 0; i < 4; i++) { await page.locator(".page > .speaks button").nth(i).click(); expect(await fits(page), "part " + i).toBe(true); }
 });
+
+/* ---------- answers that come late ---------- */
+/* holds the next answer for this address until go() */
+async function hold(page, method, address) {
+  let go, came;
+  const free = new Promise(r => { go = r; }), asked = new Promise(r => { came = r; });
+  let done = false;
+  await page.route(address, async route => { if (done || route.request().method() !== method) return route.fallback(); done = true; const answer = await route.fetch(); came(); await free; await route.fulfill({ response: answer }); });
+  return { go, asked };
+}
+const api = (page, user, method, path, body) => page.evaluate(async ([user, method, path, body]) => (await fetch("/server/amen/spaces" + path, { method, headers: { "Content-Type": "application/json", Authorization: "dev-" + user }, body: body && JSON.stringify({ age: "adult", ...body }) })).json(), [user, method, path, body]);
+/* the page is looked at again, as after half a minute away */
+const away = page => page.evaluate(() => { const now = Date.now; Date.now = () => now() + 60000; document.dispatchEvent(new Event("visibilitychange")); Date.now = now; });
+const note = async (page, title, words) => { await tab(page, "Notes"); await page.locator(".newnote").click(); await page.getByLabel("Title").fill(title); await page.getByLabel("Note", { exact: true }).fill(words); await page.locator(".notewrite .btn").click(); if (await page.locator(".backbtn").count()) await page.locator(".backbtn").click(); };
+
+test("a newer version is offered only while it is being chosen, and can be saved again", async ({ page }) => {
+  await ready(page, { user: "late1" });
+  await note(page, "Alpha", "first"); await note(page, "Beta", "second");
+  await make(page, "Notes club");
+  await part(page, "Notes");
+  await page.getByRole("button", { name: "Share a note" }).click();
+  await page.locator(".picker").getByRole("button", { name: /Alpha/ }).click();
+  await page.locator(".people").getByRole("button", { name: /Alpha/ }).click();
+  await page.getByRole("button", { name: "Save to notes" }).click();
+  await expect(page.getByRole("button", { name: "In your notes" })).toBeDisabled();
+  /* renewed from another device, and seen when the learner comes back to this page */
+  const id = new URL(page.url()).hash.slice(7), item = (await api(page, "late1", "GET", "/" + id)).items[0].id;
+  await api(page, "late1", "PUT", `/${id}/items/${item}`, { kind: "note", title: "Alpha", text: "first, and more" });
+  await away(page);
+  await expect(page.locator(".sharedtext")).toContainText("first, and more");
+  await expect(page.getByRole("button", { name: "Save to notes" })).toBeEnabled();
+  await page.getByRole("button", { name: "Share the newest version" }).click();
+  await expect(page.locator(".picker")).toBeVisible();
+  /* gone to another part and back: what is shared next is a new thing, not a newer Alpha */
+  await part(page, "Chats"); await part(page, "Notes");
+  await page.getByRole("button", { name: "Share a note" }).click();
+  await page.locator(".picker").getByRole("button", { name: /Beta/ }).click();
+  await expect(page.locator(".people li")).toHaveCount(2);
+});
+
+test("a shared session is in the learner's schedule only when it is the same one", async ({ page }) => {
+  await ready(page, { user: "late2" });
+  await make(page, "Plan club");
+  await part(page, "Study plan");
+  for (const time of ["09:00", "15:00"]) { await page.getByRole("button", { name: "Add to the plan" }).click(); await page.locator(".planform input").first().fill("Maths"); await page.locator(".planform input[type=time]").fill(time); await page.locator(".planform .btn:not(.quiet)").click(); await expect(page.locator(".planform")).toHaveCount(0); }
+  await page.getByRole("button", { name: "Add Maths to my schedule" }).first().click();
+  await expect(page.locator(".people li").first()).toContainText("In your schedule");
+  await expect(page.locator(".people li").last()).not.toContainText("In your schedule");
+});
+
+test("a slow answer about one space is not shown in another", async ({ page }) => {
+  await ready(page, { user: "late3" });
+  const [a, b] = [await api(page, "late3", "POST", "", { name: "Slow one" }), await api(page, "late3", "POST", "", { name: "Quick one" })].map(x => x.id);
+  for (const [at, title] of [["#space-", ".spacetop"], ["#settings/space-", ".spacehead h3"]]) {
+    await page.goto("/#projects"); await page.reload();
+    const slow = await hold(page, "GET", "**/spaces/" + a);
+    await page.goto("/" + at + a); await slow.asked;
+    await page.goto("/" + at + b);
+    await expect(page.locator(title)).toContainText("Quick one");
+    slow.go(); await page.waitForTimeout(300);
+    await expect(page.locator(title)).toContainText("Quick one");
+  }
+});
+
+test("a second invitation takes the place of the first, and a dialog closed early stays closed", async ({ page, browser }) => {
+  await ready(page, { user: "late4" });
+  const [a, b] = [await make(page, "Room A"), await make(page, "Room B")].map(l => new URL(l).hash), guest = await other(browser, "late5", { at: "/" + a });
+  await expect(guest.locator(".modal")).toContainText("Join Room A?");
+  await guest.evaluate(h => { location.hash = h; }, b);
+  await expect(guest.locator(".modal")).toContainText("Join Room B?");
+  await guest.context().close();
+  /* closed while the space is being made: the next dialog is left alone */
+  await tab(page, "Projects");
+  await page.locator(".page").getByRole("button", { name: "New project" }).click();
+  await page.getByLabel("Project name").fill("Chemistry"); await page.getByRole("button", { name: "Create", exact: true }).click();
+  await tab(page, "Projects");
+  const slow = await hold(page, "POST", "**/spaces");
+  await page.getByRole("button", { name: "New Learn Space" }).click();
+  await page.getByLabel("Name of the space").fill("Room C"); await page.locator(".modal .btn").click(); await slow.asked;
+  await page.locator(".modal .iconbtn").click();
+  await page.getByRole("button", { name: "Rename Chemistry" }).click();
+  slow.go();
+  await expect(page.locator(".spaces")).toContainText("Room C");
+  await expect(page.locator(".modal input")).toHaveValue("Chemistry");
+});
+
+test("a project keeps its space while the list of spaces cannot be read", async ({ page }) => {
+  await ready(page, { user: "late6" });
+  await tab(page, "Projects");
+  await page.locator(".page").getByRole("button", { name: "New project" }).click();
+  await page.getByLabel("Project name").fill("Biology"); await page.getByRole("button", { name: "Create", exact: true }).click();
+  await tab(page, "Projects");
+  await page.getByRole("button", { name: "Make Biology a Learn Space" }).click(); await page.locator(".modal .btn").click();
+  await expect(page.locator(".spacetop")).toContainText("Biology");
+  await page.route("**/spaces", r => r.abort());
+  await page.goto("/#projects"); await page.reload();
+  const card = page.locator(".projectcard");
+  await expect(card.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Make Biology a Learn Space" })).toHaveCount(0);
+  await page.unroute("**/spaces");
+  await card.getByRole("button", { name: "Try again" }).click();
+  await expect(card.getByRole("button", { name: "Open the space" })).toBeVisible();
+});
+
+test("comments: what is typed while one is sent stays, and a refresh does not bring back a deleted one", async ({ page }) => {
+  await ready(page, { user: "late7" });
+  await note(page, "Gamma", "text"); await make(page, "Talk club"); await part(page, "Notes");
+  await page.getByRole("button", { name: "Share a note" }).click(); await page.locator(".picker").getByRole("button", { name: /Gamma/ }).click();
+  await page.locator(".people").getByRole("button", { name: /Gamma/ }).click();
+  const box = page.getByLabel("Write a comment"), sending = await hold(page, "POST", "**/comments");
+  await box.fill("one"); await page.getByRole("button", { name: "Post" }).click(); await sending.asked;
+  await box.fill("one and more"); sending.go();
+  await expect(page.locator(".comments .said")).toHaveText("one");
+  await expect(box).toHaveValue("one and more");
+  /* the page is looked at again while the comment is being deleted */
+  const old = await hold(page, "GET", "**/items/*"); await away(page); await old.asked;
+  const deleting = await hold(page, "DELETE", "**/comments/*");
+  await page.getByRole("button", { name: /^Delete the comment/ }).click(); await deleting.asked;
+  old.go(); await page.waitForTimeout(200); await away(page); deleting.go();
+  await expect(page.locator(".comments")).toHaveCount(0);
+  await page.waitForTimeout(400);
+  await expect(page.locator(".comments")).toHaveCount(0);
+});

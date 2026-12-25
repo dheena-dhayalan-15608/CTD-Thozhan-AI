@@ -170,6 +170,8 @@ function memoryRows() {
     async chat(owner, id) { return table.filter(r => r.owner === owner && r.chat_id === id).map(r => ({ ...r })); },
     async several(owner, ids) { return table.filter(r => r.owner === owner && ids.includes(r.chat_id)).map(r => ({ ...r })); },
     async insert(rows) { for (const r of rows) table.push({ ...r, ROWID: String(next++) }); },
+    /* only the columns given change, and a row that is gone stays gone */
+    async update(rows) { for (const { ROWID, ...cols } of rows) { const r = table.find(x => x.ROWID === ROWID); if (!r) throw new Error("There is no such row."); Object.assign(r, cols); } },
     async remove(ids) { table = table.filter(r => !ids.includes(r.ROWID)); },
     async log(owner) { return table.filter(r => r.owner === owner).sort((a, b) => b.rev - a.rev).slice(0, 300).map(r => ({ ...r })); },
     async titled(owners, titles) { return table.filter(r => owners.includes(r.owner) && titles.includes(r.title)).slice(0, 300).map(r => ({ ...r })); },

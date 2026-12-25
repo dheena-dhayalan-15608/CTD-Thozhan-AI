@@ -58,7 +58,9 @@ function services(req) {
       },
       page: owner => query(`SELECT ROWID FROM ${TABLE} WHERE owner = '${safe(owner)}' LIMIT 0, 100`),
       insert: rows => table().insertRows(rows),
-      remove: ids => table().deleteRows(ids)
+      update: rows => table().updateRows(rows),
+      /* one call deletes 200 rows at most */
+      async remove(ids) { for (let i = 0; i < ids.length; i += 200) await table().deleteRows(ids.slice(i, i + 200)); }
     },
     reports: { insert: rows => db().datastore().table(REPORTS).insertRows(rows) },
     /* Catalyst's own model. The Java and Python SDKs have a call for this (askLlm); the Node SDK 3.4.0 has only

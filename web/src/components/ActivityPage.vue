@@ -38,7 +38,7 @@ const LINES = ["mic", "user", "out", "in"];
   <p v-if="failed" class="bad" role="alert">{{ t("actFailed") }} <button type="button" class="linkbtn" @click="load">{{ t("retry") }}</button></p>
   <p v-else-if="!items" class="quiet" role="status">{{ t("actLoading") }}</p>
   <template v-else>
-    <div class="speaks" role="radiogroup" :aria-label="t('actShow')"><button v-for="g in GROUPS" :key="g" type="button" role="radio" :aria-checked="group === g" @click="group = g; some = 60">{{ t("actg_" + g) }}</button></div>
+    <div class="speaks" v-radios role="radiogroup" :aria-label="t('actShow')"><button v-for="g in GROUPS" :key="g" type="button" role="radio" :aria-checked="group === g" @click="group = g; some = 60">{{ t("actg_" + g) }}</button></div>
     <p v-if="!told.length" class="quiet" role="status">{{ t("actEmpty") }}</p>
     <section v-for="d in days" :key="d.day.toDateString()" class="chatlist">
       <h3>{{ dayName(d.day) }}</h3>

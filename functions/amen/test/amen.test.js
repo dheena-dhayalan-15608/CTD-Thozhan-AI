@@ -8,6 +8,7 @@ const { createChats, memoryRows } = require("../lib/chats");
 const { trimHistory, chatRequest, size, FREE_ROOM } = require("../lib/validate");
 const { loadSkills, readSkill, createSkills } = require("../lib/skills");
 const { rename } = require("../lib/account");
+const { createSpaces } = require("../lib/spaces");
 const { hideThinking, createProvider } = require("../lib/provider");
 const { createSearch } = require("../lib/lessons");
 const { systemPrompt, isTanglish } = require("../lib/persona");
@@ -1300,4 +1301,78 @@ test("spaces have limits", using({}, async s => {
   const id = (await go("GET", "", "asha")).spaces[0].id, { code } = await go("GET", "/" + id, "asha");
   for (let i = 0; i < 20; i++) assert.equal((await go("POST", `/${id}/join`, "u" + i, { code })).state, "asked");
   assert.equal((await go("POST", `/${id}/join`, "late", { code })).error, "space_full");
+}));
+
+/* Two requests at once: the second one runs while the first waits for the Data Store. */
+const between = (rows, name, when, then) => { const real = rows[name]; let done = false; rows[name] = async (...a) => { if (!done && when(...a)) { done = true; await then(); } return real(...a); }; return () => { rows[name] = real; }; };
+
+test("someone taken out stays out, whatever they were just doing", using({}, async s => {
+  const spaces = createSpaces(), rows = s.rows, who = name => ({ name, avatar: "" });
+  const space = async () => {
+    const id = await spaces.create(rows, "asha", who("Asha"), { name: "S", age: "adult" }), { code } = await spaces.view(rows, "asha", id);
+    await spaces.join(rows, "ravi", who("Ravi"), id, { code, age: "adult" });
+    const [w] = (await spaces.view(rows, "asha", id)).waiting;
+    await spaces.settle(rows, "asha", id, w.key, true);
+    return { id, out: () => spaces.drop(rows, "asha", id, w.key), close: () => spaces.erase(rows, "asha", id) };
+  }, note = t => ({ kind: "note", title: t, text: "x", age: "adult" }), gone = { code: "not_found" };
+  /* a new name that is being kept does not bring the member back */
+  let a = await space();
+  await spaces.view(rows, "ravi", a.id, who("Ravi 2"));
+  assert.deepEqual((await spaces.view(rows, "asha", a.id)).members.map(m => m.name), ["Asha", "Ravi 2"]);
+  let once; const out = () => (once ||= a.out()), backs = ["insert", "update"].map(name => between(rows, name, () => true, out));
+  await spaces.view(rows, "ravi", a.id, who("Ravi 3")).catch(() => {}); backs.forEach(b => b());
+  assert.ok(once);
+  assert.deepEqual((await spaces.view(rows, "asha", a.id)).members.map(m => m.name), ["Asha"]);
+  await a.close();
+  /* nor does what they were sharing, renewing or saying stay */
+  a = await space();
+  let back = between(rows, "insert", r => r[0].title === "item", a.out);
+  await assert.rejects(spaces.share(rows, "ravi", a.id, note("late")), gone); back();
+  assert.deepEqual((await spaces.view(rows, "asha", a.id)).items, []);
+  assert.equal((await rows.log("_sb-" + a.id)).length, 0);
+  await a.close(); a = await space();
+  const his = await spaces.share(rows, "ravi", a.id, note("his"));
+  back = between(rows, "insert", r => r[0].title === "item", a.out);
+  await assert.rejects(spaces.renew(rows, "ravi", a.id, his, note("his 2")), gone); back();
+  assert.deepEqual((await spaces.view(rows, "asha", a.id)).items, []);
+  await a.close(); a = await space();
+  const hers = await spaces.share(rows, "asha", a.id, note("hers"));
+  back = between(rows, "insert", r => r[0].owner === "_sc-" + a.id, a.out);
+  await assert.rejects(spaces.comment(rows, "ravi", a.id, hers, { text: "late" }), gone); back();
+  assert.deepEqual((await spaces.open(rows, "asha", a.id, hers)).comments, []);
+  /* the same when the space itself is deleted */
+  await a.close(); a = await space();
+  back = between(rows, "insert", r => r[0].title === "item", a.close);
+  await assert.rejects(spaces.share(rows, "ravi", a.id, note("late")), gone); back();
+  assert.equal(rows.total, 0);
+}));
+
+test("every comment of someone who goes is deleted, and work that broke off is finished later", using({}, async s => {
+  let clock = Date.now();
+  const spaces = createSpaces({ now: () => clock }), rows = s.rows, who = name => ({ name, avatar: "" });
+  const id = await spaces.create(rows, "asha", who("Asha"), { name: "S", age: "adult" }), { code } = await spaces.view(rows, "asha", id), left = async () => (await rows.log("_sc-" + id)).length;
+  const letIn = async () => { await spaces.join(rows, "ravi", who("Ravi"), id, { code, age: "adult" }); const [w] = (await spaces.view(rows, "asha", id)).waiting; await spaces.settle(rows, "asha", id, w.key, true); return w.key; };
+  const key = await letIn(), words = n => rows.insert(Array.from({ length: n }, (_, i) => ({ owner: "_sc-" + id, chat_id: "it-aaaaaaaa" + (10 + i % 80), title: key, rev: i, part: 0, parts: 1, body: "{}" })));
+  await words(7000);
+  await spaces.drop(rows, "asha", id, key);
+  assert.equal(await left(), 0);
+  /* the deleting breaks off: they are out all the same, and the next visit after a while clears the rest */
+  const broken = async () => { const real = rows.titled; rows.titled = async () => { throw new Error("down"); }; await assert.rejects(spaces.drop(rows, "asha", id, key), /down/); rows.titled = real; };
+  await letIn(); await spaces.share(rows, "ravi", id, { kind: "note", title: "his", text: "x", age: "adult" }); await words(5); await broken();
+  await assert.rejects(spaces.view(rows, "ravi", id), { code: "not_found" });
+  const seen = await spaces.view(rows, "asha", id);
+  assert.deepEqual([seen.members.length, seen.items, await left()], [1, [], 5]);
+  clock += 61000;
+  await spaces.view(rows, "asha", id);
+  assert.deepEqual([await left(), (await rows.log("ravi_in")).length], [0, 0]);
+  /* the owner can ask for it again, and so can the one who left */
+  for (const by of ["asha", "ravi"]) { clock += 1000; await letIn(); await words(5); await broken(); await spaces.drop(rows, by, id, key); assert.deepEqual([await left(), (await rows.log("ravi_in")).length], [0, 0]); }
+}));
+
+test("a newer copy in the same millisecond is kept", using({}, async s => {
+  const spaces = createSpaces({ now: () => 1.8e12 }), rows = s.rows, note = text => ({ kind: "note", title: "a", text, age: "adult" });
+  const id = await spaces.create(rows, "asha", { name: "Asha", avatar: "" }, { name: "S", age: "adult" }), item = await spaces.share(rows, "asha", id, note("one"));
+  await spaces.renew(rows, "asha", id, item, note("two"));
+  assert.equal((await spaces.open(rows, "asha", id, item)).text, "two");
+  assert.equal((await rows.log("_sb-" + id)).length, 1);
 }));

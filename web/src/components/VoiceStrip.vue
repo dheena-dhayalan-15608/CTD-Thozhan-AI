@@ -48,7 +48,7 @@ async function done() {
 <template>
   <div class="voice" @keydown.esc.stop.prevent="emit('close')">
     <div class="voicetop">
-      <span v-if="stage === 'listening'" class="speaks" role="radiogroup" :aria-label="t('voiceLang')"><span aria-hidden="true">{{ t("voiceLang") }}</span>
+      <span v-if="stage === 'listening'" class="speaks" v-radios role="radiogroup" :aria-label="t('voiceLang')"><span aria-hidden="true">{{ t("voiceLang") }}</span>
         <button v-for="[l, name] in [['en', 'English'], ['ta', 'தமிழ்']]" :key="l" type="button" role="radio" :lang="l" :aria-checked="settings.voiceLang === l" @click="settings.setVoiceLang(l)">{{ name }}</button></span>
       <span v-else role="status">{{ t(stage === "asking" ? "voiceAsk" : "voiceWriting") }}</span>
     </div>

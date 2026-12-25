@@ -39,7 +39,7 @@ const seen = computed(() => { const q = find.value.trim().toLocaleLowerCase(); r
 </script>
 <template>
   <div class="toolbar">
-    <div class="speaks" role="radiogroup" :aria-label="t('actShow')"><button v-for="k in ['all', 'on', 'off']" :key="k" type="button" role="radio" :aria-checked="show === k" @click="show = k">{{ t(k === "all" ? "actg_all" : k === "on" ? "toolOn" : "toolOff") }}</button></div>
+    <div class="speaks" v-radios role="radiogroup" :aria-label="t('actShow')"><button v-for="k in ['all', 'on', 'off']" :key="k" type="button" role="radio" :aria-checked="show === k" @click="show = k">{{ t(k === "all" ? "actg_all" : k === "on" ? "toolOn" : "toolOff") }}</button></div>
     <label class="find"><Ic n="search" /><input v-model="find" type="search" :placeholder="t('toolFind')" :aria-label="t('toolFind')"></label>
   </div>
   <p v-if="failed" class="bad" role="alert">{{ t("extFailed") }}</p>

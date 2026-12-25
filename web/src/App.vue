@@ -177,10 +177,11 @@ function show(d) {
   failed.value = false; sure.value = false; nameDraft.value = d.title || ""; dialog.value = d;
 }
 async function makeSpace() {
-  const { project, stay } = dialog.value;
+  /* the learner may close this dialog, and open another, before the answer comes */
+  const d = dialog.value, { project, stay } = d;
   failed.value = ""; busy.value = true;
-  try { const id = await spaces.create(nameDraft.value.trim()); if (project) chats.setSpace(project, id); dialog.value = null; if (stay) within("settings/space-" + id); else openSpace(id); }
-  catch (e) { failed.value = e?.code === "spaces_full" ? "spTooMany" : "spFailed"; }
+  try { const id = await spaces.create(nameDraft.value.trim()); if (project) chats.setSpace(project, id); if (dialog.value === d) { dialog.value = null; if (stay) within("settings/space-" + id); else openSpace(id); } }
+  catch (e) { if (dialog.value === d) failed.value = e?.code === "spaces_full" ? "spTooMany" : "spFailed"; }
   busy.value = false;
 }
 const busy = ref(false);
@@ -278,7 +279,7 @@ function onEsc() { if (!dialog.value && panel.value) closePanel(); }
       <p>{{ t("projectWhat") }}</p>
       <form class="stack" @submit.prevent="saveName"><label>{{ t("projectName") }}<input v-model="nameDraft" maxlength="60" :placeholder="t('projectExample')" autofocus></label><button class="btn" :disabled="!nameDraft.trim()">{{ t("create") }}</button></form>
     </Modal>
-    <JoinDialog v-else-if="dialog?.kind === 'join' && spaces.invite" @close="dialog = null" @go="id => { dialog = null; openSpace(id); }" />
+    <JoinDialog v-else-if="dialog?.kind === 'join' && spaces.invite" :key="spaces.invite.id + spaces.invite.code" @close="dialog = null" @go="id => { dialog = null; openSpace(id); }" />
     <Modal v-else-if="dialog?.kind === 'space'" :title="t('spNew')" @close="dialog = null">
       <p>{{ t(dialog.project ? "spFromProject" : "spacesWhat") }}</p>
       <form class="stack" @submit.prevent="makeSpace"><label>{{ t("spName") }}<input v-model="nameDraft" maxlength="60" autofocus></label><p class="quiet">{{ t("spSee") }}</p><p v-if="failed" class="bad" role="alert">{{ t(failed) }}</p><button class="btn" :disabled="busy || !nameDraft.trim()">{{ t("create") }}</button></form>

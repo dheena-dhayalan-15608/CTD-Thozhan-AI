@@ -14,19 +14,30 @@ import { t } from "../i18n.js";
 const props = defineProps({ space: { type: Object, required: true }, item: { type: String, required: true } });
 const emit = defineEmits(["back", "copy", "gone", "report", "renew"]);
 const spaces = useSpaces(), settings = useSettings(), book = useNotebook();
-const x = ref(null), failed = ref(false), busy = ref(false), trouble = ref(""), words = ref(""), sure = ref(""), kept = ref(false), at = "/" + props.space.id + "/items/" + props.item;
-async function load() { failed.value = false; try { x.value = await spaces.call("GET", at); } catch { failed.value = true; } }
+const x = ref(null), failed = ref(false), busy = ref(false), trouble = ref(""), words = ref(""), sure = ref(""), saved = ref(""), at = "/" + props.space.id + "/items/" + props.item;
+/* Not while something is being written: an answer from before it would bring back what the write changed. So a question
+   that is still open then is put aside, and asked again when the write is done. */
+let turn = 0, reading = false, due = false;
+async function load() {
+  if (busy.value) { due = true; return; }
+  const n = ++turn;
+  reading = true; failed.value = false;
+  try { const got = await spaces.call("GET", at); if (n === turn) x.value = got; } catch { if (n === turn) failed.value = true; }
+  if (n === turn) reading = false;
+}
 onMounted(load);
 defineExpose({ load });
 const who = key => props.space.members.find(m => m.key === key) || { name: "?", avatar: "" };
 const mine = computed(() => x.value?.by === props.space.me);
 const said = computed(() => (x.value ? (settings.lang, (x.value.messages || [{ role: "assistant", content: x.value.text }]).map(m => ({ role: m.role, content: m.content, web: m.web, out: m.role === "assistant" ? render(m.content, m.web || [], { whole: true }) : null }))) : []));
 async function code(e, m) { const b = e.target.closest('[data-act="copy"]'); if (b) try { await navigator.clipboard.writeText(m.out.codes[Number(b.dataset.i)].code); b.textContent = t("copied"); setTimeout(() => { b.textContent = t("copy"); }, 1600); } catch { /* the browser refused */ } }
-async function run(fn) { busy.value = true; trouble.value = ""; try { await fn(); return true; } catch (e) { trouble.value = t(e?.code === "comments_full" ? "spCommentsFull" : "spFailed"); return false; } finally { busy.value = false; } }
-async function say() { const text = words.value.trim(); if (text && await run(async () => { x.value.comments.push(await spaces.call("POST", at + "/comments", { text })); })) words.value = ""; }
+async function run(fn) { if (reading) { due = true; reading = false; turn++; } busy.value = true; trouble.value = ""; try { await fn(); return true; } catch (e) { trouble.value = t(e?.code === "comments_full" ? "spCommentsFull" : "spFailed"); return false; } finally { busy.value = false; if (due) { due = false; load(); } } }
+async function say() { const was = words.value, text = was.trim(); if (text && await run(async () => { x.value.comments.push(await spaces.call("POST", at + "/comments", { text })); }) && words.value === was) words.value = ""; }
 const unsay = c => run(async () => { await spaces.call("DELETE", at + "/comments/" + c.id); x.value.comments = x.value.comments.filter(y => y !== c); });
 async function drop() { if (await run(() => spaces.call("DELETE", at))) emit("gone"); }
-function keep() { const ok = book.add(x.value.title, x.value.text); if (ok) kept.value = true; else trouble.value = t("notesFull"); }
+/* a newer version of the note can be saved again */
+const version = () => JSON.stringify([x.value.title, x.value.text]), kept = computed(() => !!x.value && saved.value === version());
+function keep() { const ok = book.add(x.value.title, x.value.text); if (ok) saved.value = version(); else trouble.value = t("notesFull"); }
 </script>
 <template>
   <button type="button" class="backbtn" @click="emit('back')"><Ic n="back" />{{ space.name }}</button>

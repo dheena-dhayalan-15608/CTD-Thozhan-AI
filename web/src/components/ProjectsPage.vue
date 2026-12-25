@@ -18,6 +18,9 @@ onMounted(() => { if (props.shared) spaces.load(); });
   <section v-for="p in chats.projects" :key="p.id" class="projectcard">
     <header><SideIcon n="project" /><h3>{{ p.name }}</h3>
       <button v-if="shared && spaceOf(p)" type="button" class="linkbtn" @click="emit('space', p.space)">{{ t("spOpen") }}</button>
+      <!-- a project that has a space keeps it until the list of spaces is really here and says otherwise -->
+      <button v-else-if="shared && p.space && spaces.failed" type="button" class="linkbtn" @click="spaces.load()">{{ t("retry") }}</button>
+      <span v-else-if="shared && p.space && !spaces.ready" class="quiet">{{ t("spOpening") }}</span>
       <button v-else-if="shared" type="button" class="iconbtn" :aria-label="t('spShareName', { name: p.name })" :title="t('spShareProject')" @click="emit('dialog', { kind: 'space', project: p.id, title: p.name })"><SideIcon n="space" /></button>
       <button type="button" class="iconbtn" :aria-label="t('renameName', { name: p.name })" :title="t('rename')" @click="emit('dialog', { kind: 'renameproject', id: p.id, title: p.name })"><Ic n="edit" /></button>
       <button type="button" class="iconbtn" :aria-label="t('removeName', { name: p.name })" :title="t('remove')" @click="emit('dialog', { kind: 'removeproject', id: p.id, title: p.name })"><Ic n="trash" /></button></header>

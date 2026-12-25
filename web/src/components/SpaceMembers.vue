@@ -12,18 +12,21 @@ const props = defineProps({ id: { type: String, required: true }, given: { type:
 const emit = defineEmits(["changed", "left"]);
 const spaces = useSpaces(), settings = useSettings(), MOST = 30;      // as in functions/amen/lib/spaces.js
 const s = ref(props.given), failed = ref(false), busy = ref(false), trouble = ref(""), said = ref(""), sure = ref(""), copied = ref(false), naming = ref(null);
-async function load() { failed.value = false; try { s.value = await spaces.call("GET", "/" + props.id); } catch { failed.value = true; } }
-watch(() => props.id, () => { s.value = props.given; sure.value = trouble.value = said.value = ""; naming.value = null; if (!s.value) load(); }, { immediate: true });
+let turn = 0;
+/* only the last question counts, so that the name shown and the space that a button changes are always the same */
+async function load() { const n = ++turn; failed.value = false; try { const got = await spaces.call("GET", "/" + props.id); if (n === turn) s.value = got; } catch { if (n === turn) failed.value = true; } }
+watch(() => props.id, () => { turn++; s.value = props.given; sure.value = trouble.value = said.value = ""; naming.value = null; if (!s.value) load(); }, { immediate: true });
 watch(() => props.given, g => { if (g) s.value = g; });
 const link = computed(() => (s.value?.code ? spaces.linkOf(props.id, s.value.code) : ""));
 const day = at => new Intl.DateTimeFormat(settings.lang === "ta" ? "ta-IN" : "en-IN", { day: "numeric", month: "short", year: "numeric" }).format(at);
 async function run(method, path, body, done = "") {
+  const id = props.id, same = () => id === props.id;
   busy.value = true; trouble.value = said.value = "";
-  try { await spaces.call(method, "/" + props.id + path, body); sure.value = ""; await Promise.all([load(), spaces.load()]); said.value = done; emit("changed", s.value); return true; }
-  catch (e) { trouble.value = t(e?.code === "space_full" ? "spFull" : "spFailed"); return false; } finally { busy.value = false; }
+  try { await spaces.call(method, "/" + id + path, body); if (same()) sure.value = ""; await Promise.all([same() && load(), spaces.load()]); if (same()) { said.value = done; emit("changed", s.value); } return same(); }
+  catch (e) { if (same()) trouble.value = t(e?.code === "space_full" ? "spFull" : "spFailed"); return false; } finally { busy.value = false; }
 }
-async function leave(method, path) { busy.value = true; trouble.value = ""; try { await spaces.call(method, "/" + props.id + path); await spaces.load(); emit("left"); } catch { trouble.value = t("spFailed"); } busy.value = false; }
-async function rename() { if (naming.value.trim() && await run("PUT", "", { name: naming.value.trim() })) naming.value = null; }
+async function leave(method, path) { const id = props.id; busy.value = true; trouble.value = ""; try { await spaces.call(method, "/" + id + path); await spaces.load(); if (id === props.id) emit("left"); } catch { if (id === props.id) trouble.value = t("spFailed"); } busy.value = false; }
+async function rename() { const was = naming.value; if (was.trim() && await run("PUT", "", { name: was.trim() }) && naming.value === was) naming.value = null; }
 async function copy() { try { await navigator.clipboard.writeText(link.value); copied.value = true; setTimeout(() => { copied.value = false; }, 1600); } catch { /* the address can be selected by hand */ } }
 </script>
 <template>

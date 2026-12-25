@@ -19,10 +19,17 @@ import { t } from "../i18n.js";
 const props = defineProps({ id: { type: String, required: true }, project: { type: String, default: "" } });
 const emit = defineEmits(["back", "open", "report"]);
 const spaces = useSpaces(), chats = useChats(), book = useNotebook(), planner = usePlanner(), settings = useSettings();
-const s = ref(null), gone = ref(false), failed = ref(false), tab = ref("chat"), item = ref(""), picking = ref(false), form = ref(null), busy = ref(false), trouble = ref(""), said = ref(""), find = ref(""), thing = ref(null), first = ref(null), sure = ref("");
-let read = 0;
-async function load() { failed.value = false; try { s.value = await spaces.call("GET", "/" + props.id); read = Date.now(); } catch (e) { if (e?.status === 404) gone.value = true; else failed.value = true; } }
-watch(() => props.id, () => { s.value = null; gone.value = false; item.value = ""; tab.value = "chat"; load(); }, { immediate: true });
+const s = ref(null), gone = ref(false), failed = ref(false), tab = ref("chat"), item = ref(""), picking = ref(false), form = ref(null), busy = ref(false), trouble = ref(""), said = ref(""), find = ref(""), thing = ref(null), first = ref(null), sure = ref(""), newer = ref(null);
+let read = 0, turn = 0;
+/* only the last question counts: a slow answer about another space, or an older one, is put aside */
+async function load() {
+  const n = ++turn;
+  failed.value = false;
+  try { const got = await spaces.call("GET", "/" + props.id); if (n === turn) { s.value = got; read = Date.now(); } }
+  catch (e) { if (n !== turn) return; if (e?.status === 404) gone.value = true; else failed.value = true; }
+}
+function changed(v) { turn++; s.value = v; }
+watch(() => props.id, () => { s.value = null; gone.value = false; item.value = ""; pick("chat"); load(); }, { immediate: true });
 /* others add things too: looked at again when the learner comes back to the page */
 const seen = () => { if (!document.hidden && Date.now() - read > 30000 && !busy.value) { load(); thing.value?.load(); } };
 onMounted(() => document.addEventListener("visibilitychange", seen));
@@ -33,30 +40,30 @@ const things = computed(() => (s.value?.items || []).filter(x => x.kind === tab.
 const plans = computed(() => things.value.map(x => ({ ...x, next: nextDay({ ...x, kind: x.what }, planner.today) })).sort((a, b) => (a.next || "9").localeCompare(b.next || "9") || (a.time || "24").localeCompare(b.time || "24")));
 const who = key => s.value.members.find(m => m.key === key) || { name: "?", avatar: "" };
 const when = x => [niceDay(x.next || x.day, settings.lang, planner.today), x.time && niceTime(x.time, settings.lang), x.repeat && t("rep_" + x.repeat), x.what === "exam" && t("kind_exam")].filter(Boolean).join(" · ");
-const has = x => planner.plans.some(p => p.title === x.title && p.day === x.day);
+const has = x => planner.plans.some(p => p.title === x.title && p.day === x.day && p.kind === x.what && (p.time || "") === (x.time || "") && (p.repeat || "") === (x.repeat || ""));
 /* the learner's own things to choose from: those of the project this space was made from come first */
 const choices = computed(() => {
   const q = find.value.trim().toLocaleLowerCase();
   const all = tab.value === "chat" ? chats.sorted.map(c => ({ id: c.id, title: c.title || t("newChat"), at: c.updated, here: !!props.project && c.project === props.project })) : book.sorted.map(n => ({ id: n.id, title: n.title.trim() || n.text.trim().slice(0, 60), at: n.at }));
   return all.filter(c => !q || c.title.toLocaleLowerCase().includes(q)).sort((a, b) => !!b.here - !!a.here);
 });
-function pick(k) { tab.value = k; picking.value = false; form.value = null; trouble.value = said.value = find.value = sure.value = ""; }
+function pick(k) { tab.value = k; picking.value = false; newer.value = form.value = null; trouble.value = said.value = find.value = sure.value = ""; }
 async function bodyOf(kind, id) {
   if (kind === "note") { const n = book.notes.find(x => x.id === id); return { kind, title: n.title.trim() || n.text.trim().slice(0, 60), text: n.text }; }
   const c = chats.list.find(x => x.id === id), messages = c.messages || (await request("GET", "/chats/" + id)).chat.messages;
   return { kind, title: c.title || t("newChat"), messages: messages.filter(m => m.content?.trim() && !m.help).map(({ role, content, web }) => ({ role, content, ...(web?.length ? { web } : {}) })) };
 }
 async function run(fn, done = "") {
+  const id = props.id, same = () => id === props.id;
   busy.value = true; trouble.value = said.value = "";
-  try { await fn(); await load(); said.value = done; return true; } catch (e) { trouble.value = t({ too_long: "spLong", space_things: "spThingsFull" }[e?.code] || "spFailed"); return false; } finally { busy.value = false; }
+  try { await fn(); if (same()) await load(); if (same()) said.value = done; return same(); } catch (e) { if (same()) trouble.value = t({ too_long: "spLong", space_things: "spThingsFull" }[e?.code] || "spFailed"); return false; } finally { busy.value = false; }
 }
-const share = async c => { if (await run(async () => spaces.call("POST", "/" + props.id + "/items", await bodyOf(tab.value, c.id)), t("spShared"))) picking.value = false; };
-/* the newest copy of the same chat or note, found by its name */
-const newer = ref(null);
+const share = async c => { const kind = tab.value; if (await run(async () => spaces.call("POST", "/" + props.id + "/items", await bodyOf(kind, c.id)), t("spShared")) && tab.value === kind) picking.value = false; };
+/* newer: the shared thing that gets a newer copy, only while the learner is choosing it */
 function renew(x) { newer.value = x; item.value = ""; tab.value = x.kind; picking.value = true; find.value = ""; }
-async function again(c) { const x = newer.value; if (await run(async () => spaces.call("PUT", "/" + props.id + "/items/" + x.id, await bodyOf(x.kind, c.id)), t("spRenewed"))) { picking.value = false; newer.value = null; } }
+async function again(c) { const x = newer.value; if (await run(async () => spaces.call("PUT", "/" + props.id + "/items/" + x.id, await bodyOf(x.kind, c.id)), t("spRenewed")) && newer.value === x) { picking.value = false; newer.value = null; } }
 function plan() { form.value = { title: "", what: "study", day: planner.today, time: "", repeat: "" }; nextTick(() => first.value?.focus()); }
-async function addPlan() { if (await run(() => spaces.call("POST", "/" + props.id + "/items", { kind: "plan", ...form.value }), t("spPlanAdded"))) form.value = null; }
+async function addPlan() { const f = form.value, was = JSON.stringify(f); if (await run(() => spaces.call("POST", "/" + props.id + "/items", { kind: "plan", ...f }), t("spPlanAdded")) && form.value === f && JSON.stringify(f) === was) form.value = null; }
 const drop = x => run(() => spaces.call("DELETE", "/" + props.id + "/items/" + x.id)).then(() => { sure.value = ""; });
 function mine(x) { if (planner.put({ title: x.title, kind: x.what, day: x.day, time: x.time, repeat: x.repeat })) said.value = t("spInMine"); else trouble.value = t("planFull"); }
 </script>
@@ -69,13 +76,13 @@ function mine(x) { if (planner.put({ title: x.title, kind: x.what, day: x.day, t
     <p v-else-if="!s" class="quiet" role="status">{{ t("spOpening") }}</p>
     <template v-else>
       <header class="spacetop"><h3><SideIcon n="space" />{{ s.name }}</h3><button type="button" class="faces-few" :aria-label="t('spSeeMembers', { n: s.members.length })" @click="pick('members')"><Face v-for="m in s.members.slice(0, 5)" :key="m.key" :show="m.avatar" :name="m.name" /><span v-if="s.members.length > 5">+{{ s.members.length - 5 }}</span></button></header>
-      <div class="speaks" role="radiogroup" :aria-label="t('spParts')"><button v-for="k in TABS" :key="k" type="button" role="radio" :aria-checked="tab === k" @click="pick(k)">{{ t("spTab_" + k) }}<template v-if="k === 'members' && s.waiting?.length"> ({{ s.waiting.length }})</template></button></div>
-      <SpaceMembers v-if="tab === 'members'" :id="id" :given="s" @changed="v => (s = v)" @left="emit('back')" />
+      <div class="speaks" v-radios role="radiogroup" :aria-label="t('spParts')"><button v-for="k in TABS" :key="k" type="button" role="radio" :aria-checked="tab === k" @click="pick(k)">{{ t("spTab_" + k) }}<template v-if="k === 'members' && s.waiting?.length"> ({{ s.waiting.length }})</template></button></div>
+      <SpaceMembers v-if="tab === 'members'" :id="id" :given="s" @changed="changed" @left="emit('back')" />
       <template v-else>
         <p v-if="trouble" class="bad" role="alert">{{ trouble }}</p><p v-else-if="said" class="notice" role="status">{{ said }}</p>
         <form v-if="form" class="stack planform" @submit.prevent="addPlan">
           <h3>{{ t("spPlanNew") }}</h3>
-          <div class="speaks" role="radiogroup" :aria-label="t('planKind')"><button v-for="k in ['study', 'exam']" :key="k" type="button" role="radio" :aria-checked="form.what === k" @click="form.what = k">{{ t("kind_" + k) }}</button></div>
+          <div class="speaks" v-radios role="radiogroup" :aria-label="t('planKind')"><button v-for="k in ['study', 'exam']" :key="k" type="button" role="radio" :aria-checked="form.what === k" @click="form.what = k">{{ t("kind_" + k) }}</button></div>
           <label>{{ t(form.what === "exam" ? "planExam" : "planTopic") }}<input ref="first" v-model="form.title" :maxlength="MAX_PLAN" required></label>
           <div class="planwhen"><label>{{ t("planDay") }}<input v-model="form.day" type="date" :min="planner.today" required></label><label>{{ t("planTime") }}<input v-model="form.time" type="time"></label>
             <label v-if="form.what === 'study'">{{ t("planRepeat") }}<select v-model="form.repeat"><option value="">{{ t("rep_once") }}</option><option value="daily">{{ t("rep_daily") }}</option><option value="weekly">{{ t("rep_weekly") }}</option></select></label></div>

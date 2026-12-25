@@ -103,7 +103,7 @@ for (const lang of ["en", "ta"]) test("on a phone the menu comes first, then one
   await ready(page, { user: "set5" + lang, lang, at: "/#settings" });
   await expect(page.locator(".setpart")).toHaveCount(0);
   await expect(page.locator(".setmenu h2")).toBeVisible();
-  expect(await fits(page)).toBe(true);
+  await expect.poll(() => fits(page)).toBe(true);      // the leaf behind the open tab slides into its place first
   for (let i = 0; i < 9; i++) {
     await names(page).nth(i).click();
     await expect(title(page)).toBeVisible();
@@ -111,4 +111,24 @@ for (const lang of ["en", "ta"]) test("on a phone the menu comes first, then one
     await page.locator(".backbtn").click();
     await expect(page.locator(".setmenu")).toBeVisible();
   }
+});
+
+test("the arrow keys choose in a group, and the Tab key stops there once", async ({ page }) => {
+  await ready(page, { at: "/#settings/looks" });
+  const en = page.locator(".setpart").getByRole("radio", { name: "English" }), ta = page.locator(".setpart").getByRole("radio", { name: "தமிழ்" });
+  await expect(ta).toHaveAttribute("tabindex", "-1");
+  await en.focus(); await en.press("ArrowRight");
+  await expect(ta).toHaveAttribute("aria-checked", "true"); await expect(ta).toBeFocused();
+  await expect(en).toHaveAttribute("tabindex", "-1");
+  await ta.press("ArrowRight");
+  await expect(en).toHaveAttribute("aria-checked", "true"); await expect(en).toBeFocused();
+});
+
+test("the calendar has its switch even when Amen answers after the page is shown", async ({ page }) => {
+  let go; const wait = new Promise(r => { go = r; });
+  await page.route("**/health", async r => { await wait; await r.fallback(); });
+  await ready(page, { user: "set9", at: "/#settings/tools" });
+  await expect(page.locator(".setmenu, .page").first()).toBeVisible();
+  await page.waitForTimeout(500); go();
+  await expect(card(page, "Calendar").getByRole("switch")).toHaveAttribute("aria-checked", "false");
 });

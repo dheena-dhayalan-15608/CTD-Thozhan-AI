@@ -35,7 +35,7 @@ onBeforeUnmount(() => book.flush());
 <template>
   <form v-if="form" class="stack planform" @submit.prevent="save" @keydown.esc.stop="shut">
     <h3>{{ t(form.id ? "planEdit" : "planNew") }}</h3>
-    <div class="speaks" role="radiogroup" :aria-label="t('planKind')"><button v-for="k in ['study', 'exam']" :key="k" type="button" role="radio" :aria-checked="form.kind === k" @click="form.kind = k">{{ t("kind_" + k) }}</button></div>
+    <div class="speaks" v-radios role="radiogroup" :aria-label="t('planKind')"><button v-for="k in ['study', 'exam']" :key="k" type="button" role="radio" :aria-checked="form.kind === k" @click="form.kind = k">{{ t("kind_" + k) }}</button></div>
     <label>{{ t(form.kind === "exam" ? "planExam" : "planTopic") }}<input ref="first" v-model="form.title" :maxlength="MAX_PLAN" :placeholder="t(form.kind === 'exam' ? 'planExamEg' : 'planTopicEg')" required></label>
     <div class="planwhen">
       <label>{{ t("planDay") }}<input v-model="form.day" type="date" :min="form.id ? null : book.today" required></label>
