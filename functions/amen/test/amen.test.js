@@ -1365,6 +1365,12 @@ test("every comment of someone who goes is deleted, and work that broke off is f
   clock += 61000;
   await spaces.view(rows, "asha", id);
   assert.deepEqual([await left(), (await rows.log("ravi_in")).length], [0, 0]);
+  /* let in again while a visit was about to clear the rest: they stay */
+  await letIn(); await broken(); clock += 61000;
+  let reads = 0; const back = between(rows, "log", owner => owner === "_sp-" + id && ++reads === 2, letIn);
+  await spaces.view(rows, "asha", id); back();
+  assert.deepEqual([(await spaces.view(rows, "asha", id)).members.length, (await rows.log("ravi_in")).map(r => r.title)], [2, ["in"]]);
+  await spaces.drop(rows, "asha", id, key);
   /* the owner can ask for it again, and so can the one who left */
   for (const by of ["asha", "ravi"]) { clock += 1000; await letIn(); await words(5); await broken(); await spaces.drop(rows, by, id, key); assert.deepEqual([await left(), (await rows.log("ravi_in")).length], [0, 0]); }
 }));

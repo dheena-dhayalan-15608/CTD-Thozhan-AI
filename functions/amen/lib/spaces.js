@@ -84,10 +84,11 @@ function createSpaces({ now = () => Date.now() } = {}) {
     const { row: r, id: chatId, type, ...rest } = member, key = chatId.slice(4);
     if (type !== "leaving") await rows.update([{ ROWID: r, title: "leaving", rev: now(), body: encode({ ...rest, left: now() }) }]);
     const s = await load(rows, id);
+    if (!s.leaving.some(l => l.row === r)) return;      // done by another request; the learner may even be in again
+    const last = [...s.rowsOf(chatId), ...await mineRows(rows, member.uid, id)];
     for (const item of s.every.filter(x => x.by === key)) await takeItem(rows, id, item.id);
     await takeWords(rows, id, key);
-    const last = [...s.rowsOf(chatId), ...await mineRows(rows, member.uid, id)];
-    if (last.length) await rows.remove(last);
+    await rows.remove(last);
   }
   /** After a write: takes it back if the learner was taken out, or the space deleted, while it was on its way. */
   async function still(rows, uid, id, undo) { try { await inside(rows, uid, id); } catch (e) { if (e && e.code === "not_found") await undo(); throw e; } }
