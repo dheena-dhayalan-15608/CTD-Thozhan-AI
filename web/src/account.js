@@ -37,10 +37,12 @@ export async function token() {
   return asking;
 }
 
+/* Browsers keep these files for a year, so a change to one of them needs a new number here. */
+const css = name => base() + "css/" + name + ".css?v=2";
 export function showSignIn(elementId) {
   sdk().signIn(elementId, {
-    service_url: base(), css_url: base() + "css/embeddediframe.css",
-    is_customize_forgot_password: true, forgot_password_id: elementId, forgot_password_css_url: base() + "css/forgotpwd.css"
+    service_url: base(), css_url: css("embeddediframe"),
+    is_customize_forgot_password: true, forgot_password_id: elementId, forgot_password_css_url: css("forgotpwd")
   });
 }
 /** The SDK hands back a refusal like any other reply, so the status has to be read. Without this the page would say

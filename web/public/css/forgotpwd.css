@@ -100,7 +100,7 @@ html:has(.confirmaccount_container,.confirm_head) body::before{content:"";positi
 #password_container{z-index:5}
 .confirm_head .textbox{display:block;width:100%;padding-right:48px;outline:none;transition:border-color .2s,box-shadow .2s}
 .show_hide_password{position:absolute;top:9px;right:12px;font-size:28px;color:var(--ns-muted);background:transparent;cursor:pointer}
-.fielderror{display:none;margin-top:8px;font-size:14px}
+.fielderror{display:none;position:static;margin-top:8px;font-size:15px;line-height:1.45;overflow-wrap:anywhere}
 
 /* the password rules that appear while typing (Zoho's script places the box; it is white by default) */
 .hover-tool-tip,.passwordpolicy{background:var(--ns-surface)!important;color:var(--ns-ink)!important;border:1px solid var(--ns-line);border-radius:12px!important;box-shadow:0 12px 30px rgba(0,0,0,.22)!important;padding:16px 18px!important}

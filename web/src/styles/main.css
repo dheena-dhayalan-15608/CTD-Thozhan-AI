@@ -290,6 +290,7 @@ button:disabled{cursor:default;opacity:.45}
 .stack .reasons .tick{align-items:center;min-height:2.2rem}.reasons .tick input{margin-top:0}
 .pair{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:.6rem}
 #signin-box iframe{width:100%!important;min-height:26rem;border:0}
+#signin-box.waiting iframe{visibility:hidden}
 
 /* attached files, the chosen skill, and memory */
 .files{display:flex;flex-wrap:wrap;gap:.4rem}

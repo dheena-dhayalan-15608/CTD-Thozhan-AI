@@ -5,6 +5,7 @@ import Modal from "./Modal.vue";
 import { account, showSignIn, signUp } from "../account.js";
 import { useChats } from "../stores/chats.js";
 import { useSettings } from "../stores/settings.js";
+import { tendSignIn } from "../lib/signinbox.js";
 import { pageLink } from "../config.js";
 import { t } from "../i18n.js";
 const emit = defineEmits(["close", "removeall"]);
@@ -21,7 +22,7 @@ function mount() {
       const frame = box.querySelector("iframe");
       if (!frame) return;
       o.disconnect();
-      frame.addEventListener("load", () => { try { frame.contentDocument.documentElement.setAttribute("data-theme", settings.theme); } catch { /* another address */ } boxReady.value = true; });
+      tendSignIn(frame, { theme: () => settings.theme, ready: () => { boxReady.value = true; }, again: () => { boxReady.value = false; }, trouble: () => t("boxTrouble") });
     }).observe(box, { childList: true, subtree: true });
     showSignIn("signin-box");
   });
@@ -45,7 +46,7 @@ async function create() {
     <template v-else-if="tab === 'in'">
       <p>{{ t("signInWhy") }}</p>
       <p v-if="!boxReady" class="quiet" role="status">{{ t("loadingBox") }}</p>
-      <div id="signin-box" />
+      <div id="signin-box" :class="{ waiting: !boxReady }" />
       <button type="button" class="btn quiet" @click="go('up')">{{ t("createAccount") }}</button>
       <button v-if="chats.list.length" type="button" class="btn quiet danger" @click="emit('removeall')">{{ t("deleteAll") }}</button>
     </template>
