@@ -29,7 +29,7 @@ import { useNotebook } from "./stores/notebook.js";
 import { useCustomize } from "./stores/customize.js";
 import { useSpaces } from "./stores/spaces.js";
 import { niceTime } from "./lib/days.js";
-import { account, startAccount, noAccount, signOut } from "./account.js";
+import { account, startAccount, noAccount, signOut, goOnAsGuest, member } from "./account.js";
 import { request } from "./api.js";
 import { loadAvatar, forgetAvatar } from "./avatar.js";
 import { desk, forgetDesk } from "./lib/salesiq.js";
@@ -200,6 +200,8 @@ async function removeAccount() {
   try { sessionStorage.setItem("thozhan-goodbye", "1"); } catch { /* storage blocked */ }
   try { await signOut(); } catch { location.replace(location.pathname); }
 }
+/* an account that cannot be reached is news only for those who have one here */
+const cutOff = computed(() => account.trouble === "failed" && member()), again = () => location.reload();
 const goodbye = ref(false);
 try { goodbye.value = !!sessionStorage.getItem("thozhan-goodbye"); sessionStorage.removeItem("thozhan-goodbye"); } catch { /* storage blocked */ }
 async function removeAll() { failed.value = false; try { await chats.removeAll(); dialog.value = null; } catch { failed.value = true; } }
@@ -223,6 +225,9 @@ function onEsc() { if (!dialog.value && panel.value) closePanel(); }
         </div>
       </header>
       <div v-if="problem" class="banner" role="status">{{ t(problem) }} <button v-if="problem === 'unreachable'" type="button" class="linkbtn" @click="check">{{ t("retry") }}</button></div>
+      <div v-if="account.trouble === 'trying' && !account.ready" class="banner" role="status">{{ t("acTrying") }}</div>
+      <div v-else-if="cutOff" class="banner" role="status">{{ t("acFailed") }} <button type="button" class="linkbtn" @click="again">{{ t("retry") }}</button></div>
+      <div v-else-if="account.ended && !goodbye" class="banner" role="status">{{ t("acEnded") }} <button type="button" class="linkbtn" @click="show({ kind: 'account' })">{{ t("signIn") }}</button> <button type="button" class="linkbtn" @click="goOnAsGuest">{{ t("close") }}</button></div>
       <div v-if="goodbye" class="banner" role="status">{{ t("accountGone") }} <button type="button" class="linkbtn" @click="goodbye = false">{{ t("close") }}</button></div>
       <div v-if="notice" class="banner" role="status">{{ t(notice) }} <button v-if="notice === 'spSignIn'" type="button" class="linkbtn" @click="show({ kind: 'account' })">{{ t("signIn") }}</button> <button type="button" class="linkbtn" @click="notice = ''; spaces.dropInvite()">{{ t("close") }}</button></div>
       <div v-if="chats.full" class="banner" role="alert">{{ t("storageFull") }}</div>

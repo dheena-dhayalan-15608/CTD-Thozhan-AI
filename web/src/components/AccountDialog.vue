@@ -1,6 +1,6 @@
 <script setup>
 /* For a guest: sign in or create an account. Once signed in, see SettingsPage.vue. */
-import { nextTick, onMounted, ref } from "vue";
+import { nextTick, onMounted, ref, watch } from "vue";
 import Modal from "./Modal.vue";
 import { account, showSignIn, signUp } from "../account.js";
 import { useChats } from "../stores/chats.js";
@@ -28,6 +28,9 @@ function mount() {
   });
 }
 onMounted(mount);
+/* the sign-in scripts can come after this dialog was opened */
+watch(() => account.available, on => { if (on) mount(); });
+const again = () => location.reload();
 function go(k) { tab.value = k; problem.value = ""; mount(); }
 async function create() {
   const v = { first: f.value.first.trim(), last: f.value.last.trim(), email: f.value.email.trim() };
@@ -40,7 +43,9 @@ async function create() {
 <template>
   <Modal :title="tab === 'in' ? t('signIn') : t('createAccount')" @close="emit('close')">
     <template v-if="!account.available">
-      <p>{{ t("noAccounts") }}</p>
+      <p v-if="account.trouble === 'trying'" class="quiet" role="status">{{ t("loadingBox") }}</p>
+      <template v-else-if="account.trouble"><p role="status">{{ t("acNoSignIn") }}</p><button type="button" class="btn" @click="again">{{ t("retry") }}</button></template>
+      <p v-else>{{ t("noAccounts") }}</p>
       <button type="button" class="btn quiet danger" :disabled="!chats.list.length" @click="emit('removeall')">{{ t("deleteAll") }}</button>
     </template>
     <template v-else-if="tab === 'in'">
