@@ -21,15 +21,22 @@ export function tendSignIn(frame, { theme, ready, again, trouble }) {
   function tend(page, box) {
     const clean = () => { const seen = box.value.replace(HIDDEN, ""); if (seen !== box.value) box.value = seen; };
     box.addEventListener("input", clean);
-    const said = page.querySelector("#login_id_container .fielderror");
+    const button = page.getElementById("nextbtn"), said = page.querySelector("#login_id_container .fielderror");
+    /* the address that is asked about: the field stays open meanwhile, and the learner may change it */
+    let sent = "";
+    const note = () => { if (!button?.disabled) sent = box.value.trim(); };
+    button?.addEventListener("click", note, true);
+    box.addEventListener("keydown", e => { if (e.key === "Enter") note(); }, true);
     if (said) new MutationObserver(() => {
-      const email = box.value.trim(), words = frame.contentWindow?.I18N?.get?.(REFUSED);
+      const email = sent, words = frame.contentWindow?.I18N?.get?.(REFUSED);
       if (!words || said.textContent.trim() !== words.trim() || !EMAIL.test(email)) return;
+      /* a new address waits for its own Next, and the refusal of the old one is not shown for it */
+      if (email !== box.value.trim()) { said.textContent = ""; box.classList.remove("errorborder"); return; }
       if (tried.has(email)) { said.textContent = trouble(); return; }
       tried.add(email); next = email;
       again();
       frame.contentWindow.location.reload();
     }).observe(said, { childList: true, characterData: true, subtree: true });
-    if (next) { box.value = next; next = ""; page.getElementById("nextbtn")?.click(); }
+    if (next) { box.value = next; next = ""; button?.click(); }
   }
 }

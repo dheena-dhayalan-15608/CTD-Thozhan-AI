@@ -17,7 +17,8 @@ window.I18N = { get: k => k === "IAM.NEW.SIGNIN.INVALID.LOOKUP.IDENTIFIER" ? ${J
 const id = document.getElementById("login_id"), err = document.querySelector(".fielderror");
 document.getElementById("nextbtn").onclick = () => { const n = ++parent.lookups, v = id.value; parent.asked.push(v);
   const say = m => { err.textContent = m; err.className = "fielderror errorlabel"; err.style.display = "block"; id.classList.add("errorborder"); id.focus(); };
-  setTimeout(() => v === "nobody@example.com" ? say("This account does not exist") : n <= parent.refuse ? say(${JSON.stringify(WRONG)}) : (document.querySelector(".signin_head").textContent = "Enter password"), 60); };
+  id.oninput = () => { err.style.display = "none"; };
+  setTimeout(() => v === "nobody@example.com" ? say("This account does not exist") : n <= parent.refuse ? say(${JSON.stringify(WRONG)}) : (document.querySelector(".signin_head").textContent = "Enter password"), parent.slow || 60); };
 </script></body></html>`;
 
 async function open(page, refuse) {
@@ -60,6 +61,21 @@ test("a right address that is refused once is asked again by itself", async ({ p
   await next(frame, "ravi_k@example.com");
   await expect(frame.locator(".signin_head")).toHaveText("Enter password");
   expect(await page.evaluate(() => window.asked)).toEqual(["ravi_k@example.com", "ravi_k@example.com"]);
+});
+
+test("an address that was changed while the first one was asked about is not sent by itself", async ({ page }) => {
+  const frame = await open(page, 1);
+  await page.evaluate(() => { window.slow = 1500; });
+  await next(frame, "ravi_k@example.com");
+  await frame.locator("#login_id").fill("meena@example.com");
+  await page.waitForTimeout(2600);
+  expect(await page.evaluate(() => window.asked)).toEqual(["ravi_k@example.com"]);
+  /* what the learner typed stays, and the refusal of the other address is not shown for it */
+  await expect(frame.locator("#login_id")).toHaveValue("meena@example.com");
+  await expect(frame.locator(".fielderror")).not.toContainText("Invalid");
+  await frame.locator("#nextbtn").click();
+  await expect(frame.locator(".signin_head")).toHaveText("Enter password");
+  expect(await page.evaluate(() => window.asked)).toEqual(["ravi_k@example.com", "meena@example.com"]);
 });
 
 test("refused twice, the learner is told that the address is not the trouble", async ({ page }) => {
