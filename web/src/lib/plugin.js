@@ -53,7 +53,9 @@ export async function toZip(x) {
   for (const s of p.skills) { const n = plainName(s.name, "skill"); let free = n; for (let k = 2; folders.includes(free); k++) free = n + "-" + k; folders.push(free); }
   const hooks = p.hooks.map(h => (h.then === "skill" && h.value[0] === "#" ? { ...h, value: folders[h.value[1]] } : h));
   const files = { "plugin.json": strToU8(JSON.stringify({ name: p.name, about: p.about, hooks, questions: p.prompts }, null, 2)) };
-  p.skills.forEach((s, i) => { files[`skills/${folders[i]}/SKILL.md`] = strToU8(`---\nname: ${s.name}\ndescription: ${s.about}\n---\n\n${s.guide}\n`); });
+  /* quotes around the whole of it are taken off when it is read, so a text with quotes of its own there gets others outside */
+  const line = v => (/^(["']).*\1$/.test(v) ? (v[0] === '"' ? `'${v}'` : `"${v}"`) : v);
+  p.skills.forEach((s, i) => { files[`skills/${folders[i]}/SKILL.md`] = strToU8(`---\nname: ${line(s.name)}\ndescription: ${line(s.about)}\n---\n\n${s.guide}\n`); });
   saveAs(plainName(p.name, "plugin") + ".zip", zipSync(files), "application/zip");
 }
 

@@ -33,6 +33,7 @@ function down(e) {
 }
 function drag(e) {
   if (!from || e.pointerId !== from.id) return;
+  if (!(e.buttons & 1)) return stop();      // let go outside the bar, before it was a drag
   const d = place(e) - from.p;
   if (!dragging.value) { if (Math.abs(d) < 6) return; dragging.value = true; row.value.setPointerCapture(from.id); }
   const w = step();

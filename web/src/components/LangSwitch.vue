@@ -14,6 +14,7 @@ let from = null, dragged = false;
 function down(e) { dragged = false; if (!e.button) from = { x: e.clientX, id: e.pointerId }; }
 function move(e) {
   if (from?.id !== e.pointerId) return;
+  if (!(e.buttons & 1)) return stop();      // let go outside the switch, before it was a drag
   const d = e.clientX - from.x;
   if (!dragging.value) { if (Math.abs(d) < 6) return; dragging.value = true; row.value.setPointerCapture(from.id); }
   shift.value = at.value ? Math.max(-half(), Math.min(0, d)) : Math.min(half(), Math.max(0, d));

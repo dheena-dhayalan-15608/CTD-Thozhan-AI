@@ -39,6 +39,17 @@ for (const width of [1280, 360]) test(`the language: a tap on either side, or a 
   await pick("English").click(); expect(await lang(page)).toBe("en en");
 });
 
+test("letting go outside the switch or the bar of parts leaves nothing held", async ({ page }) => {
+  await ready(page, {});
+  for (const [leaf, side] of [[".topbar .langswitch i", [0, 200]], [".tabrow [data-tab=chat]", [300, 0]]]) {
+    const b = await page.locator(leaf).boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + side[0], y + side[1]); await page.mouse.up();
+    await page.mouse.move(x + (side[1] ? 20 : 0), y + (side[0] ? 30 : 0), { steps: 3 });
+    await expect(page.locator(".dragging")).toHaveCount(0);
+  }
+  expect(await lang(page)).toBe("en en");
+});
+
 test("a key chooses at once after a drag, in the language switch and in the bar of parts", async ({ page }) => {
   await ready(page, {});
   await drag(page, .5); expect(await lang(page)).toBe("ta ta");

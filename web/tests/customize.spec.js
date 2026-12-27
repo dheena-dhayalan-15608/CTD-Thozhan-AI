@@ -273,6 +273,13 @@ test("a zip that is still being read is dropped when the learner cancels", async
   await expect(page.locator(".page h3").first()).toHaveText("New skill");      // the form opened meanwhile is still there
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(thing(page, "First pack")).toBeVisible(); await expect(page.locator(".thing")).toHaveCount(1);
+  /* the same for a plugin saved as .json, from before they were zips, when the learner has gone on */
+  await page.evaluate(() => { window.__read = null; const read = Blob.prototype.text; Blob.prototype.text = async function () { await new Promise(r => { window.__read = r; }); return read.call(this); }; });
+  const old = () => page.locator(".page input[type=file]").setInputFiles({ name: "old.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ kind: "plugin", name: "Old pack", prompts: ["Teach me"] })) });
+  await old(); await page.waitForFunction(() => window.__read);
+  await page.getByRole("radio", { name: "Shared by learners" }).click(); await page.evaluate(() => { window.__read(); window.__read = null; }); await page.waitForTimeout(300);
+  await page.getByRole("radio", { name: "Mine" }).click(); await expect(page.locator(".thing")).toHaveCount(1);
+  await old(); await page.waitForFunction(() => window.__read); await page.evaluate(() => window.__read()); await expect(thing(page, "Old pack")).toBeVisible();
 });
 
 test("skills with nearly the same name each keep their guide and their hook on the way out and in", async ({ page }) => {
@@ -286,6 +293,12 @@ test("skills with nearly the same name each keep their guide and their hook on t
   await add(page, "Plugin"); const kept = saved(page); await zip(page, bytes, "again.zip"); await expect(page.locator(".thing")).toHaveCount(2);
   const all = (await kept).request().postDataJSON().items.filter(x => x.kind === "plugin"), last = all[all.length - 1];
   expect(last.skills[last.hooks[0].value[1]]).toMatchObject({ name: "Tutor", guide: "One." });
+  /* quotes that belong to the text come through too */
+  await add(page, "Plugin"); const q = saved(page);
+  await zip(page, { "plugin.json": { name: "Quotes" }, "skills/a/SKILL.md": "---\nname: '\"Why\"'\ndescription: Ask \"why\"\n---\nAsk." }); await expect(thing(page, "Quotes")).toBeVisible(); await q;
+  const out = page.waitForEvent("download"); await thing(page, "Quotes").getByRole("button", { name: "Download" }).click(); const packed = await readFile(await (await out).path());
+  await add(page, "Plugin"); const back = saved(page); await zip(page, packed); await expect(page.locator(".thing")).toHaveCount(4);
+  for (const x of (await back).request().postDataJSON().items.filter(x => x.name === "Quotes")) expect(x.skills[0]).toMatchObject({ name: "\"Why\"", about: "Ask \"why\"" });
 });
 
 for (const lang of ["en", "ta"]) test("the zip box fits a phone: " + lang, async ({ page }) => {
@@ -317,5 +330,6 @@ test("Customize on a phone in Tamil fits the screen", async ({ page }) => {
   await page.goto("/#customize");
   await page.locator(".page").getByRole("button", { name: "தூண்டி", exact: true }).click();
   await expect(page.locator(".page form")).toBeVisible();
-  expect(await page.evaluate(() => { const p = document.querySelector(".page"); return p.scrollWidth <= p.clientWidth && document.documentElement.scrollWidth <= innerWidth; })).toBe(true);
+  /* the leaf behind the open tab slides into its place first */
+  await expect.poll(() => page.evaluate(() => { const p = document.querySelector(".page"); return p.scrollWidth <= p.clientWidth && document.documentElement.scrollWidth <= innerWidth; })).toBe(true);
 });

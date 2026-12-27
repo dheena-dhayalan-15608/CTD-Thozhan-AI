@@ -23,30 +23,32 @@ const skills = computed(() => [...props.site.map(s => ({ ...s, name: siteName(s)
 async function load() { failed.value = false; try { state.value = await mine.read(true); } catch { failed.value = true; } }
 onMounted(load);
 const tabs = computed(() => ["mine", "shared", ...(state.value?.owner ? ["waiting"] : [])]);
-/* A zip takes a moment to read. When the learner has cancelled or gone on to something else by then, it is left alone. */
+/* A file takes a moment to read. When the learner has cancelled or gone on to something else by then, it is left alone. */
 let reading = 0;
-function leaveZip() { reading++; if (busy.value === "zip") busy.value = ""; }
-onBeforeUnmount(leaveZip);
-function go(k) { leaveZip(); tab.value = k; draft.value = null; said.value = trouble.value = sure.value = ""; }
+function leaveFile() { reading++; if (busy.value === "zip") busy.value = ""; }
+onBeforeUnmount(leaveFile);
+function go(k) { leaveFile(); tab.value = k; draft.value = null; said.value = trouble.value = sure.value = ""; }
 const status = x => (state.value?.waiting?.includes(x.id) ? "waiting" : state.value?.shared?.includes(x.id) ? "shared" : x.asked && state.value ? "no" : "");
 const chosen = computed(() => mine.items.filter(x => x.kind === "lib").map(x => ({ ...mine.library.find(l => l.id === x.id), id: x.id, on: x.on })).filter(x => x.kind));
 /* servers are not among the learner's own: they are only suggested */
 const suggested = computed(() => (state.value?.waiting || []).filter(id => !mine.used(id)));
 const shelf = computed(() => mine.library.filter(x => !kind.value || x.kind === kind.value).slice().sort((a, b) => a.name.localeCompare(b.name)));
 
-function write(d) { leaveZip(); said.value = trouble.value = sure.value = ""; draft.value = d; }
+function write(d) { leaveFile(); said.value = trouble.value = sure.value = ""; draft.value = d; }
 async function upload(file) {
   picker.value.value = "";
   if (!file) return;
   if (isZip(file)) return plugin(file);
-  const d = file.size < 200000 ? fromFile(file.name, await file.text()) : null;
+  leaveFile();
+  const turn = reading, d = file.size < 200000 ? fromFile(file.name, await file.text()) : null;
+  if (turn !== reading) return;
   /* a plugin saved from here before plugins were zips */
   if (d?.kind === "plugin") { const bad = wrong(d); if (bad) { trouble.value = t(bad); return; } return save(d); }
   if (d) write(d); else { trouble.value = t("cuBadFile"); }
 }
 /* A plugin is added as it is in the zip, or takes the place of the one with this id */
 async function plugin(file, id = "") {
-  leaveZip();
+  leaveFile();
   const turn = reading;
   said.value = trouble.value = ""; busy.value = "zip";
   try {

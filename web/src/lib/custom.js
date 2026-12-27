@@ -43,7 +43,7 @@ export function fromFile(name, text) {
   }
   const m = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text.replace(/\r\n?/g, "\n"));
   /* a value may go on over the next lines, which start with a space */
-  const head = m ? Object.fromEntries(m[1].replace(/^([\w-]+:)[ \t]*[>|][+-]?[ \t]*$/gm, "$1").replace(/\n[ \t]+/g, " ").split("\n").map(l => [l.slice(0, l.indexOf(":")).trim().toLowerCase(), l.slice(l.indexOf(":") + 1).trim().replace(/^["']|["']$/g, "")])) : {};
+  const head = m ? Object.fromEntries(m[1].replace(/^([\w-]+:)[ \t]*[>|][+-]?[ \t]*$/gm, "$1").replace(/\n[ \t]+/g, " ").split("\n").map(l => [l.slice(0, l.indexOf(":")).trim().toLowerCase(), l.slice(l.indexOf(":") + 1).trim().replace(/^(["'])(.*)\1$/, "$2")])) : {};
   if (!(m ? m[2] : text).trim()) return null;
   return { ...blank("skill"), name: line(head.name || name.replace(/\.\w+$/, "").replace(/[-_]+/g, " "), 40), about: line(head.about || head.description, 120), guide: guide(m ? m[2] : text) };
 }
