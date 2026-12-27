@@ -7,7 +7,7 @@ import { blank, fromFile, plainName, pure, saveAs, wrong, HOOKS, MAX_GUIDE, MAX_
 import { MODES } from "../config.js";
 
 const MAX_ZIP = 2 * 1024 * 1024, MAX_ENTRY = 200000, MAX_GUIDES = 40;
-const HEAD = /^(.*\/)?(?:\.claude-plugin\/)?plugin\.json$/i, GUIDE = /(?:^|\/)skills\/(?:.*\/)?([^/]+)\/skill\.md$|(?:^|\/)skills\/([^/]+)\.md$/i, JUNK = /(?:^|\/)(?:__MACOSX\/|\.DS_Store$|Thumbs\.db$)|\/$/;
+const HEAD = /(?:^|\/)plugin\.json$/i, GUIDE = /(?:^|\/)skills\/(?:.*\/)?([^/]+)\/skill\.md$|(?:^|\/)skills\/([^/]+)\.md$/i, JUNK = /(?:^|\/)(?:__MACOSX\/|\.DS_Store$|Thumbs\.db$)|\/$/;
 export class ZipError extends Error { constructor(code, words = {}) { super(code); this.code = code; this.words = words; } }
 export const isZip = file => /\.zip$/i.test(file.name) || /zip/.test(file.type);
 const list = v => (Array.isArray(v) ? v : []);
@@ -23,7 +23,7 @@ export async function fromZip(file, site = []) {
   } catch { throw new ZipError("cuZipBad"); }
   /* the plugin.json nearest to the top says where the plugin starts: often in a folder of its own */
   const depth = n => n.split("/").length, head = Object.keys(files).filter(n => HEAD.test(n)).sort((a, b) => depth(a) - depth(b))[0];
-  const top = head ? HEAD.exec(head)[1] || "" : "";
+  const top = head ? head.replace(/(?:\.claude-plugin\/)?plugin\.json$/i, "") : "";
   let about = {};
   if (head) { try { about = JSON.parse(strFromU8(files[head]).replace(/^\ufeff/, "")); } catch { throw new ZipError("cuZipJson"); } if (!about || typeof about !== "object" || Array.isArray(about)) throw new ZipError("cuZipJson"); }
   const skills = Object.keys(files).filter(n => n.startsWith(top) && GUIDE.test(n)).sort().map(n => {
