@@ -2,6 +2,7 @@
 /* Asked once, before anything else. The two answers look the same and nothing says what each one leads to, so
    that there is no reason to give a false one. The dialog cannot be closed without an answer. */
 import { onMounted, ref } from "vue";
+import LangSwitch from "./LangSwitch.vue";
 import { useSettings } from "../stores/settings.js";
 import { pageLink } from "../config.js";
 import { t } from "../i18n.js";
@@ -13,7 +14,7 @@ function pick(age) { settings.setAge(age); emit("done"); }
 <template>
   <dialog ref="box" class="modal" aria-labelledby="age-title" @cancel.prevent @close="!settings.age && box.showModal()">
     <div class="modal-in">
-      <header><h2 id="age-title">{{ t("ageTitle") }}</h2><button type="button" class="langbtn" :lang="settings.lang === 'ta' ? 'en' : 'ta'" @click="settings.chooseLang(settings.lang === 'ta' ? 'en' : 'ta')">{{ t("language") }}</button></header>
+      <header><h2 id="age-title">{{ t("ageTitle") }}</h2><LangSwitch /></header>
       <p>{{ t("whatIs") }}</p>
       <p>{{ t("ageAi") }}</p>
       <p>{{ t("agePrivate") }}</p>

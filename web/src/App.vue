@@ -8,6 +8,7 @@ import SideIcon from "./components/SideIcon.vue";
 import Modal from "./components/Modal.vue";
 import AgeGate from "./components/AgeGate.vue";
 import AccountButton from "./components/AccountButton.vue";
+import LangSwitch from "./components/LangSwitch.vue";
 import TabBar from "./components/TabBar.vue";
 import HistoryPage from "./components/HistoryPage.vue";
 import SpacePage from "./components/SpacePage.vue";
@@ -217,11 +218,11 @@ function onEsc() { if (!dialog.value && panel.value) closePanel(); }
         </div>
         <h1><span>{{ t("brand") }}</span></h1>
         <div>
-          <button v-if="chat || page !== 'chat'" type="button" class="topnew" :aria-label="t('newChat')" :title="t('newChat')" @click="newChat()"><SideIcon n="chat" /><span>{{ t("newChat") }}</span></button>
+          <button v-if="chat || page !== 'chat'" type="button" class="iconbtn topnew" :aria-label="t('newChat')" :title="t('newChat')" @click="newChat()"><SideIcon n="chat" /></button>
           <!-- on a phone these are in Settings; the language stays at hand until the first question -->
           <button type="button" class="iconbtn roomy" :aria-label="t('theme')" :title="t('theme')" @click="settings.toggleTheme()"><Ic :n="settings.theme === 'dark' ? 'sun' : 'moon'" /></button>
           <button type="button" :class="['iconbtn', 'roomy', 'doodlebtn', { on: settings.doodles }]" :aria-label="t('doodles')" :title="t('doodles')" :aria-pressed="settings.doodles" @click="settings.toggleDoodles()"><SideIcon n="kolam" /></button>
-          <button type="button" :class="['langbtn', { roomy: chat || page !== 'chat' }]" :lang="settings.lang === 'ta' ? 'en' : 'ta'" @click="settings.chooseLang(settings.lang === 'ta' ? 'en' : 'ta')">{{ t("language") }}</button>
+          <LangSwitch :class="{ roomy: chat || page !== 'chat' }" />
         </div>
       </header>
       <div v-if="problem" class="banner" role="status">{{ t(problem) }} <button v-if="problem === 'unreachable'" type="button" class="linkbtn" @click="check">{{ t("retry") }}</button></div>

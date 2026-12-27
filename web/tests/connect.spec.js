@@ -153,7 +153,7 @@ test("the chat sits in its own panel, covers no words, goes straight to the conv
   expect(await apart()).toBe(true);
   const ground = () => chat.locator("body").evaluate(b => b.ownerDocument.defaultView.getComputedStyle(b).backgroundColor);
   const before = await ground();
-  await page.locator(".topbar .iconbtn").first().click();
+  await page.getByRole("button", { name: "Light or dark" }).click();
   await expect.poll(ground).not.toBe(before);
   /* it follows the panel when the size of the browser changes */
   await page.setViewportSize({ width: 1500, height: 900 });

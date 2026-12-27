@@ -205,7 +205,7 @@ test("a signed-in learner finds the chat on another device, and signing out clea
 test("Tamil, on a phone, with nothing wider than the screen", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");
-  await page.locator(".langbtn").click();
+  await page.locator(".topbar").getByRole("radio", { name: "தமிழ்" }).click();
   await expect(page.locator(".welcome h2")).toHaveText("வணக்கம்");
   const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(".welcome,.scroller,.topbar,.tabbar")].every(e => e.scrollWidth <= e.clientWidth + 1));
   expect(await fits()).toBe(true);

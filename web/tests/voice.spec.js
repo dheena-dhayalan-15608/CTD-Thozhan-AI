@@ -76,8 +76,8 @@ test("the words go where the cursor was, and what was typed stays", async ({ pag
 test("the language spoken can be changed while speaking and is remembered, apart from the site's language", async ({ page }) => {
   await ready(page);
   await say(page);
-  await expect(page.getByRole("radio", { name: "English" })).toHaveAttribute("aria-checked", "true");
-  await page.getByRole("radio", { name: "தமிழ்" }).click();
+  await expect(page.locator(".voice").getByRole("radio", { name: "English" })).toHaveAttribute("aria-checked", "true");
+  await page.locator(".voice").getByRole("radio", { name: "தமிழ்" }).click();
   await finish(page).click();
   await expect(box(page)).toHaveValue("RAM என்றால் என்ன?");
   await page.reload();
