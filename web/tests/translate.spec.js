@@ -119,6 +119,7 @@ test("a lost not, a lost piece of code, Tamil and Tanglish stay as they were wri
   await ask(page, "It is 5 N, so F = ma in SalesIQ.\nYou must not touch the wire.\nA) four\nx = 5\nprint(x);");
   await expect(page.locator(".bubble").last()).toHaveText("தமிழ் It is 5 N, so F = ma in SalesIQ.\nYou must not touch the wire.\nதமிழ் A) four\nx = 5\nprint(x);");
   expect(await asked(page)).toEqual(expect.arrayContaining(["It is {1}, so {2} in {3}.", "You must not touch the wire.", "{1} four"]));
+  await ask(page, "Tell me about Zoho SalesIQ\nUse SalesIQ now"); expect(await asked(page)).toEqual(expect.arrayContaining(["Tell me about {1}", "Use {1} now"]));
   await page.evaluate(() => { window.__lose = true; });
   await ask(page, "Why does print(y) fail here?");
   await expect(page.locator(".bubble").last()).toHaveText("Why does print(y) fail here?");

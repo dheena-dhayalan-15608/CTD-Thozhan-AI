@@ -19,7 +19,7 @@ const KEEP = new RegExp([
   "\\b[\\w.]+\\([^()\\n]*\\)",                                                                                      // print(x)
   "\\b[A-Za-z]\\w{0,2}\\s?=\\s?(?:\\d[\\d.]*|[A-Za-z][\\w²³]{0,2})(?:\\s?[×*/+^−-]\\s?(?:\\d[\\d.]*|[A-Za-z][\\w²³]{0,2}\\b))*",      // F = ma
   "\\b\\d[\\d.,]*\\s?(?:[NJWAVKCFLT]|k?[gm]|[cmk]m|m?s|m?L|k?Pa|k?Hz|mol|m/s²?|km/h|°[CF])(?![\\w'])",
-  "\\b[A-Za-z]*[a-z][A-Z]\\w*|\\b[A-Z]{2,}[a-z]?[A-Z0-9]*\\b"                                                       // SalesIQ, HTML
+  "\\b(?:[A-Z][a-z]+\\s)?[A-Za-z]*[a-z][A-Z]\\w*|\\b[A-Z]{2,}[a-z]?[A-Z0-9]*\\b"                                                       // SalesIQ, HTML
 ].join("|"), "g");
 /* a line of a program that somebody pasted */
 const CODE = /[;{}]\s*$|^\s*(?:def|class|for|while|if|elif|else|try|except|with)\b.*:\s*$|^\s*(?:import|from|#include|return|const|let|var|public|private|static|print|console|System)\b.*[(;=.<]|^\s*import \w+\s*$|^\s*[\w.[\]]+\s*[-+*/]?=\s*\S|^\s{4,}\S|^\s*(?:\$|>>>)\s/;
@@ -30,7 +30,12 @@ function pack(run) {
   const kept = [], pairs = [];
   let line = "";
   for (const p of run) {
-    if (p.text !== undefined) line += p.text.replace(KEEP, x => (kept.push({ text: x }), `{${kept.length}}`));
+    if (p.text !== undefined) line += p.text.replace(KEEP, (x, i) => {
+      /* "Zoho SalesIQ" is one name, but in front the first word can be any: "Use SalesIQ" */
+      const first = /^[A-Z][a-z]+\s(?=\S+$)/.exec(x), loose = first && (!i || /[.!?:]\s*$/.test(p.text.slice(0, i))) ? first[0] : "";
+      kept.push({ text: x.slice(loose.length) });
+      return `${loose}{${kept.length}}`;
+    });
     else if (p.stay) { kept.push(p); line += `{${kept.length}}`; }
     else if (p.open) { pairs.push(p.open); line += `<b${pairs.length}>`; }
     else line += `</b${pairs.indexOf(p.close) + 1}>`;
