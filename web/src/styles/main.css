@@ -506,7 +506,7 @@ button.filechip:hover{border-color:var(--accent);background:var(--accent-soft)}
 @media (min-width:861px) and (max-height:950px){.tabrow{grid-template-rows:repeat(var(--n),4rem)}.tabrow button{gap:.15rem}}
 @media (min-width:861px) and (max-height:830px){.tabrow{grid-template-rows:repeat(var(--n),3.4rem)}.tabrow button{gap:.05rem;font-size:.84rem;line-height:1.15}.tabrow .ic{width:1.4rem;height:1.4rem}.leaf::before{inset:.12rem .3rem}}
 @media (min-width:861px) and (max-height:710px){.tabrow{grid-template-rows:repeat(var(--n),2.75rem)}.tabrow button{gap:0;font-size:.82rem;line-height:1.1}.tabrow .ic{width:1.35rem;height:1.35rem}.leaf::before{inset:.1rem .3rem}.tabbar .who{padding-block:.3rem}}
-@media (max-width:350px){.topbar .langswitch button{min-width:1.75rem;padding:0;font-size:.82rem}:root:lang(ta) .topbar h1{font-size:.79rem}.topbar .mark{width:25px;height:25px}.topbar h1{font-size:.84rem}.topbar .who-name{font-size:.84rem}}
+@media (max-width:350px){.topbar .langswitch button{min-width:1.75rem;padding:0;font-size:.82rem}:root:lang(ta) .topbar h1{font-size:.73rem;letter-spacing:-.02em}.topbar .mark{width:25px;height:25px}.topbar h1{font-size:.84rem}.topbar .who-name{font-size:.84rem}}
 @media (max-width:640px){.skillset.owner small{display:none}}
 @media (max-height:480px){.tabrow button{height:2.75rem}}
 
