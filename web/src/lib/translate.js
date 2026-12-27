@@ -63,12 +63,17 @@ function unbold(run, all) {
   run.forEach((p, i) => { if (p.open && p.open.tagName !== "A") { const inner = words(run.slice(i + 1, run.findIndex(x => x.close === p.open))); if (all || (NOT.test(inner) && inner.trim().split(/\s+/).length < 5)) off.add(p.open); } });
   return run.filter(p => !off.has(p.open || p.close));
 }
+/* an English word that stays English is often sent back in small letters */
+function asWritten(said, line) {
+  const own = new Map((line.match(/[A-Za-z]{2,}/g) || []).map(w => [w.toLowerCase(), w]));
+  return said.replace(/[A-Za-z]{2,}/g, w => own.get(w.toLowerCase()) || w);
+}
 async function turn(run, translate) {
   const all = words(run);
   if (!/[A-Za-z]{2}/.test(all.replace(KEEP, " ")) || /[\u0b80-\u0bff]/.test(all)) return run;
   /* as it is, then without the bold words, when they did not come through */
   for (const some of [unbold(run), unbold(run, true)]) {
-    const packed = pack(some), said = await translate(packed.line.trim());
+    const packed = pack(some), said = asWritten(await translate(packed.line.trim()), packed.line);
     if (!/[\u0b80-\u0bff]/.test(said) || (NOT.test(all) && !TAMIL_NOT.test(said))) continue;
     const back = unpack(said, packed);
     if (back) return [{ text: /^\s*/.exec(packed.line)[0] }, ...back, { text: /\s*$/.exec(packed.line)[0] }];
