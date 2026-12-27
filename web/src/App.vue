@@ -22,6 +22,7 @@ import CustomizePage from "./components/CustomizePage.vue";
 import ConnectPage from "./components/ConnectPage.vue";
 import SettingsPage from "./components/SettingsPage.vue";
 import ReportDialog from "./components/ReportDialog.vue";
+import FetchBar from "./components/FetchBar.vue";
 import Ic from "./components/Ic.vue";
 import { useChats } from "./stores/chats.js";
 import { useSettings } from "./stores/settings.js";
@@ -237,7 +238,7 @@ function onEsc() { if (!dialog.value && panel.value) closePanel(); }
       <div v-if="notice" class="banner" role="status">{{ t(notice) }} <button v-if="notice === 'spSignIn'" type="button" class="linkbtn" @click="show({ kind: 'account' })">{{ t("signIn") }}</button> <button type="button" class="linkbtn" @click="notice = ''; spaces.dropInvite()">{{ t("close") }}</button></div>
       <!-- once, when there is something to show in Tamil: the browser fetches its translator only after a tap -->
       <div v-if="tl.wanted && tl.needed && tl.state === 'ask'" class="banner due" role="status"><span>{{ t(tl.failed ? "trFailed" : "trAsk") }}</span><button type="button" class="btn small" @click="tl.start">{{ t(tl.failed ? "retry" : "trYes") }}</button><button type="button" class="btn quiet small" @click="tl.stop">{{ t("trNo") }}</button></div>
-      <div v-else-if="tl.wanted && tl.state === 'loading' && tl.needed" class="banner" role="status">{{ t("trLoading") }} <progress :value="tl.got" max="100" :aria-label="t('trLoading')" /></div>
+      <FetchBar v-else-if="tl.wanted && tl.state === 'loading' && tl.needed" :at="tl.got" />
       <div v-if="chats.full" class="banner" role="alert">{{ t("storageFull") }}</div>
 
       <div v-if="planner.due" class="banner due" role="status"><span>{{ t("planDue", { x: planner.due.plan.title, time: niceTime(planner.due.plan.time, settings.lang) }) }}</span><button type="button" class="btn small" @click="study(t(planner.due.plan.kind === 'exam' ? 'planRevise' : 'planTeach', { x: planner.due.plan.title })); planner.putAway(planner.due)">{{ t("planStart") }}</button><button type="button" class="btn quiet small" @click="planner.putAway(planner.due)">{{ t("close") }}</button></div>

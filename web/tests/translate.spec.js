@@ -11,7 +11,7 @@ async function ready(page, { user = "", lang = "en", has = "downloadable", none 
       create: async ({ monitor }) => {
         if ((localStorage.getItem("__has") || has) !== "available" && !navigator.userActivation.isActive) throw new DOMException("a tap is needed", "NotAllowedError");
         if (window.__fail) throw new Error("no room");
-        const e = new EventTarget(); monitor(e); e.dispatchEvent(Object.assign(new Event("downloadprogress"), { loaded: .5 }));
+        const e = new EventTarget(); monitor(e); (window.__at = loaded => e.dispatchEvent(Object.assign(new Event("downloadprogress"), { loaded })))(.5);
         if (window.__slow) await new Promise(r => { window.__go = r; });
         localStorage.setItem("__has", "available");
         return { translate: async x => { (window.__asked ||= []).push(x); return "தமிழ் " + (window.__lose ? x.replace(/\{1\}/, "") : x); } };
@@ -41,7 +41,9 @@ test("a chat is shown in Tamil after one yes, with a way to the original, and En
   await expect(page.locator(".bubble")).toHaveText("What is a loop?");
   await page.evaluate(() => { window.__slow = true; });
   await page.getByRole("button", { name: "தமிழில் காட்டு" }).click();
-  await expect(page.locator(".banner progress")).toHaveAttribute("value", "50");
+  await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "50"); await expect(page.locator(".fetch-n")).toHaveText("50%");
+  await page.evaluate(() => window.__at(1));      // all here, but not started yet: no number
+  await expect(page.locator(".fetchbar")).toContainText("கிட்டத்தட்ட தயார்"); await expect(page.locator(".fetch-n")).toHaveCount(0); await expect(page.getByRole("progressbar")).not.toHaveAttribute("aria-valuenow", /./);
   await page.evaluate(() => window.__go());
   await expect(page.locator(".bubble")).toHaveText("தமிழ் What is a loop?");
   await expect(page.locator(".amen .prose")).toContainText("தமிழ் ");
@@ -137,6 +139,8 @@ for (const width of [320, 1280]) test(`the question, the label and the setting f
   await ready(page, { lang: "ta" });
   const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll(".banner,.machine,.looks,.msg")].every(e => e.scrollWidth <= e.clientWidth + 1));
   await ask(page, "What is a loop?"); await expect(banner(page)).toBeVisible(); expect(await fits()).toBe(true);
-  await page.getByRole("button", { name: "தமிழில் காட்டு" }).click(); await expect(page.locator(".amen .machine")).toBeVisible(); expect(await fits()).toBe(true);
+  await page.evaluate(() => { window.__slow = true; });
+  await page.getByRole("button", { name: "தமிழில் காட்டு" }).click(); await expect(page.locator(".fetchbar")).toBeVisible(); expect(await fits()).toBe(true);
+  await page.evaluate(() => window.__go()); await expect(page.locator(".amen .machine")).toBeVisible(); expect(await fits()).toBe(true);
   await page.goto("/#settings/looks"); await expect(page.locator(".looks")).toBeVisible(); expect(await fits()).toBe(true);
 });
