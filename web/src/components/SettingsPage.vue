@@ -24,6 +24,7 @@ import { useNotebook } from "../stores/notebook.js";
 import { usePlanner } from "../stores/planner.js";
 import { useProgress } from "../stores/progress.js";
 import { useSpaces } from "../stores/spaces.js";
+import { useTranslate } from "../stores/translate.js";
 import { t } from "../i18n.js";
 const props = defineProps({ can: { type: Object, default: null }, part: { type: String, default: "" }, draft: { type: String, default: "" }, back: { type: String, default: "chat" }, inside: Boolean });
 const emit = defineEmits(["removeall", "removeaccount", "under18", "page", "open", "changed", "back", "dialog"]);
@@ -34,6 +35,7 @@ onMounted(async () => { await Promise.all([chats.flush(), notebook.flush(), plan
 /* only for the words about Skills: the server checks again before anything is changed */
 onMounted(async () => { if (account.user) try { owner.value = !!(await request("GET", "/skills")).owner; } catch { /* the words are then those for every learner */ } });
 
+const { tr } = useTranslate();
 const media = matchMedia("(min-width: 960px)"), roomy = ref(media.matches), turned = () => { roomy.value = media.matches; };      // the same width as in main.css
 onMounted(() => media.addEventListener("change", turned));
 onBeforeUnmount(() => media.removeEventListener("change", turned));
@@ -70,7 +72,7 @@ const about = computed(() => (shown.value === "skills" && owner.value ? t("skill
       <nav :aria-label="t('settings')"><ul>
         <li v-for="p in found" :key="p.id"><button type="button" :aria-current="shown === p.id ? 'page' : null" @click="emit('page', ['memory', 'skills', 'activity'].includes(p.id) ? p.id : 'settings/' + p.id)"><Ic v-if="p.icon === 'face'" n="user" /><SideIcon v-else :n="p.icon" /><span>{{ t("set_" + p.id) }}</span><i v-if="p.count?.()" class="tally">{{ p.count() }}</i><Ic v-if="!roomy" n="chevron" class="to" /></button>
           <template v-if="p.id === 'spaces'"><button type="button" class="more-one" :aria-label="t('spNew')" :title="t('spNew')" @click="emit('dialog', { kind: 'space', title: '', stay: true })"><Ic n="plus" /></button>
-            <ul v-if="spaces.inside.length" class="branch"><li v-for="s in spaces.inside" :key="s.id"><button type="button" :aria-current="space === s.id ? 'true' : null" @click="emit('page', 'settings/space-' + s.id)"><span>{{ s.name }}</span><i v-if="s.waiting" class="tally">{{ s.waiting }}</i></button></li></ul></template></li>
+            <ul v-if="spaces.inside.length" class="branch"><li v-for="s in spaces.inside" :key="s.id"><button type="button" :aria-current="space === s.id ? 'true' : null" @click="emit('page', 'settings/space-' + s.id)"><span>{{ tr(s.name) }}</span><i v-if="s.waiting" class="tally">{{ s.waiting }}</i></button></li></ul></template></li>
       </ul></nav>
       <p v-if="!found.length" class="quiet" role="status">{{ t("setNone") }}</p>
     </aside>

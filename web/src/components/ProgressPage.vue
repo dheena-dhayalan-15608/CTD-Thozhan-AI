@@ -7,6 +7,7 @@ import { useProgress } from "../stores/progress.js";
 import { usePlanner } from "../stores/planner.js";
 import { useSettings } from "../stores/settings.js";
 import { dateOf, niceDay, plus } from "../lib/days.js";
+import { useTranslate } from "../stores/translate.js";
 import { t } from "../i18n.js";
 const emit = defineEmits(["quiz", "page"]);
 const book = useProgress(), planner = usePlanner(), settings = useSettings();
@@ -34,6 +35,7 @@ const topics = computed(() => {
 const mastered = computed(() => topics.value.filter(x => x.mastered).length);
 const draft = ref("");
 function add() { if (draft.value.trim() && book.addTopic(draft.value)) draft.value = ""; }
+const { tr, was } = useTranslate();
 </script>
 <template>
   <p class="quiet">{{ t("progWhat") }}</p>
@@ -60,9 +62,9 @@ function add() { if (draft.value.trim() && book.addTopic(draft.value)) draft.val
     <h3>{{ t("progTopics") }}</h3><p class="quiet topicnote">{{ t("progTopicsWhat") }}</p>
     <ul v-if="topics.length">
       <li v-for="x in topics" :key="x.id" class="plan topic">
-        <span class="planname"><b>{{ x.name }}</b><small>{{ x.mastered ? t("progSince", { day: niceDay(x.mastered, settings.lang, planner.today) }) : t("progTimes", { n: x.done }) }}</small></span>
+        <span class="planname"><b :title="was(x.name)">{{ tr(x.name) }}</b><small>{{ x.mastered ? t("progSince", { day: niceDay(x.mastered, settings.lang, planner.today) }) : t("progTimes", { n: x.done }) }}</small></span>
         <button type="button" class="btn quiet small" @click="emit('quiz', t('progQuiz', { x: x.name }))">{{ t("m_quiz") }}</button>
-        <label class="tick mastered"><input type="checkbox" :checked="!!x.mastered" :aria-label="t('progMark', { x: x.name })" @change="book.master(x.name, $event.target.checked)"><span aria-hidden="true">{{ t("progDone") }}</span></label>
+        <label class="tick mastered"><input type="checkbox" :checked="!!x.mastered" :aria-label="t('progMark', { x: tr(x.name) })" @change="book.master(x.name, $event.target.checked)"><span aria-hidden="true">{{ t("progDone") }}</span></label>
         <button v-if="x.kept" type="button" class="chatmore" :aria-label="t('fileRemove', { name: x.name })" @click="book.removeTopic(x.id)"><Ic n="close" /></button>
       </li>
     </ul>

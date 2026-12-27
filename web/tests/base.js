@@ -14,6 +14,7 @@ function profiles(baseURL) {
     async newContext(options = {}) {
       const dir = await mkdtemp(join(tmpdir(), "amen-test-"));
       const context = await chromium.launchPersistentContext(dir, { executablePath, baseURL, viewport: { width: 1280, height: 720 }, ...options });
+      await context.addInitScript(() => { delete window.Translator; });      // Ulaa has a real one, which would fetch 100 MB; translate.spec.js has a stand-in
       open.push({ context, dir });
       return context;
     },

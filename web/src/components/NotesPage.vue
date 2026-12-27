@@ -5,19 +5,24 @@ import { computed, nextTick, onBeforeUnmount, ref } from "vue";
 import Ic from "./Ic.vue";
 import { useNotebook, MAX_TITLE, MAX_TEXT } from "../stores/notebook.js";
 import { useSettings } from "../stores/settings.js";
+import Machine from "./Machine.vue";
 import { render } from "../lib/markdown.js";
 import { clock } from "../lib/when.js";
+import { useTranslate } from "../stores/translate.js";
 import { t } from "../i18n.js";
 const props = defineProps({ start: { type: String, default: "" } });
 const book = useNotebook(), settings = useSettings();
+const { tr, trHtml, was, wasHtml } = useTranslate();
 const openId = ref(props.start), writing = ref(false), find = ref(""), sure = ref(false), tooBig = ref(false), title = ref(null), list = ref(null);
 const note = computed(() => book.notes.find(n => n.id === openId.value) || null);
 const bare = s => s.replace(/```[^\n]*\n?|[*_`#>|$]+/g, " ").replace(/\s+/g, " ").trim();
 const name = n => n.title.trim() || bare(n.text).slice(0, 60) || t("noteNew");
-const shown = computed(() => { const q = find.value.trim().toLocaleLowerCase(); return q ? book.sorted.filter(n => (n.title + " " + n.text).toLocaleLowerCase().includes(q)) : book.sorted; });
+const shown = computed(() => { const q = find.value.trim().toLocaleLowerCase(); return q ? book.sorted.filter(n => (n.title + " " + tr(name(n)) + " " + n.text).toLocaleLowerCase().includes(q)) : book.sorted; });
 const out = computed(() => (note.value && !writing.value ? (settings.lang, render(note.value.text, [], { whole: true })) : null));
 
-function open(id, write = false) { openId.value = id; writing.value = write; sure.value = false; tooBig.value = false; if (write) nextTick(() => title.value?.focus()); }
+const original = ref(false), inTamil = computed(() => !!out.value && !!(was(name(note.value)) || wasHtml(out.value.html)));
+
+function open(id, write = false) { openId.value = id; writing.value = write; sure.value = false; tooBig.value = false; original.value = false; if (write) nextTick(() => title.value?.focus()); }
 function make() { const id = book.add(); if (id) open(id, true); }
 function shut() { const was = openId.value; openId.value = ""; writing.value = false; book.tidy(); book.flush(); nextTick(() => (list.value?.querySelector(`[data-note="${was}"]`) || document.querySelector(".newnote"))?.focus()); }
 function type(part, e) { tooBig.value = !book.change(openId.value, { [part]: e.target.value }); if (tooBig.value) e.target.value = note.value[part]; }
@@ -38,7 +43,7 @@ onBeforeUnmount(() => { book.tidy(); book.flush(); });
     <p v-if="!book.notes.length" class="quiet">{{ t("notesEmpty") }}</p>
     <p v-else-if="!shown.length" class="quiet" role="status">{{ t("noMatch") }}</p>
     <ul v-else ref="list" class="notelist">
-      <li v-for="n in shown" :key="n.id"><button type="button" :data-note="n.id" @click="open(n.id)"><b>{{ name(n) }}</b><small>{{ clock(n.at, settings.lang) }}<template v-if="n.title && bare(n.text)"> · {{ bare(n.text).slice(0, 140) }}</template></small></button></li>
+      <li v-for="n in shown" :key="n.id"><button type="button" :data-note="n.id" @click="open(n.id)"><b :title="was(name(n))">{{ tr(name(n)) }}</b><small>{{ clock(n.at, settings.lang) }}<template v-if="n.title && bare(n.text)"> · {{ tr(bare(n.text).slice(0, 140)) }}</template></small></button></li>
     </ul>
   </template>
   <template v-else>
@@ -50,8 +55,9 @@ onBeforeUnmount(() => { book.tidy(); book.flush(); });
       <button class="btn">{{ t("done") }}</button>
     </form>
     <article v-else class="noteread">
-      <header><h3>{{ name(note) }}</h3><time class="quiet" :datetime="new Date(note.at).toISOString()">{{ clock(note.at, settings.lang) }}</time></header>
-      <div class="prose" @click="copy" v-html="out.html" />
+      <header><h3>{{ original ? name(note) : tr(name(note)) }}</h3><time class="quiet" :datetime="new Date(note.at).toISOString()">{{ clock(note.at, settings.lang) }}</time></header>
+      <Machine v-if="inTamil" v-model="original" />
+      <div class="prose" @click="copy" v-html="original ? out.html : trHtml(out.html)" />
       <div v-if="!sure" class="notebtns"><button type="button" class="btn quiet" @click="open(note.id, true)"><Ic n="edit" />{{ t("edit") }}</button><button type="button" class="btn quiet danger" @click="sure = true"><Ic n="trash" />{{ t("remove") }}</button></div>
       <div v-else class="notebtns"><span>{{ t("noteDeleteSure") }}</span><button type="button" class="btn quiet" @click="sure = false">{{ t("cancel") }}</button><button type="button" class="btn danger" @click="drop">{{ t("remove") }}</button></div>
     </article>

@@ -36,9 +36,10 @@ import { loadAvatar, forgetAvatar } from "./avatar.js";
 import { desk, forgetDesk } from "./lib/salesiq.js";
 import { tellVisit } from "./lib/visit.js";
 import { CONTACT_EMAIL } from "./config.js";
+import { useTranslate } from "./stores/translate.js";
 import { t } from "./i18n.js";
 
-const chats = useChats(), settings = useSettings(), planner = usePlanner(), notebook = useNotebook(), customize = useCustomize(), spaces = useSpaces();
+const chats = useChats(), settings = useSettings(), planner = usePlanner(), notebook = useNotebook(), customize = useCustomize(), spaces = useSpaces(), tl = useTranslate(), { tr } = tl;
 const wide = matchMedia("(min-width: 1180px)"), side = matchMedia("(min-width: 861px)"), upright = ref(side.matches);      // as in main.css: a side bar from 861 on
 const turned = () => { upright.value = side.matches; };
 const health = ref(null), problem = ref("");
@@ -135,7 +136,7 @@ const adult = computed(() => settings.age === "adult");
 const can = computed(() => (adult.value ? health.value?.can : null));
 onBeforeUnmount(() => { side.removeEventListener("change", turned); removeEventListener("popstate", fromAddress); removeEventListener("hashchange", fromAddress); });
 /* the name of a chat is not in the title of another page, which the team's chat widget reads */
-watch(() => [settings.lang, chat.value?.title, page.value], () => { document.title = page.value !== "chat" ? t(page.value) + " · " + t("brand") : chat.value?.title ? chat.value.title + " · " + t("brand") : t("siteTitle"); }, { immediate: true });
+watch(() => [settings.lang, tr(chat.value?.title || ""), page.value], () => { document.title = page.value !== "chat" ? t(page.value) + " · " + t("brand") : chat.value?.title ? tr(chat.value.title) + " · " + t("brand") : t("siteTitle"); }, { immediate: true });
 
 /* follow the answer as it grows, unless the learner has scrolled up to read */
 const atEnd = ref(true);
@@ -234,6 +235,9 @@ function onEsc() { if (!dialog.value && panel.value) closePanel(); }
       <div v-else-if="account.ended && !goodbye" class="banner" role="status">{{ t("acEnded") }} <button type="button" class="linkbtn" @click="show({ kind: 'account' })">{{ t("signIn") }}</button> <button type="button" class="linkbtn" @click="goOnAsGuest">{{ t("close") }}</button></div>
       <div v-if="goodbye" class="banner" role="status">{{ t("accountGone") }} <button type="button" class="linkbtn" @click="goodbye = false">{{ t("close") }}</button></div>
       <div v-if="notice" class="banner" role="status">{{ t(notice) }} <button v-if="notice === 'spSignIn'" type="button" class="linkbtn" @click="show({ kind: 'account' })">{{ t("signIn") }}</button> <button type="button" class="linkbtn" @click="notice = ''; spaces.dropInvite()">{{ t("close") }}</button></div>
+      <!-- once, when there is something to show in Tamil: the browser fetches its translator only after a tap -->
+      <div v-if="tl.wanted && tl.needed && tl.state === 'ask'" class="banner due" role="status"><span>{{ t(tl.failed ? "trFailed" : "trAsk") }}</span><button type="button" class="btn small" @click="tl.start">{{ t(tl.failed ? "retry" : "trYes") }}</button><button type="button" class="btn quiet small" @click="tl.stop">{{ t("trNo") }}</button></div>
+      <div v-else-if="tl.wanted && tl.state === 'loading' && tl.needed" class="banner" role="status">{{ t("trLoading") }} <progress :value="tl.got" max="100" :aria-label="t('trLoading')" /></div>
       <div v-if="chats.full" class="banner" role="alert">{{ t("storageFull") }}</div>
 
       <div v-if="planner.due" class="banner due" role="status"><span>{{ t("planDue", { x: planner.due.plan.title, time: niceTime(planner.due.plan.time, settings.lang) }) }}</span><button type="button" class="btn small" @click="study(t(planner.due.plan.kind === 'exam' ? 'planRevise' : 'planTeach', { x: planner.due.plan.title })); planner.putAway(planner.due)">{{ t("planStart") }}</button><button type="button" class="btn quiet small" @click="planner.putAway(planner.due)">{{ t("close") }}</button></div>
@@ -271,7 +275,7 @@ function onEsc() { if (!dialog.value && panel.value) closePanel(); }
           <img src="/logo-mark.svg" alt="" width="72" height="72">
           <h2>{{ account.user?.first ? t("helloName", { name: account.user.first }) : t("hello") }}</h2>
           <p class="lede">{{ t("ask") }}</p>
-          <p v-if="chats.project" class="inwhich"><SideIcon n="project" /><span>{{ chats.project.name }}</span><button type="button" class="linkbtn" @click="newChat()">{{ t("leaveProject") }}</button></p>
+          <p v-if="chats.project" class="inwhich"><SideIcon n="project" /><span :title="tl.was(chats.project.name)">{{ tr(chats.project.name) }}</span><button type="button" class="linkbtn" @click="newChat()">{{ t("leaveProject") }}</button></p>
           <Composer ref="composer" :web="adult && !!health?.web" :can="can" :shown="page === 'chat'" @page="go" @new="newChat()" @newproject="show({ kind: 'project', assign: true })" @signin="show({ kind: 'account' })" @file="f => openPanel({ kind: 'file', file: f })" />
         </div>
       </div>
@@ -294,16 +298,16 @@ function onEsc() { if (!dialog.value && panel.value) closePanel(); }
       <form class="stack" @submit.prevent="makeSpace"><label>{{ t("spName") }}<input v-model="nameDraft" maxlength="60" autofocus></label><p class="quiet">{{ t("spSee") }}</p><p v-if="failed" class="bad" role="alert">{{ t(failed) }}</p><button class="btn" :disabled="busy || !nameDraft.trim()">{{ t("create") }}</button></form>
     </Modal>
     <Modal v-else-if="dialog?.kind === 'move'" :title="t('moveTo')" @close="dialog = null">
-      <div class="movelist"><button v-for="p in [...chats.projects, { id: '', name: t('noProject') }]" :key="p.id" type="button" :aria-pressed="(chats.list.find(c => c.id === dialog.id)?.project || '') === p.id" @click="chats.moveChat(dialog.id, p.id); dialog = null"><span>{{ p.name }}</span><Ic v-if="(chats.list.find(c => c.id === dialog.id)?.project || '') === p.id" n="check" /></button></div>
+      <div class="movelist"><button v-for="p in [...chats.projects, { id: '', name: t('noProject') }]" :key="p.id" type="button" :aria-pressed="(chats.list.find(c => c.id === dialog.id)?.project || '') === p.id" @click="chats.moveChat(dialog.id, p.id); dialog = null"><span>{{ tr(p.name) }}</span><Ic v-if="(chats.list.find(c => c.id === dialog.id)?.project || '') === p.id" n="check" /></button></div>
     </Modal>
     <Modal v-else-if="dialog?.kind === 'removeproject'" :title="t('deleteProject')" @close="dialog = null">
-      <p>{{ t("deleteProjectText", { name: dialog.title }) }}</p><div class="pair"><button type="button" class="btn quiet" autofocus @click="dialog = null">{{ t("cancel") }}</button><button type="button" class="btn danger" @click="chats.removeProject(dialog.id); dialog = null">{{ t("remove") }}</button></div>
+      <p>{{ t("deleteProjectText", { name: tr(dialog.title) }) }}</p><div class="pair"><button type="button" class="btn quiet" autofocus @click="dialog = null">{{ t("cancel") }}</button><button type="button" class="btn danger" @click="chats.removeProject(dialog.id); dialog = null">{{ t("remove") }}</button></div>
     </Modal>
     <Modal v-else-if="dialog?.kind === 'rename' || dialog?.kind === 'renameproject'" :title="t('rename')" @close="dialog = null">
       <form class="stack" @submit.prevent="saveName"><label>{{ t(dialog.kind === "rename" ? "newName" : "projectName") }}<input v-model="nameDraft" :maxlength="dialog.kind === 'rename' ? 120 : 60" autofocus></label><button class="btn" :disabled="!nameDraft.trim()">{{ t("done") }}</button></form>
     </Modal>
     <Modal v-else-if="dialog?.kind === 'remove'" :title="t('deleteOne')" @close="dialog = null">
-      <p>{{ t("deleteOneText", { title: dialog.title }) }}</p><div class="pair"><button type="button" class="btn quiet" autofocus @click="dialog = null">{{ t("cancel") }}</button><button type="button" class="btn danger" @click="chats.remove(dialog.id); dialog = null">{{ t("remove") }}</button></div>
+      <p>{{ t("deleteOneText", { title: tr(dialog.title) }) }}</p><div class="pair"><button type="button" class="btn quiet" autofocus @click="dialog = null">{{ t("cancel") }}</button><button type="button" class="btn danger" @click="chats.remove(dialog.id); dialog = null">{{ t("remove") }}</button></div>
     </Modal>
     <Modal v-else-if="dialog?.kind === 'removeaccount'" :title="t('accountDelete')" @close="dialog = null">
       <p>{{ t("accountDeleteWhat") }}</p><p>{{ t("accountDeleteOther") }}</p>

@@ -6,6 +6,7 @@ import Ic from "./Ic.vue";
 import { usePlanner, MAX_PLAN } from "../stores/planner.js";
 import { useSettings } from "../stores/settings.js";
 import { ahead, calendarFile, dateOf, daysTo, niceDay, niceTime, onDay, plus } from "../lib/days.js";
+import { useTranslate } from "../stores/translate.js";
 import { t } from "../i18n.js";
 const emit = defineEmits(["start"]);
 const book = usePlanner(), settings = useSettings();
@@ -31,6 +32,7 @@ function toCalendar(p) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 onBeforeUnmount(() => book.flush());
+const { tr, was } = useTranslate();
 </script>
 <template>
   <form v-if="form" class="stack planform" @submit.prevent="save" @keydown.esc.stop="shut">
@@ -55,17 +57,17 @@ onBeforeUnmount(() => book.flush());
     <p v-if="book.full" class="bad" role="status">{{ t("planFull") }}</p>
     <section v-if="exams.length && !picked" class="plans"><h3>{{ t("exams") }}</h3><ul>
       <li v-for="p in exams" :key="p.id" class="plan">
-        <strong class="until">{{ until(p.day) }}</strong><span class="planname"><b>{{ p.title }}</b><small>{{ [niceDay(p.day, settings.lang, book.today), p.time && niceTime(p.time, settings.lang)].filter(Boolean).join(" · ") }}</small></span>
-        <button type="button" class="btn quiet small" @click="emit('start', t('planRevise', { x: p.title }))">{{ t("planReviseBtn") }}</button><button type="button" class="chatmore" :aria-label="t('chatOptions', { title: p.title })" :aria-expanded="menu === p.id" @click="more(p.id)"><Ic n="more" /></button>
+        <strong class="until">{{ until(p.day) }}</strong><span class="planname"><b :title="was(p.title)">{{ tr(p.title) }}</b><small>{{ [niceDay(p.day, settings.lang, book.today), p.time && niceTime(p.time, settings.lang)].filter(Boolean).join(" · ") }}</small></span>
+        <button type="button" class="btn quiet small" @click="emit('start', t('planRevise', { x: p.title }))">{{ t("planReviseBtn") }}</button><button type="button" class="chatmore" :aria-label="t('chatOptions', { title: tr(p.title) })" :aria-expanded="menu === p.id" @click="more(p.id)"><Ic n="more" /></button>
         <div v-if="menu === p.id" class="planmenu"><template v-if="sure !== p.id"><button type="button" @click="toCalendar(p)"><Ic n="save" />{{ t("planCalendar") }}</button><button type="button" @click="edit(p)"><Ic n="edit" />{{ t("edit") }}</button><button type="button" class="bad" @click="sure = p.id"><Ic n="trash" />{{ t("remove") }}</button></template><template v-else><span>{{ t("planDelete") }}</span><button type="button" @click="sure = ''">{{ t("cancel") }}</button><button type="button" class="bad" @click="drop(p)">{{ t("remove") }}</button></template></div>
       </li></ul></section>
     <p v-if="!book.plans.length" class="quiet">{{ t("planEmpty") }}</p>
     <p v-else-if="picked && !groups[0].list.length" class="quiet" role="status">{{ t("planFree") }}</p>
     <section v-for="g in groups.filter(g => g.list.length)" :key="g.key" class="plans"><h3>{{ g.key ? t(g.key) : niceDay(picked, settings.lang, book.today) }}</h3><ul>
       <li v-for="e in g.list" :key="e.plan.id + e.day" :class="['plan', { done: e.done }]">
-        <label v-if="e.plan.kind !== 'exam' && e.day <= book.today" class="plantick"><input type="checkbox" :checked="e.done" :aria-label="t('planDone', { x: e.plan.title })" @change="book.tick(e.plan.id, e.day, $event.target.checked)"></label>
-        <span class="planname"><b>{{ e.plan.title }}</b><small v-if="when(e)">{{ when(e) }}</small></span>
-        <button v-if="!e.done" type="button" class="btn quiet small" @click="emit('start', t(e.plan.kind === 'exam' ? 'planRevise' : 'planTeach', { x: e.plan.title }))">{{ t(e.plan.kind === "exam" ? "planReviseBtn" : "planStart") }}</button><button type="button" class="chatmore" :aria-label="t('chatOptions', { title: e.plan.title })" :aria-expanded="menu === e.plan.id" @click="more(e.plan.id)"><Ic n="more" /></button>
+        <label v-if="e.plan.kind !== 'exam' && e.day <= book.today" class="plantick"><input type="checkbox" :checked="e.done" :aria-label="t('planDone', { x: tr(e.plan.title) })" @change="book.tick(e.plan.id, e.day, $event.target.checked)"></label>
+        <span class="planname"><b :title="was(e.plan.title)">{{ tr(e.plan.title) }}</b><small v-if="when(e)">{{ when(e) }}</small></span>
+        <button v-if="!e.done" type="button" class="btn quiet small" @click="emit('start', t(e.plan.kind === 'exam' ? 'planRevise' : 'planTeach', { x: e.plan.title }))">{{ t(e.plan.kind === "exam" ? "planReviseBtn" : "planStart") }}</button><button type="button" class="chatmore" :aria-label="t('chatOptions', { title: tr(e.plan.title) })" :aria-expanded="menu === e.plan.id" @click="more(e.plan.id)"><Ic n="more" /></button>
         <div v-if="menu === e.plan.id" class="planmenu"><template v-if="sure !== e.plan.id"><button type="button" @click="toCalendar(e.plan)"><Ic n="save" />{{ t("planCalendar") }}</button><button type="button" @click="edit(e.plan)"><Ic n="edit" />{{ t("edit") }}</button><button type="button" class="bad" @click="sure = e.plan.id"><Ic n="trash" />{{ t("remove") }}</button></template><template v-else><span>{{ t(e.plan.repeat ? "planDeleteAll" : "planDelete") }}</span><button type="button" @click="sure = ''">{{ t("cancel") }}</button><button type="button" class="bad" @click="drop(e.plan)">{{ t("remove") }}</button></template></div>
       </li></ul></section>
     <p v-if="book.plans.length" class="quiet">{{ t("planRemind") }}</p>

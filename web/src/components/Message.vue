@@ -3,17 +3,19 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import Face from "./Face.vue";
 import Ic from "./Ic.vue";
+import Machine from "./Machine.vue";
 import Thinking from "./Thinking.vue";
 import { render, PANEL_LINES } from "../lib/markdown.js";
 import { useChats } from "../stores/chats.js";
 import { useSettings } from "../stores/settings.js";
 import { useNotebook } from "../stores/notebook.js";
+import { useTranslate } from "../stores/translate.js";
 import { partName } from "../lib/part.js";
 import { clock } from "../lib/when.js";
 import { t } from "../i18n.js";
 const props = defineProps({ m: { type: Object, required: true }, index: { type: Number, required: true }, last: Boolean, mode: { type: String, default: "answer" }, memory: Boolean, notes: Boolean, question: { type: String, default: "" } });
 const emit = defineEmits(["code", "lesson", "autocode", "signin", "report", "file", "remember", "note"]);
-const chats = useChats(), settings = useSettings(), book = useNotebook();
+const chats = useChats(), settings = useSettings(), book = useNotebook(), tl = useTranslate();
 
 /* an answer kept in Notes, with the addresses of the web pages it names */
 const forNote = computed(() => props.m.content + (props.m.web?.length ? "\n\n" + t("fromWeb") + ":\n" + props.m.web.map(w => `- [${w.n}] ${w.url}`).join("\n") : ""));
@@ -29,6 +31,12 @@ watch(() => props.m.content, v => { cancelAnimationFrame(frame); if (!props.m.bu
 watch(() => props.m.busy, () => { cancelAnimationFrame(frame); shown.value = props.m.content; });
 onBeforeUnmount(() => cancelAnimationFrame(frame));
 const out = computed(() => (props.m.role === "assistant" ? (settings.lang, render(shown.value, props.m.web)) : null));
+
+/* in Tamil, once it is all there; what is kept, saved in Notes and sent on stays the original */
+const original = ref(false), prose = ref(null);
+const inTamil = computed(() => (props.m.busy || !props.m.content ? "" : props.m.role === "user" ? tl.was(props.m.content) && tl.tr(props.m.content) : tl.wasHtml(out.value.html) && tl.trHtml(out.value.html)) || "");
+/* what is copied is what is seen, but a long program is only a button there */
+const seen = () => (inTamil.value && !original.value && !out.value.codes.length ? prose.value.innerText : props.m.content);
 
 /* the first long piece of code in a new answer opens beside it, on screens with the room */
 let offered = !props.m.busy;
@@ -73,13 +81,15 @@ function saveEdit() { if (!draft.value.trim()) return; editing.value = false; ch
     </form>
     <template v-else>
       <div v-if="m.files?.length" class="files"><button v-for="(f, i) in m.files" :key="i" type="button" class="filechip" :title="t('fileSee', { name: f.name })" @click="emit('file', f)"><Ic n="file" /><span><b>{{ f.name }}</b><small v-if="f.part">{{ partName(f.part) }}</small></span></button></div>
-      <div class="bubble">{{ m.content }}</div>
+      <div class="bubble">{{ (!original && inTamil) || m.content }}</div>
+      <Machine v-if="inTamil" v-model="original" short />
       <div class="acts"><button v-if="memory" type="button" @click="emit('remember', m.content)"><Ic n="remember" />{{ t("remember") }}</button><button v-if="!chats.live" type="button" @click="startEdit"><Ic n="edit" />{{ t("edit") }}</button></div>
     </template>
   </article>
   <article v-else class="msg amen" :aria-busy="!!m.busy">
     <header class="by"><img src="/logo-mark.svg" alt="" width="34" height="34"><h3>{{ t("amen") }}</h3><time v-if="time" :datetime="time.iso">{{ time.text }}</time></header>
-    <div v-if="m.content" class="prose" @click="click" v-html="out.html" />
+    <div v-if="m.content" ref="prose" class="prose" @click="click" v-html="(!original && inTamil) || out.html" />
+    <Machine v-if="inTamil" v-model="original" />
     <Thinking v-if="m.busy && !m.content" :mode="mode" :searching="!!m.searching" />
     <template v-if="!m.busy">
       <div v-if="options.length" class="quizrow"><button v-for="o in options" :key="o" type="button" :aria-label="t('quizAnswer', { x: o })" @click="chats.send(o)">{{ o }}</button></div>
@@ -98,7 +108,7 @@ function saveEdit() { if (!draft.value.trim()) return; editing.value = false; ch
       <p v-if="m.asked && m.content" class="sources"><span>{{ t("cuAsked", { name: m.asked }) }}</span></p>
       <div v-if="m.web?.length && m.content" class="sources"><span>{{ t("fromWeb") }}</span><a v-for="w in m.web" :key="w.n" :href="w.url" :title="w.title" target="_blank" rel="noopener noreferrer nofollow"><b>{{ w.n }}</b>{{ w.site }}</a></div>
       <div v-if="m.sources?.length && m.content" class="sources"><span>{{ t("related") }}</span><button v-for="s in m.sources" :key="s.id" type="button" @click="emit('lesson', s)"><Ic n="book" />{{ (settings.lang === "ta" && s.titleTa) || s.title }}</button></div>
-      <div v-if="m.content" class="acts"><button type="button" @click="put(m.content, v => (copied = v))"><Ic :n="copied ? 'check' : 'copy'" />{{ copied ? t("copied") : t("copy") }}</button><button v-if="notes" type="button" @click="keep"><Ic :n="kept ? 'check' : 'note'" />{{ t(kept ? "noteKept" : "noteKeep") }}</button><button v-if="last && !m.error && !m.cut && !m.stopped" type="button" @click="chats.retry()"><Ic n="retry" />{{ t("retry") }}</button><button type="button" @click="emit('report')"><Ic n="flag" />{{ t("report") }}</button></div>
+      <div v-if="m.content" class="acts"><button type="button" @click="put(seen(), v => (copied = v))"><Ic :n="copied ? 'check' : 'copy'" />{{ copied ? t("copied") : t("copy") }}</button><button v-if="notes" type="button" @click="keep"><Ic :n="kept ? 'check' : 'note'" />{{ t(kept ? "noteKept" : "noteKeep") }}</button><button v-if="last && !m.error && !m.cut && !m.stopped" type="button" @click="chats.retry()"><Ic n="retry" />{{ t("retry") }}</button><button type="button" @click="emit('report')"><Ic n="flag" />{{ t("report") }}</button></div>
       <p v-if="noRoom" class="bad" role="alert">{{ t("notesFull") }}</p>
     </template>
   </article>

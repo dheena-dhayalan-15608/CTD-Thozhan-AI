@@ -15,10 +15,11 @@ import { useSettings } from "../stores/settings.js";
 import { useSpaces } from "../stores/spaces.js";
 import { nextDay, niceDay, niceTime } from "../lib/days.js";
 import { clock } from "../lib/when.js";
+import { useTranslate } from "../stores/translate.js";
 import { t } from "../i18n.js";
 const props = defineProps({ id: { type: String, required: true }, project: { type: String, default: "" } });
 const emit = defineEmits(["back", "open", "report"]);
-const spaces = useSpaces(), chats = useChats(), book = useNotebook(), planner = usePlanner(), settings = useSettings();
+const spaces = useSpaces(), chats = useChats(), book = useNotebook(), planner = usePlanner(), settings = useSettings(), { tr, was } = useTranslate();
 const s = ref(null), gone = ref(false), failed = ref(false), tab = ref("chat"), item = ref(""), picking = ref(false), form = ref(null), busy = ref(false), trouble = ref(""), said = ref(""), find = ref(""), thing = ref(null), first = ref(null), sure = ref(""), newer = ref(null);
 let read = 0, turn = 0;
 /* only the last question counts: a slow answer about another space, or an older one, is put aside */
@@ -45,7 +46,7 @@ const has = x => planner.plans.some(p => p.title === x.title && p.day === x.day 
 const choices = computed(() => {
   const q = find.value.trim().toLocaleLowerCase();
   const all = tab.value === "chat" ? chats.sorted.map(c => ({ id: c.id, title: c.title || t("newChat"), at: c.updated, here: !!props.project && c.project === props.project })) : book.sorted.map(n => ({ id: n.id, title: n.title.trim() || n.text.trim().slice(0, 60), at: n.at }));
-  return all.filter(c => !q || c.title.toLocaleLowerCase().includes(q)).sort((a, b) => !!b.here - !!a.here);
+  return all.filter(c => !q || (c.title + " " + tr(c.title)).toLocaleLowerCase().includes(q)).sort((a, b) => !!b.here - !!a.here);
 });
 function pick(k) { tab.value = k; picking.value = false; newer.value = form.value = null; trouble.value = said.value = find.value = sure.value = ""; }
 async function bodyOf(kind, id) {
@@ -75,7 +76,7 @@ function mine(x) { if (planner.put({ title: x.title, kind: x.what, day: x.day, t
     <p v-else-if="failed" class="bad" role="alert">{{ t("spFailed") }} <button type="button" class="linkbtn" @click="load">{{ t("retry") }}</button></p>
     <p v-else-if="!s" class="quiet" role="status">{{ t("spOpening") }}</p>
     <template v-else>
-      <header class="spacetop"><h3><SideIcon n="space" />{{ s.name }}</h3><button type="button" class="faces-few" :aria-label="t('spSeeMembers', { n: s.members.length })" @click="pick('members')"><Face v-for="m in s.members.slice(0, 5)" :key="m.key" :show="m.avatar" :name="m.name" /><span v-if="s.members.length > 5">+{{ s.members.length - 5 }}</span></button></header>
+      <header class="spacetop"><h3><SideIcon n="space" /><span :title="was(s.name)">{{ tr(s.name) }}</span></h3><button type="button" class="faces-few" :aria-label="t('spSeeMembers', { n: s.members.length })" @click="pick('members')"><Face v-for="m in s.members.slice(0, 5)" :key="m.key" :show="m.avatar" :name="m.name" /><span v-if="s.members.length > 5">+{{ s.members.length - 5 }}</span></button></header>
       <div class="speaks" v-radios role="radiogroup" :aria-label="t('spParts')"><button v-for="k in TABS" :key="k" type="button" role="radio" :aria-checked="tab === k" @click="pick(k)">{{ t("spTab_" + k) }}<template v-if="k === 'members' && s.waiting?.length"> ({{ s.waiting.length }})</template></button></div>
       <SpaceMembers v-if="tab === 'members'" :id="id" :given="s" @changed="changed" @left="emit('back')" />
       <template v-else>
@@ -92,16 +93,16 @@ function mine(x) { if (planner.put({ title: x.title, kind: x.what, day: x.day, t
           <h3>{{ t(newer ? "spPickNew" : "spPick_" + tab) }}</h3><p class="quiet">{{ t("spPickWhat") }}</p>
           <label v-if="choices.length > 6 || find" class="find"><Ic n="search" /><input v-model="find" type="search" :placeholder="t('search')" :aria-label="t('search')"></label>
           <p v-if="!choices.length" class="quiet">{{ t("spNothing_" + tab) }}</p>
-          <ul class="notelist"><li v-for="c in choices" :key="c.id"><button type="button" :disabled="busy" @click="newer ? again(c) : share(c)"><b>{{ c.title }}</b><small>{{ clock(c.at, settings.lang) }}</small></button></li></ul>
+          <ul class="notelist"><li v-for="c in choices" :key="c.id"><button type="button" :disabled="busy" @click="newer ? again(c) : share(c)"><b :title="was(c.title)">{{ tr(c.title) }}</b><small>{{ clock(c.at, settings.lang) }}</small></button></li></ul>
           <button type="button" class="btn quiet" @click="picking = false; newer = null">{{ t("cancel") }}</button>
         </section>
         <template v-else>
           <button type="button" class="btn" @click="tab === 'plan' ? plan() : (picking = true)"><Ic n="plus" />{{ t("spAdd_" + tab) }}</button>
           <p v-if="!things.length" class="quiet">{{ t("spNone_" + tab) }}</p>
-          <ul v-else-if="tab !== 'plan'" class="people"><li v-for="x in things" :key="x.id"><Face :show="who(x.by).avatar" :name="who(x.by).name" /><button type="button" class="who-is" @click="item = x.id"><b>{{ x.title }}</b><small>{{ t("spBy", { name: who(x.by).name, time: clock(x.at, settings.lang) }) }}</small></button><Ic n="chevron" class="to" /></li></ul>
-          <ul v-else class="people"><li v-for="x in plans" :key="x.id"><Face :show="who(x.by).avatar" :name="who(x.by).name" /><span class="who-is"><b>{{ x.title }}</b><small>{{ when(x) }}</small></span>
+          <ul v-else-if="tab !== 'plan'" class="people"><li v-for="x in things" :key="x.id"><Face :show="who(x.by).avatar" :name="who(x.by).name" /><button type="button" class="who-is" @click="item = x.id"><b :title="was(x.title)">{{ tr(x.title) }}</b><small>{{ t("spBy", { name: who(x.by).name, time: clock(x.at, settings.lang) }) }}</small></button><Ic n="chevron" class="to" /></li></ul>
+          <ul v-else class="people"><li v-for="x in plans" :key="x.id"><Face :show="who(x.by).avatar" :name="who(x.by).name" /><span class="who-is"><b :title="was(x.title)">{{ tr(x.title) }}</b><small>{{ when(x) }}</small></span>
             <span class="deeds"><template v-if="sure === x.id"><span class="quiet">{{ t("planDelete") }}</span><button type="button" class="btn quiet small" @click="sure = ''">{{ t("cancel") }}</button><button type="button" class="btn danger small" :disabled="busy" @click="drop(x)">{{ t("remove") }}</button></template>
-              <template v-else><span v-if="has(x)" class="quiet"><Ic n="check" />{{ t("spHave") }}</span><button v-else type="button" class="btn quiet small" :aria-label="t('spToMineName', { name: x.title })" @click="mine(x)">{{ t("spToMine") }}</button><button v-if="x.by === s.me || s.owner" type="button" class="iconbtn" :aria-label="t('removeName', { name: x.title })" :title="t('remove')" @click="sure = x.id"><Ic n="trash" /></button></template></span></li></ul>
+              <template v-else><span v-if="has(x)" class="quiet"><Ic n="check" />{{ t("spHave") }}</span><button v-else type="button" class="btn quiet small" :aria-label="t('spToMineName', { name: tr(x.title) })" @click="mine(x)">{{ t("spToMine") }}</button><button v-if="x.by === s.me || s.owner" type="button" class="iconbtn" :aria-label="t('removeName', { name: tr(x.title) })" :title="t('remove')" @click="sure = x.id"><Ic n="trash" /></button></template></span></li></ul>
         </template>
       </template>
     </template>

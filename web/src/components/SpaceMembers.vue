@@ -7,6 +7,7 @@ import Ic from "./Ic.vue";
 import SideIcon from "./SideIcon.vue";
 import { useSettings } from "../stores/settings.js";
 import { useSpaces } from "../stores/spaces.js";
+import { useTranslate } from "../stores/translate.js";
 import { t } from "../i18n.js";
 const props = defineProps({ id: { type: String, required: true }, given: { type: Object, default: null } });
 const emit = defineEmits(["changed", "left"]);
@@ -25,6 +26,7 @@ async function run(method, path, body, done = "") {
   try { await spaces.call(method, "/" + id + path, body); if (same()) sure.value = ""; await Promise.all([same() && load(), spaces.load()]); if (same()) { said.value = done; emit("changed", s.value); } return same(); }
   catch (e) { if (same()) trouble.value = t(e?.code === "space_full" ? "spFull" : "spFailed"); return false; } finally { busy.value = false; }
 }
+const { tr, was } = useTranslate();
 async function leave(method, path) { const id = props.id; busy.value = true; trouble.value = ""; try { await spaces.call(method, "/" + id + path); await spaces.load(); if (id === props.id) emit("left"); } catch { if (id === props.id) trouble.value = t("spFailed"); } busy.value = false; }
 async function rename() { const was = naming.value; if (was.trim() && await run("PUT", "", { name: was.trim() }) && naming.value === was) naming.value = null; }
 async function copy() { try { await navigator.clipboard.writeText(link.value); copied.value = true; setTimeout(() => { copied.value = false; }, 1600); } catch { /* the address can be selected by hand */ } }
@@ -35,7 +37,7 @@ async function copy() { try { await navigator.clipboard.writeText(link.value); c
   <template v-else>
     <section class="ext spacehead">
       <form v-if="naming !== null" class="topicadd" @submit.prevent="rename"><input v-model="naming" maxlength="60" :aria-label="t('spName')"><button class="btn" :disabled="busy || !naming.trim()">{{ t("done") }}</button><button type="button" class="btn quiet" @click="naming = null">{{ t("cancel") }}</button></form>
-      <h3 v-else><SideIcon n="space" /><span>{{ s.name }}</span> <span class="ison">{{ t(s.owner ? "spYours" : "spMember") }}</span><button v-if="s.owner" type="button" class="iconbtn" :aria-label="t('renameName', { name: s.name })" :title="t('rename')" @click="naming = s.name"><Ic n="edit" /></button></h3>
+      <h3 v-else><SideIcon n="space" /><span :title="was(s.name)">{{ tr(s.name) }}</span> <span class="ison">{{ t(s.owner ? "spYours" : "spMember") }}</span><button v-if="s.owner" type="button" class="iconbtn" :aria-label="t('renameName', { name: tr(s.name) })" :title="t('rename')" @click="naming = s.name"><Ic n="edit" /></button></h3>
       <div class="room"><progress :value="s.members.length" :max="MOST" :aria-label="t('spRoom', { n: s.members.length, m: MOST })" /><span class="quiet">{{ t("spRoom", { n: s.members.length, m: MOST }) }}</span></div>
       <template v-if="s.owner">
         <template v-if="link"><p>{{ t("spLinkWhat") }}</p>
