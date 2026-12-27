@@ -33,7 +33,7 @@ test("the menu leads to each part, its address works, and the search finds a par
     await expect(menu(page, name)).toHaveAttribute("aria-current", "page");
     await expect(page.locator(".tabrow [aria-current=page]")).toHaveText("Settings");
   }
-  await expect(page.locator(".backbtn")).toHaveCount(0);
+  await expect(page.locator(".backbtn")).toHaveText("Back to the chat");
   await page.goBack();
   await expect(title(page)).toHaveText("Memory");
   await page.reload();
@@ -131,4 +131,18 @@ test("the calendar has its switch even when Amen answers after the page is shown
   await expect(page.locator(".setmenu, .page").first()).toBeVisible();
   await page.waitForTimeout(500); go();
   await expect(card(page, "Calendar").getByRole("switch")).toHaveAttribute("aria-checked", "false");
+});
+
+for (const width of [1280, 800, 360]) test(`every part leads back to where it was opened from (${width} px)`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 800 });
+  await ready(page, { user: "setb" + width, at: "/#customize" });
+  const back = page.locator(".backbtn"), into = n => page.locator(".looks .into").filter({ hasText: n }).click();
+  /* from Customize */
+  for (const n of ["Memory", "CTD's skills"]) { await into(n); await expect(back).toHaveText("Back to Customize"); await back.click(); await expect(page.locator(".page > h2")).toHaveText("Customize"); expect(new URL(page.url()).hash).toBe("#customize"); }
+  /* on to another part by the menu: a small screen goes back to the menu first */
+  await page.goto("/#settings"); await page.reload();
+  await menu(page, "Memory").click(); await expect(title(page)).toHaveText("Memory");
+  await expect(back).toHaveText(width >= 960 ? "Back to the chat" : "Back to Settings");
+  await back.click();
+  await expect(width >= 960 ? page.locator(".composer") : page.locator(".setmenu")).toBeVisible();
 });

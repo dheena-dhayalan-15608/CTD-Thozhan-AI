@@ -25,7 +25,7 @@ import { usePlanner } from "../stores/planner.js";
 import { useProgress } from "../stores/progress.js";
 import { useSpaces } from "../stores/spaces.js";
 import { t } from "../i18n.js";
-const props = defineProps({ can: { type: Object, default: null }, part: { type: String, default: "" }, draft: { type: String, default: "" }, back: { type: String, default: "" } });
+const props = defineProps({ can: { type: Object, default: null }, part: { type: String, default: "" }, draft: { type: String, default: "" }, back: { type: String, default: "chat" }, inside: Boolean });
 const emit = defineEmits(["removeall", "removeaccount", "under18", "page", "open", "changed", "back", "dialog"]);
 const settings = useSettings(), chats = useChats(), memory = useMemory(), notebook = useNotebook(), planner = usePlanner(), progress = useProgress(), spaces = useSpaces(), owner = ref(false), kept = ref(null);
 /* counted from the Data Store itself, so a learner can see that their things have arrived */
@@ -55,6 +55,8 @@ const shown = computed(() => parts.value.find(p => p.id === props.part || (p.id 
 /* the Learn Space whose members are shown: the one in the address, or the first */
 const space = computed(() => (shown.value === "spaces" ? (spaces.inside.find(s => "space-" + s.id === props.part) || spaces.inside[0])?.id || "" : ""));
 onMounted(() => { if (props.can?.spaces) spaces.load(); });
+/* Back: to the menu when it is not beside the part, otherwise to the page that Settings was opened from */
+const to = computed(() => (!roomy.value && props.inside ? "settings" : props.back));
 const find = ref(""), norm = s => s.toLocaleLowerCase();
 const found = computed(() => { const q = norm(find.value.trim()); return parts.value.filter(p => !q || norm(t("set_" + p.id) + " " + t("setw_" + p.id) + " " + p.find).includes(q)); });
 const about = computed(() => (shown.value === "skills" && owner.value ? t("skillsRowOwner") : ["activity", "memory"].includes(shown.value) || (shown.value === "account" && !account.user) ? "" : t("setw_" + shown.value)));
@@ -73,7 +75,7 @@ const about = computed(() => (shown.value === "skills" && owner.value ? t("skill
       <p v-if="!found.length" class="quiet" role="status">{{ t("setNone") }}</p>
     </aside>
     <div v-if="shown" class="setpart">
-      <button v-if="back || !roomy" type="button" class="backbtn" @click="emit('back')"><Ic n="back" />{{ t(back === "chat" ? "backToChat" : "backToSettings") }}</button>
+      <button type="button" class="backbtn" @click="emit('back', to)"><Ic n="back" />{{ to === "chat" ? t("backToChat") : to === "settings" ? t("backToSettings") : t("backTo", { x: t(to) }) }}</button>
       <header><h2>{{ t("set_" + shown) }}</h2><p v-if="about" class="quiet">{{ about }}</p></header>
       <div v-if="shown === 'profile'" class="ext"><ProfilePanel :editable="!!can?.profile" :pictures="!!can?.avatars" @saved="count" /></div>
       <template v-else-if="shown === 'spaces'">

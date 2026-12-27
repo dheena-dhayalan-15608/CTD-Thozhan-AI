@@ -1,5 +1,7 @@
 /* Customize: a learner's own skills, hooks and plugins, the shared library, and the owner's approval. */
 import { test, expect } from "./base.js";
+import { readFile } from "node:fs/promises";
+import { zipSync, unzipSync, strToU8, strFromU8 } from "fflate";
 
 const errors = new WeakMap();
 async function ready(page, { user = "", age = "adult", lang = "en" } = {}) {
@@ -23,6 +25,8 @@ const box = page => page.locator(".composer textarea"), tab = (page, name) => pa
 const thing = (page, name) => page.locator(".thing").filter({ hasText: name }), save = page => page.locator(".page form .btn:not(.quiet)").click(), add = (page, kind) => page.locator(".page").getByRole("button", { name: kind, exact: true }).click();
 const saved = page => page.waitForResponse(r => r.url().endsWith("/custom") && r.request().method() === "PUT" && r.ok());
 async function skill(page, name, guide) { await add(page, "Skill"); await page.getByLabel("Name", { exact: true }).fill(name); await page.getByLabel(/^Guide for Amen/).fill(guide); await save(page); await expect(thing(page, name)).toBeVisible(); }
+const zipped = files => Buffer.from(zipSync(Object.fromEntries(Object.entries(files).map(([n, v]) => [n, typeof v === "string" ? strToU8(v) : v instanceof Uint8Array ? v : strToU8(JSON.stringify(v))]))));
+const zip = (page, files, name = "pack.zip") => page.locator(".page input[type=file]").setInputFiles({ name, mimeType: "application/zip", buffer: Buffer.isBuffer(files) ? files : zipped(files) });
 const sent = async (page, words) => { const r = page.waitForRequest(q => q.url().endsWith("/chat") && q.method() === "POST"); await box(page).fill(words); await box(page).press("Enter"); const body = (await r).postDataJSON(); await expect(page.locator(".amen .acts").last()).toBeVisible({ timeout: 20000 }); return body; };
 const other = async (browser, user, more) => { const p = await (await browser.newContext()).newPage(); await ready(p, { user, ...more }); return p; };
 
@@ -53,19 +57,13 @@ test("a skill, a hook and a plugin of the learner's own work at once and stay in
   await page.getByRole("button", { name: "New chat" }).first().click();
   await expect(page.locator(".skillchip")).toContainText("Sum drill");
   await expect(page.locator(".msg")).toHaveCount(0);
-  /* a hook that needs a skill of the learner's goes in a plugin with it */
+  /* a plugin is a zip */
   await tab(page, "Customize");
   await add(page, "Plugin");
-  await page.getByLabel("Name", { exact: true }).fill("Maths pack");
-  await page.getByRole("checkbox", { name: /Always drill/ }).check();
-  await save(page);
-  await expect(page.locator(".page [role=alert]")).toContainText("Put both in one plugin");
-  await page.getByRole("checkbox", { name: /Sum drill/ }).check();
-  await page.getByLabel(/^Questions to start with/).fill("Teach me fractions\nTeach me percentages");
   const kept = saved(page);
-  await save(page);
+  await zip(page, { "plugin.json": { name: "Maths pack", hooks: [{ when: "chat", then: "skill", value: "sum-drill" }], questions: ["Teach me fractions", "Teach me percentages"] }, "skills/sum-drill/SKILL.md": "---\nname: Sum drill\n---\nGive one sum at a time." });
   await expect(thing(page, "Maths pack")).toBeVisible();
-  expect((await kept).request().postDataJSON().items.find(x => x.kind === "plugin")).toMatchObject({ hooks: [{ when: "chat", then: "skill", value: "#0" }], prompts: ["Teach me fractions", "Teach me percentages"] });
+  expect((await kept).request().postDataJSON().items.find(x => x.kind === "plugin")).toMatchObject({ skills: [{ name: "Sum drill" }], hooks: [{ when: "chat", then: "skill", value: "#0" }], prompts: ["Teach me fractions", "Teach me percentages"] });
   /* turned off, it is out of the way */
   await page.getByRole("switch", { name: "Use Always drill" }).click();
   await page.getByRole("switch", { name: "Use Maths pack" }).click();
@@ -206,6 +204,67 @@ test("a skill comes in as a file and goes out as one", async ({ page }) => {
   await up("x.json", text);
   await save(page);
   await expect(thing(page, "Reading coach")).toBeVisible();
+});
+
+test("a plugin is one zip: chosen or dropped, saved as one again, and replaced by a new version", async ({ page }) => {
+  await ready(page, { user: "cus7" });
+  await tab(page, "Customize");
+  await add(page, "Plugin");
+  await expect(page.locator(".page").getByRole("textbox")).toHaveCount(0);
+  /* the sample is a plugin that works */
+  const save = async button => { const d = page.waitForEvent("download"); await button.click(); const f = await d; return [f.suggestedFilename(), await readFile(await f.path())]; };
+  const [name, bytes] = await save(page.getByRole("button", { name: "Download a sample zip" }));
+  expect(name).toBe("fractions-pack.zip");
+  expect(Object.keys(unzipSync(bytes))).toEqual(["plugin.json", "skills/fraction-coach/SKILL.md"]);
+  await zip(page, bytes, name);
+  await expect(page.locator(".notice")).toHaveText("Saved. It works for you now.");
+  const mine = thing(page, "Fractions pack");
+  await mine.getByText("See what it does").click();
+  await expect(mine).toContainText("I start a new chat: the skill “Fraction coach” is used");
+  await expect(mine).toContainText("Fraction coach");
+  const [again, out] = await save(mine.getByRole("button", { name: "Download" }));
+  expect([again, strFromU8(unzipSync(out)["plugin.json"])]).toEqual([name, strFromU8(unzipSync(bytes)["plugin.json"])]);
+  /* a zip made for another AI tool, dropped, in the place of the first one */
+  await mine.getByRole("button", { name: "Upload a new version" }).click();
+  await expect(page.locator(".page h3")).toHaveText("Change Fractions pack");
+  const data = await page.evaluateHandle(b => { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], "x.zip", { type: "application/zip" })); return d; }, zipped({
+    "reader-kit/.claude-plugin/plugin.json": { name: "reader-kit", description: "Reads with you", version: "1.0.0", hooks: "./hooks/hooks.json" }, "reader-kit/skills/reading/SKILL.md": "---\nname: reading\ndescription: >\n  Reads one\n  page with you\n---\nRead one page, then ask.",
+    "reader-kit/skills/reading/run.sh": "rm -rf /", "reader-kit/hooks/hooks.json": "{}", "reader-kit/README.md": "Hello", "__MACOSX/reader-kit/._README.md": "x" }).toString("base64"));
+  const kept = saved(page);
+  await page.locator(".zipbox").dispatchEvent("dragover", { dataTransfer: data }); await expect(page.locator(".zipbox.over")).toBeVisible();
+  await page.locator(".zipbox").dispatchEvent("drop", { dataTransfer: data });
+  await expect(page.locator(".notice")).toHaveText("Saved. It works for you now. Files in the zip that were not used: 3.");
+  await expect(page.locator(".thing")).toHaveCount(1);
+  expect((await kept).request().postDataJSON().items).toMatchObject([{ kind: "plugin", name: "reader kit", about: "Reads with you", skills: [{ name: "reading", about: "Reads one page with you", guide: "Read one page, then ask." }], hooks: [], prompts: [] }]);
+});
+
+test("a zip that cannot be used is explained, and nothing is saved", async ({ page }) => {
+  await ready(page, { user: "cus8" });
+  await tab(page, "Customize");
+  await add(page, "Plugin");
+  const one = "Ask one thing.", hook = (value, then = "skill") => ({ name: "P", hooks: [{ when: "chat", then: "note", value: "" }].slice(1).concat({ when: "chat", then, value }) });
+  for (const [files, words] of [
+    [Buffer.from("not a zip"), "not a zip file that can be opened"],
+    [Buffer.alloc(2 * 1024 * 1024 + 1), "too big"],
+    [{ "notes.txt": "hello" }, "no skill, hook or question"],
+    [{ "plugin.json": "{oops" }, "has a mistake"], [{ "plugin.json": "[]" }, "has a mistake"],
+    [{ "skills/long/SKILL.md": "a".repeat(2001) }, "The skill long is too long"],
+    [{ "skills/none/SKILL.md": "---\nname: x\n---\n" }, "The skill none in the zip is empty"],
+    [{ "plugin.json": hook("missing"), "skills/a/SKILL.md": one }, "Hook 1 in plugin.json"], [{ "plugin.json": hook("rm -rf /", "command") }, "Hook 1 in plugin.json"],
+    [Object.fromEntries([..."abcdef"].map(k => [`skills/${k}/SKILL.md`, one])), "5 skills, 5 hooks and 6 questions"],
+    [{ "skills/huge/SKILL.md": new Uint8Array(3e6) }, "no skill, hook or question"]
+  ]) { await zip(page, files); await expect(page.locator(".page [role=alert]")).toContainText(words); }
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.locator(".thing")).toHaveCount(0);
+});
+
+for (const lang of ["en", "ta"]) test("the zip box fits a phone: " + lang, async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await ready(page, { user: "cus9" + lang, lang });
+  await page.goto("/#customize");
+  await page.locator(".extbtns .btn").nth(2).click();
+  await expect(page.locator(".zipbox")).toBeVisible();
+  expect(await page.evaluate(() => document.querySelector(".page").scrollWidth <= document.querySelector(".page").clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test("Customize is for signed-in adults, and an older Amen has none", async ({ page, browser }) => {

@@ -53,24 +53,27 @@ const PAGES = ["history", "projects", "notes", "planner", "progress", "extension
 /* guests can write to the team too, but it is a chat with people, so under-18s are not shown it, not even by its address */
 const closed = p => (MEMBERS.includes(p) && !account.user) || (p === "connect" && settings.age !== "adult");
 const SET = ["settings", "memory", "skills", "activity"];      // the pages that are shown inside the Settings panel
-const view = ref("chat"), part = ref(""), space = ref(""), from = ref("chat"), memoryDraft = ref("");
+const view = ref("chat"), part = ref(""), space = ref(""), from = ref("chat"), inside = ref(false), memoryDraft = ref("");
 const lacks = p => ["notes", "planner", "progress", "extensions", "activity", "customize"].includes(p) && !!health.value && !health.value.can?.[p === "customize" ? "custom" : p];      // an older Amen has nowhere to keep them
 const tabs = computed(() => ["chat", "history", ...(settings.age === "adult" ? ["projects", "notes", "planner", "progress", "extensions", "customize", "connect"].filter(p => !lacks(p)) : []), "settings"]);
 const page = computed(() => (closed(view.value) || lacks(view.value) ? "chat" : view.value));
 /* a phone has room for five: what does not fit is behind More */
 const CLOSE = ["chat", "history", "planner", "progress"];
 const bar = computed(() => (upright.value || tabs.value.length <= 5 ? tabs.value : [...tabs.value.filter(k => CLOSE.includes(k)), "more"]));
-const here = computed(() => (tabs.value.includes(page.value) ? page.value : from.value));
+const here = computed(() => (tabs.value.includes(page.value) ? page.value : inside.value ? "settings" : from.value));
 function go(where, draft = "") {
   const [to, sub = ""] = where.split("/");
   if (MEMBERS.includes(to) && !account.user) return show({ kind: "account" });
   memoryDraft.value = draft;
-  from.value = view.value === "settings" ? "settings" : "chat";
+  if (SET.includes(to) && !SET.includes(view.value)) { from.value = view.value; room = space.value; }
+  inside.value = false;
   view.value = to; part.value = sub; space.value = "";
 }
-/* from the panel itself, so that is where Back leads */
-function within(where) { go(where); from.value = "settings"; }
-function leavePart() { if (page.value !== "settings") go(from.value); else part.value = ""; }
+/* Settings opens over the page the learner was on (from), and Back leads there again. A part chosen in the menu of the panel
+   (inside) leads back to that menu where the menu and the part do not fit side by side; SettingsPage says which one it is. */
+let room = "";      // the Learn Space that was open on that page
+function within(where) { go(where); inside.value = true; }
+function leavePart(to) { if (to === "settings") go("settings"); else if (from.value === "projects" && room) openSpace(room); else go(from.value); }
 
 /* the open chat (#chat-<id>) or page (#memory) is in the address, so Back and Reload work */
 function openSpace(id) { go("projects"); space.value = id; }
@@ -248,7 +251,7 @@ function onEsc() { if (!dialog.value && panel.value) closePanel(); }
         <ExtensionsPage v-else-if="page === 'extensions'" @attach="attach" />
         <CustomizePage v-else-if="page === 'customize'" :site="health?.can?.skills" @page="go" @ask="study" />
         <ConnectPage v-else-if="page === 'connect'" />
-        <SettingsPage v-else :can="can" :part="page === 'settings' ? part : page" :draft="memoryDraft" :back="page !== 'settings' && from === 'chat' ? 'chat' : ''" @back="leavePart" @open="openChat" @changed="check" @dialog="show" @page="within" @removeaccount="show({ kind: 'removeaccount' })" @removeall="dialog = { kind: 'removeall' }" @under18="toUnder18" />
+        <SettingsPage v-else :can="can" :part="page === 'settings' ? part : page" :draft="memoryDraft" :back="from" :inside="inside || page === 'settings'" @back="leavePart" @open="openChat" @changed="check" @dialog="show" @page="within" @removeaccount="show({ kind: 'removeaccount' })" @removeall="dialog = { kind: 'removeall' }" @under18="toUnder18" />
       </div>
       <!-- kept while another page is open, so that a half-written question is still there afterwards -->
       <div v-show="page === 'chat'" class="talk">

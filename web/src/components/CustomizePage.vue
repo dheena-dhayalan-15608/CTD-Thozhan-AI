@@ -5,9 +5,11 @@ import { computed, nextTick, onMounted, ref } from "vue";
 import Ic from "./Ic.vue";
 import SideIcon from "./SideIcon.vue";
 import CustomForm from "./CustomForm.vue";
+import CustomZip from "./CustomZip.vue";
 import CustomThing from "./CustomThing.vue";
 import { request } from "../api.js";
-import { blank, fromFile, newId, pure, toFile, KINDS } from "../lib/custom.js";
+import { blank, fromFile, newId, pure, toFile, wrong, KINDS } from "../lib/custom.js";
+import { fromZip, isZip, toZip, ZipError } from "../lib/plugin.js";
 import { useCustomize } from "../stores/customize.js";
 import { useSettings } from "../stores/settings.js";
 import { t } from "../i18n.js";
@@ -32,8 +34,20 @@ function write(d) { said.value = trouble.value = sure.value = ""; draft.value = 
 async function upload(file) {
   picker.value.value = "";
   if (!file) return;
+  if (isZip(file)) return plugin(file);
   const d = file.size < 200000 ? fromFile(file.name, await file.text()) : null;
+  /* a plugin saved from here before plugins were zips */
+  if (d?.kind === "plugin") { const bad = wrong(d); if (bad) { trouble.value = t(bad); return; } return save(d); }
   if (d) write(d); else { trouble.value = t("cuBadFile"); }
+}
+/* A plugin is added as it is in the zip, or takes the place of the one with this id */
+async function plugin(file, id = "") {
+  said.value = trouble.value = ""; busy.value = "zip";
+  try {
+    const { plugin: d, left } = await fromZip(file, props.site.map(s => s.id));
+    await save({ ...d, id });
+    if (left && said.value) said.value += " " + t("cuZipLeft", { n: left });
+  } catch (e) { trouble.value = e instanceof ZipError ? t(e.code, e.words) : t("cuZipBad"); } finally { busy.value = ""; }
 }
 /* what can go wrong on the way to the server */
 const words = e => t({ asked_full: "cuAskedFull", waiting_full: "cuAskedFull", server_url: "cuNoServer", hook_skill: "cuHookNeeds", server_down: "cuServerDown", no_tools: "cuNoTools", too_long: "skillLong", library_full: "cuLibraryFull" }[e?.code] || "skillFailed");
@@ -60,12 +74,13 @@ const ICON = { skill: "skill", hook: "hook", plugin: "customize", server: "exten
   <p class="quiet">{{ t("cuWhat") }}</p>
   <div class="speaks" v-radios role="radiogroup" :aria-label="t('actShow')"><button v-for="k in tabs" :key="k" type="button" role="radio" :aria-checked="tab === k" @click="go(k)">{{ t("cuTab_" + k) }}<template v-if="k === 'waiting' && state.queue.length"> ({{ state.queue.length }})</template></button></div>
   <p v-if="failed" class="bad" role="alert">{{ t("cuFailed") }} <button type="button" class="linkbtn" @click="load">{{ t("retry") }}</button></p>
-  <CustomForm v-if="draft" :key="draft.id + draft.kind + draft.name" :draft="draft" :own="mine.own" :skills="skills" :busy="busy === 'form'" :trouble="trouble" @save="save" @cancel="write(null)" />
+  <CustomZip v-if="draft?.kind === 'plugin'" :key="'zip' + draft.id" :name="draft.id && draft.name" :busy="busy === 'zip'" :trouble="trouble" @file="f => plugin(f, draft.id)" @cancel="write(null)" />
+  <CustomForm v-else-if="draft" :key="draft.id + draft.kind + draft.name" :draft="draft" :skills="skills" :busy="busy === 'form'" :trouble="trouble" @save="save" @cancel="write(null)" />
   <template v-else>
     <p v-if="trouble" class="bad" role="alert">{{ trouble }}</p><p v-else-if="said" class="notice" role="status">{{ said }}</p>
     <template v-if="tab === 'mine'">
       <div class="extbtns"><button v-for="k in KINDS" :key="k" type="button" :class="['btn', 'small', { quiet: k !== 'skill' }]" @click="write(blank(k))"><Ic n="plus" />{{ t("cuAdd_" + k) }}</button><button type="button" class="btn quiet small" @click="picker.click()"><Ic n="file" />{{ t("cuUpload") }}</button></div>
-      <input ref="picker" type="file" hidden accept=".json,.md,.txt" @change="upload($event.target.files[0])">
+      <input ref="picker" type="file" hidden accept=".zip,.json,.md,.txt" @change="upload($event.target.files[0])">
       <p v-if="!mine.saved" class="quiet" role="status">{{ t("cuUnsaved") }}</p>
       <p v-if="!mine.own.length && !chosen.length" class="quiet">{{ t("cuEmpty") }}</p>
       <section v-for="x in mine.own" :id="'cu-' + x.id" :key="x.id" class="ext thing">
@@ -75,7 +90,7 @@ const ICON = { skill: "skill", hook: "hook", plugin: "customize", server: "exten
         <p v-if="status(x)" class="quiet">{{ t("cuState_" + status(x)) }}</p>
         <div v-if="sure === 'share' + x.id" class="extbtns"><span>{{ t("cuShareSure") }}</span><button type="button" class="btn quiet small" @click="sure = ''">{{ t("cancel") }}</button><button type="button" class="btn small" :disabled="!!busy" @click="share(x)">{{ t("cuShare") }}</button></div>
         <div v-else-if="sure === 'remove' + x.id" class="extbtns"><span>{{ t("planDelete") }}</span><button type="button" class="btn quiet small" @click="sure = ''">{{ t("cancel") }}</button><button type="button" class="btn danger small" @click="remove(x)">{{ t("remove") }}</button></div>
-        <div v-else class="extbtns"><button type="button" class="linkbtn" @click="write(x)">{{ t("edit") }}</button><button v-if="status(x) === 'waiting'" type="button" class="linkbtn" :disabled="!!busy" @click="takeBack(x.id)">{{ t("cuBack") }}</button><button v-else type="button" class="linkbtn" @click="sure = 'share' + x.id">{{ t(status(x) === "shared" ? "cuShareNew" : "cuShare") }}</button><button type="button" class="linkbtn" @click="toFile(x)">{{ t("download") }}</button><button type="button" class="linkbtn bad" @click="sure = 'remove' + x.id">{{ t("remove") }}</button></div>
+        <div v-else class="extbtns"><button type="button" class="linkbtn" @click="write(x)">{{ t(x.kind === "plugin" ? "cuZipNew" : "edit") }}</button><button v-if="status(x) === 'waiting'" type="button" class="linkbtn" :disabled="!!busy" @click="takeBack(x.id)">{{ t("cuBack") }}</button><button v-else type="button" class="linkbtn" @click="sure = 'share' + x.id">{{ t(status(x) === "shared" ? "cuShareNew" : "cuShare") }}</button><button type="button" class="linkbtn" @click="x.kind === 'plugin' ? toZip(x) : toFile(x)">{{ t("download") }}</button><button type="button" class="linkbtn bad" @click="sure = 'remove' + x.id">{{ t("remove") }}</button></div>
       </section>
       <section v-for="x in chosen" :key="x.id" class="ext thing">
         <h3><SideIcon :n="ICON[x.kind]" /><span>{{ x.name }}</span><small>{{ t(x.kind + "1") }}</small><button type="button" class="switch" role="switch" :aria-checked="x.on" :aria-label="t('cuUseIt', { name: x.name })" @click="mine.turn(x.id, !x.on)"><i aria-hidden="true" /></button></h3>
