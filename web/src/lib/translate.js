@@ -18,7 +18,7 @@ const KEEP = new RegExp([
   "\\{[^}]*\\}|<[^>\\s][^>]*>", "https?://\\S+|[\\w.+-]+@[\\w-]+\\.[\\w.]+", "\\b[\\w-]+\\.(?:py|js|ts|java|html|css|txt|pdf|json|md|csv|zip|vue|c|cpp)\\b",
   "\\b[\\w.]+\\([^()\\n]*\\)",                                                                                      // print(x)
   "\\b[A-Za-z]\\w{0,2}\\s?=\\s?(?:\\d[\\d.]*|[A-Za-z][\\w²³]{0,2})(?:\\s?[×*/+^−-]\\s?(?:\\d[\\d.]*|[A-Za-z][\\w²³]{0,2}\\b))*",      // F = ma
-  "\\b\\d[\\d.,]*\\s?(?:[NJWAVKCFLT]|k?[gm]|[cmk]m|m?s|m?L|k?Pa|k?Hz|mol|m/s²?|km/h|°[CF])(?![\\w'])",
+  "\\b\\d[\\d.,]*\\s?(?:km/h|m/s[²2]?|kg/m[³3]|[NJWAVKCFLT]|k?[gm]|[cmk]m|m?s|m?L|k?Pa|k?Hz|mol|°[CF])(?![\\w'])",
   "\\b(?:[A-Z][a-z]+\\s)?[A-Za-z]*[a-z][A-Z]\\w*|\\b[A-Z]{2,}[a-z]?[A-Z0-9]*\\b"                                                       // SalesIQ, HTML
 ].join("|"), "g");
 /* a line of a program that somebody pasted */

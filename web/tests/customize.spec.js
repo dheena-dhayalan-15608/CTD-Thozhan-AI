@@ -252,10 +252,40 @@ test("a zip that cannot be used is explained, and nothing is saved", async ({ pa
     [{ "skills/none/SKILL.md": "---\nname: x\n---\n" }, "The skill none in the zip is empty"],
     [{ "plugin.json": hook("missing"), "skills/a/SKILL.md": one }, "Hook 1 in plugin.json"], [{ "plugin.json": hook("rm -rf /", "command") }, "Hook 1 in plugin.json"],
     [Object.fromEntries([..."abcdef"].map(k => [`skills/${k}/SKILL.md`, one])), "5 skills, 5 hooks and 6 questions"],
-    [{ "skills/huge/SKILL.md": new Uint8Array(3e6) }, "no skill, hook or question"]
+    [{ "skills/huge/SKILL.md": new Uint8Array(3e6) }, "no skill, hook or question"],
+    /* many that are small when packed: only the first 5 MB are taken out, and the plugin's own file comes after those */
+    [{ ...Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`x${i}/y/z/plugin.json`, new Uint8Array(199000).fill(32)])), "plugin.json": { name: "P", questions: ["Q"] } }, "has a mistake"]
   ]) { await zip(page, files); await expect(page.locator(".page [role=alert]")).toContainText(words); }
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(page.locator(".thing")).toHaveCount(0);
+});
+
+test("a zip that is still being read is dropped when the learner cancels", async ({ page }) => {
+  await ready(page, { user: "cus10" });
+  await tab(page, "Customize");
+  const pack = name => ({ "plugin.json": { name, questions: ["Teach me fractions"] } });
+  await add(page, "Plugin"); await zip(page, pack("First pack")); await expect(thing(page, "First pack")).toBeVisible();
+  await page.evaluate(() => { const read = Blob.prototype.arrayBuffer; Blob.prototype.arrayBuffer = async function () { await new Promise(r => { window.__read = r; }); return read.call(this); }; });
+  await thing(page, "First pack").getByRole("button", { name: "Upload a new version" }).click(); await zip(page, pack("Second pack"));
+  await expect(page.locator(".zipbox")).toContainText("Reading the zip"); await page.waitForFunction(() => window.__read);
+  await page.getByRole("button", { name: "Cancel" }).click(); await add(page, "Skill");
+  await page.evaluate(() => window.__read()); await page.waitForTimeout(300);
+  await expect(page.locator(".page h3").first()).toHaveText("New skill");      // the form opened meanwhile is still there
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(thing(page, "First pack")).toBeVisible(); await expect(page.locator(".thing")).toHaveCount(1);
+});
+
+test("skills with nearly the same name each keep their guide and their hook on the way out and in", async ({ page }) => {
+  await ready(page, { user: "cus11" });
+  await tab(page, "Customize"); await add(page, "Plugin");
+  const md = (name, guide) => `---\nname: ${name}\n---\n${guide}`;
+  await zip(page, { "plugin.json": { name: "Twins", hooks: [{ when: "chat", then: "skill", value: "a" }] }, "skills/a/SKILL.md": md("Tutor", "One."), "skills/b/SKILL.md": md("tutor-3", "Two."), "skills/c/SKILL.md": md("tutor", "Three.") });
+  const down = page.waitForEvent("download"); await thing(page, "Twins").getByRole("button", { name: "Download" }).click();
+  const bytes = await readFile(await (await down).path()), files = unzipSync(bytes);
+  expect(Object.keys(files).slice(1).map(n => strFromU8(files[n]).trim().split("\n").pop())).toEqual(["One.", "Two.", "Three."]);
+  await add(page, "Plugin"); const kept = saved(page); await zip(page, bytes, "again.zip"); await expect(page.locator(".thing")).toHaveCount(2);
+  const all = (await kept).request().postDataJSON().items.filter(x => x.kind === "plugin"), last = all[all.length - 1];
+  expect(last.skills[last.hooks[0].value[1]]).toMatchObject({ name: "Tutor", guide: "One." });
 });
 
 for (const lang of ["en", "ta"]) test("the zip box fits a phone: " + lang, async ({ page }) => {

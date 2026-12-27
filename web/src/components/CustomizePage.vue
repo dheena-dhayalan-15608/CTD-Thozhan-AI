@@ -1,7 +1,7 @@
 <script setup>
 /* Customize: a learner's own skills, hooks and plugins, the library that everybody shares, and, for the owner of the
    site, what waits to be read. Amen's server decides who the owner is, and checks everything again. */
-import { computed, nextTick, onMounted, ref } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
 import Ic from "./Ic.vue";
 import SideIcon from "./SideIcon.vue";
 import CustomForm from "./CustomForm.vue";
@@ -23,14 +23,18 @@ const skills = computed(() => [...props.site.map(s => ({ ...s, name: siteName(s)
 async function load() { failed.value = false; try { state.value = await mine.read(true); } catch { failed.value = true; } }
 onMounted(load);
 const tabs = computed(() => ["mine", "shared", ...(state.value?.owner ? ["waiting"] : [])]);
-function go(k) { tab.value = k; draft.value = null; said.value = trouble.value = sure.value = ""; }
+/* A zip takes a moment to read. When the learner has cancelled or gone on to something else by then, it is left alone. */
+let reading = 0;
+function leaveZip() { reading++; if (busy.value === "zip") busy.value = ""; }
+onBeforeUnmount(leaveZip);
+function go(k) { leaveZip(); tab.value = k; draft.value = null; said.value = trouble.value = sure.value = ""; }
 const status = x => (state.value?.waiting?.includes(x.id) ? "waiting" : state.value?.shared?.includes(x.id) ? "shared" : x.asked && state.value ? "no" : "");
 const chosen = computed(() => mine.items.filter(x => x.kind === "lib").map(x => ({ ...mine.library.find(l => l.id === x.id), id: x.id, on: x.on })).filter(x => x.kind));
 /* servers are not among the learner's own: they are only suggested */
 const suggested = computed(() => (state.value?.waiting || []).filter(id => !mine.used(id)));
 const shelf = computed(() => mine.library.filter(x => !kind.value || x.kind === kind.value).slice().sort((a, b) => a.name.localeCompare(b.name)));
 
-function write(d) { said.value = trouble.value = sure.value = ""; draft.value = d; }
+function write(d) { leaveZip(); said.value = trouble.value = sure.value = ""; draft.value = d; }
 async function upload(file) {
   picker.value.value = "";
   if (!file) return;
@@ -42,12 +46,15 @@ async function upload(file) {
 }
 /* A plugin is added as it is in the zip, or takes the place of the one with this id */
 async function plugin(file, id = "") {
+  leaveZip();
+  const turn = reading;
   said.value = trouble.value = ""; busy.value = "zip";
   try {
     const { plugin: d, left } = await fromZip(file, props.site.map(s => s.id));
+    if (turn !== reading) return;
     await save({ ...d, id });
     if (left && said.value) said.value += " " + t("cuZipLeft", { n: left });
-  } catch (e) { trouble.value = e instanceof ZipError ? t(e.code, e.words) : t("cuZipBad"); } finally { busy.value = ""; }
+  } catch (e) { if (turn === reading) trouble.value = e instanceof ZipError ? t(e.code, e.words) : t("cuZipBad"); } finally { if (turn === reading) busy.value = ""; }
 }
 /* what can go wrong on the way to the server */
 const words = e => t({ asked_full: "cuAskedFull", waiting_full: "cuAskedFull", server_url: "cuNoServer", hook_skill: "cuHookNeeds", server_down: "cuServerDown", no_tools: "cuNoTools", too_long: "skillLong", library_full: "cuLibraryFull" }[e?.code] || "skillFailed");

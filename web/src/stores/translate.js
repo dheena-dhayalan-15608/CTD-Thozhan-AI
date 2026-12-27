@@ -32,6 +32,7 @@ export const useTranslate = defineStore("translate", () => {
   watch(wanted, async yes => {
     if (!yes || state.value) return;
     let has; try { has = await window.Translator.availability(PAIR); } catch { has = "unavailable"; }
+    if (!wanted.value || state.value) return;      // turned off, or started from Settings, meanwhile
     if (has === "unavailable") possible.value = false;
     else if (has === "available" || (choice.value === "on" && navigator.userActivation?.isActive)) start();
     else state.value = "ask";
@@ -41,10 +42,10 @@ export const useTranslate = defineStore("translate", () => {
     if (busy) return;
     busy = true;
     for (const [key, make] of waiting) {
-      waiting.delete(key);
       let out; try { out = await make(x => translator.translate(x)); } catch { out = null; }
       if (done.size >= MANY) done.clear();
       done.set(key, out);
+      waiting.delete(key);      // only now, or the same text would be asked for again while it is on its way
     }
     busy = false;
   }
@@ -53,7 +54,7 @@ export const useTranslate = defineStore("translate", () => {
     if (!on.value) { if (!needed.value) queueMicrotask(() => { needed.value = true; }); return text; }
     const key = kind + text;
     if (done.has(key)) return done.get(key) ?? text;
-    waiting.set(key, make); queueMicrotask(work);
+    if (!waiting.has(key)) { waiting.set(key, make); queueMicrotask(work); }
     return text;
   }
   /** The Tamil of a text, or the text itself until it is there, and always when it is not needed or cannot be had. */

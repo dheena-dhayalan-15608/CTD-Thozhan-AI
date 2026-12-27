@@ -6,17 +6,18 @@ async function ready(page, { user = "", lang = "en", has = "downloadable", none 
     if (!localStorage.getItem("thozhan-age")) localStorage.setItem("thozhan-age", age);
     if (!localStorage.getItem("eaas-lang")) localStorage.setItem("eaas-lang", lang);
     delete window.Translator;
-    if (!none) window.Translator = {
-      availability: async () => localStorage.getItem("__has") || has,
+    /* not to be deleted: base.js does that for the other tests, and which script runs first is not promised */
+    if (!none) Object.defineProperty(window, "Translator", { configurable: false, value: {
+      availability: async () => { if (window.__hold) await new Promise(r => { window.__free = r; }); return localStorage.getItem("__has") || has; },
       create: async ({ monitor }) => {
         if ((localStorage.getItem("__has") || has) !== "available" && !navigator.userActivation.isActive) throw new DOMException("a tap is needed", "NotAllowedError");
         if (window.__fail) throw new Error("no room");
         const e = new EventTarget(); monitor(e); (window.__at = loaded => e.dispatchEvent(Object.assign(new Event("downloadprogress"), { loaded })))(.5);
         if (window.__slow) await new Promise(r => { window.__go = r; });
         localStorage.setItem("__has", "available");
-        return { translate: async x => { (window.__asked ||= []).push(x); return "தமிழ் " + (window.__lose ? x.replace(/\{1\}/, "") : x); } };
+        return { translate: async x => { (window.__asked ||= []).push(x); if (window.__wait) await new Promise(r => setTimeout(r, window.__wait)); return "தமிழ் " + (window.__lose ? x.replace(/\{1\}/, "") : x); } };
       }
-    };
+    } });
     if (!user) return;
     Object.defineProperty(window, "__noCatalyst", { get: () => undefined, set() {} });
     window.catalyst = { auth: { isUserAuthenticated: async () => ({ content: { user_id: user, first_name: "Asha" } }), generateAuthToken: async () => ({ access_token: "dev-" + user }) } };
@@ -122,6 +123,7 @@ test("a lost not, a lost piece of code, Tamil and Tanglish stay as they were wri
   await expect(page.locator(".bubble").last()).toHaveText("தமிழ் It is 5 N, so F = ma in SalesIQ.\nYou must not touch the wire.\nதமிழ் A) four\nx = 5\nprint(x);");
   expect(await asked(page)).toEqual(expect.arrayContaining(["It is {1}, so {2} in {3}.", "You must not touch the wire.", "{1} four"]));
   await ask(page, "Tell me about Zoho SalesIQ\nUse SalesIQ now"); expect(await asked(page)).toEqual(expect.arrayContaining(["Tell me about {1}", "Use {1} now"]));
+  await ask(page, "The speed is 5 m/s here\nIt fell at 9.8 m/s² and drove 60 km/h then"); expect(await asked(page)).toEqual(expect.arrayContaining(["The speed is {1} here", "It fell at {1} and drove {2} then"]));
   await page.evaluate(() => { window.__lose = true; });
   await ask(page, "Why does print(y) fail here?");
   await expect(page.locator(".bubble").last()).toHaveText("Why does print(y) fail here?");
@@ -143,4 +145,20 @@ for (const width of [320, 1280]) test(`the question, the label and the setting f
   await page.getByRole("button", { name: "தமிழில் காட்டு" }).click(); await expect(page.locator(".fetchbar")).toBeVisible(); expect(await fits()).toBe(true);
   await page.evaluate(() => window.__go()); await expect(page.locator(".amen .machine")).toBeVisible(); expect(await fits()).toBe(true);
   await page.goto("/#settings/looks"); await expect(page.locator(".looks")).toBeVisible(); expect(await fits()).toBe(true);
+});
+
+test("a text is asked for once while it is on its way, and a no during the first look is kept", async ({ page }) => {
+  await ready(page, { user: "trl2", has: "available" });
+  await tab(page, "Notes");
+  for (let i = 0; i < 6; i++) { await page.locator(".newnote").click(); await page.getByLabel("Title").fill("Note " + "abcdef"[i]); await page.getByLabel("Note", { exact: true }).fill("The " + ["sun", "moon", "sea", "hill", "tree", "bird"][i] + " is nice"); await page.locator(".notewrite .btn").click(); await page.locator(".backbtn").click(); }
+  await page.evaluate(() => { window.__wait = 60; });
+  await to(page, "தமிழ்");
+  await expect(page.locator(".notelist small").filter({ hasText: "தமிழ் The" })).toHaveCount(6);
+  const all = await asked(page); expect(all.length).toBe(new Set(all).size);
+  /* found by the Tamil of what is seen of it */
+  await page.locator(".find input").fill("தமிழ் The moon"); await expect(page.locator(".notelist li")).toHaveCount(1);
+  await page.addInitScript(() => { window.__hold = true; }); await page.goto("/#settings/looks"); await page.reload();
+  await page.waitForFunction(() => window.__free);
+  const on = page.getByRole("switch", { name: /கருத்துகளையும் தமிழில் காட்டு/ }); await on.click(); await page.evaluate(() => window.__free()); await page.waitForTimeout(200);
+  await expect(on).toHaveAttribute("aria-checked", "false"); expect(await page.evaluate(() => localStorage.getItem("thozhan-translate"))).toBe("off");
 });

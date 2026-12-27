@@ -17,7 +17,8 @@ const openId = ref(props.start), writing = ref(false), find = ref(""), sure = re
 const note = computed(() => book.notes.find(n => n.id === openId.value) || null);
 const bare = s => s.replace(/```[^\n]*\n?|[*_`#>|$]+/g, " ").replace(/\s+/g, " ").trim();
 const name = n => n.title.trim() || bare(n.text).slice(0, 60) || t("noteNew");
-const shown = computed(() => { const q = find.value.trim().toLocaleLowerCase(); return q ? book.sorted.filter(n => (n.title + " " + tr(name(n)) + " " + n.text).toLocaleLowerCase().includes(q)) : book.sorted; });
+const start = n => bare(n.text).slice(0, 140);
+const shown = computed(() => { const q = find.value.trim().toLocaleLowerCase(); return q ? book.sorted.filter(n => (n.title + " " + tr(name(n)) + " " + n.text + " " + tr(start(n))).toLocaleLowerCase().includes(q)) : book.sorted; });
 const out = computed(() => (note.value && !writing.value ? (settings.lang, render(note.value.text, [], { whole: true })) : null));
 
 const original = ref(false), inTamil = computed(() => !!out.value && !!(was(name(note.value)) || wasHtml(out.value.html)));
@@ -43,7 +44,7 @@ onBeforeUnmount(() => { book.tidy(); book.flush(); });
     <p v-if="!book.notes.length" class="quiet">{{ t("notesEmpty") }}</p>
     <p v-else-if="!shown.length" class="quiet" role="status">{{ t("noMatch") }}</p>
     <ul v-else ref="list" class="notelist">
-      <li v-for="n in shown" :key="n.id"><button type="button" :data-note="n.id" @click="open(n.id)"><b :title="was(name(n))">{{ tr(name(n)) }}</b><small>{{ clock(n.at, settings.lang) }}<template v-if="n.title && bare(n.text)"> · {{ tr(bare(n.text).slice(0, 140)) }}</template></small></button></li>
+      <li v-for="n in shown" :key="n.id"><button type="button" :data-note="n.id" @click="open(n.id)"><b :title="was(name(n))">{{ tr(name(n)) }}</b><small>{{ clock(n.at, settings.lang) }}<template v-if="n.title && bare(n.text)"> · {{ tr(start(n)) }}</template></small></button></li>
     </ul>
   </template>
   <template v-else>

@@ -20,8 +20,8 @@ function move(e) {
 }
 function stop() { from = null; dragging.value = false; shift.value = 0; }
 function up() { const to = LANGS[aim.value][0]; dragged = dragging.value; stop(); if (dragged && to !== settings.lang) settings.chooseLang(to); }
-/* The click that ends a drag is no tap. A tap on the current language changes to the other one, as on any switch; the space bar does not. */
-function tap(e, lang) { if (dragged) { dragged = false; return; } settings.chooseLang(e.detail && lang === settings.lang ? LANGS[1 - at.value][0] : lang); }
+/* The click that ends a drag is no tap; one made by a key (detail is 0) is a choice also after a drag. A tap on the current language changes to the other one, as on any switch; the space bar does not. */
+function tap(e, lang) { if (dragged) { dragged = false; if (e.detail) return; } settings.chooseLang(e.detail && lang === settings.lang ? LANGS[1 - at.value][0] : lang); }
 </script>
 <template>
   <span ref="row" v-radios :class="['langswitch', { dragging }]" role="radiogroup" :aria-label="t('setLang')" :title="t('setLang')" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="stop">

@@ -39,6 +39,18 @@ for (const width of [1280, 360]) test(`the language: a tap on either side, or a 
   await pick("English").click(); expect(await lang(page)).toBe("en en");
 });
 
+test("a key chooses at once after a drag, in the language switch and in the bar of parts", async ({ page }) => {
+  await ready(page, {});
+  await drag(page, .5); expect(await lang(page)).toBe("ta ta");
+  await page.locator(".topbar").getByRole("radio", { name: "தமிழ்" }).focus(); await page.keyboard.press("ArrowLeft");
+  expect(await lang(page)).toBe("en en");
+  const tabs = page.locator(".tabrow > button, .tabrow button[data-tab]"), a = await tabs.nth(0).boundingBox(), b = await tabs.nth(1).boundingBox();
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 }); await page.mouse.up();
+  await expect(page.locator(".tabrow [aria-current=page]")).toHaveText("History");
+  await page.locator('.tabrow [data-tab="chat"]').focus(); await page.keyboard.press("Enter");
+  await expect(page.locator(".tabrow [aria-current=page]")).toHaveText("Chat");
+});
+
 test("the leaf follows the finger, stays inside the switch, and marks where it would settle", async ({ page }) => {
   await ready(page);
   const start = await drag(page, .25, { drop: false }), all = await page.locator(".langswitch").boundingBox(), leaf = () => page.locator(".langswitch i").boundingBox();
