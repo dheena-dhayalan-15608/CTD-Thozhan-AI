@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://eaas-ctd-thozhan-ai.onslate.in/sitemap.xml
+Sitemap: https://coding-tamizhan-deenu-ai.onslate.in/sitemap.xml

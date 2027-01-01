@@ -2,7 +2,7 @@
 
 A free AI tutor for CTD's Academy, in English and Tamil. *Thozhan* (தோழன்) means friend. The tutor is called **Amen**.
 
-Site: https://eaas-ctd-thozhan-ai.onslate.in
+Site: https://coding-tamizhan-deenu-ai.onslate.in
 
 **Learners need no key and no account.** They open the page and ask. The model and the search are paid for or covered by free allowances on the site's side, so daily limits keep them available to everyone.
 
@@ -95,7 +95,7 @@ The page runs on Catalyst Slate and Amen runs as a Catalyst function. **Both mus
 3. **Deploy the function** from the top folder: `catalyst init` (choose the existing project, keep the files), `npm --prefix functions/amen install`, then `catalyst deploy --only functions:amen`.
 4. **Add the settings.** Functions > amen > Configuration > Environment Variables: `AMEN_API_KEY` (Groq), **or** `AMEN_CLAUDE_API_KEY`, **or** `AMEN_QUICKML_ENDPOINT` (the endpoint key), `AMEN_TOTAL_DAILY` (see Costs below) and, for web search, `EXA_API_KEY` from exa.ai. Never put them in a file in this repo. Check they are still there after later deploys.
 5. **Check the security rules** of `amen`: authentication `optional` (guests may ask questions), methods GET, POST, PUT and DELETE.
-6. **Allow the page's address.** Authentication > Whitelisting > Authorized Domains: add `eaas-ctd-thozhan-ai.onslate.in` with CORS on. The function sends no CORS headers itself, because two sets make browsers refuse the reply.
+6. **Allow the page's address.** Authentication > Whitelisting > Authorized Domains: add `coding-tamizhan-deenu-ai.onslate.in` with CORS on. The function sends no CORS headers itself, because two sets make browsers refuse the reply.
 7. **Turn on sign-in.** Authentication > Embedded, with Public Signup on.
 8. **Tell the page where Amen is.** Put the function's address in `web/.env.production`, for example `VITE_AMEN_API=https://your-project-123456.catalystserverless.in/server/amen`, then commit. It is not a secret. Slate builds with `npm run build` and publishes `dist/`.
 9. **Check** `<that address>/health`. It should say `"ready": true` and, with a search key, `"web": true`. Then ask a question on the site.

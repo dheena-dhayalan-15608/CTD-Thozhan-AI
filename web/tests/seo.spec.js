@@ -2,7 +2,7 @@
    and the list of pages. */
 import { test, expect } from "./base.js";
 
-const SITE = "https://eaas-ctd-thozhan-ai.onslate.in/", PAGES = ["", "ai-for-education.html", "ai-for-education-ta.html", "study-with-ai.html", "safe-use.html", "privacy.html"];
+const SITE = "https://coding-tamizhan-deenu-ai.onslate.in/", PAGES = ["", "ai-for-education.html", "ai-for-education-ta.html", "study-with-ai.html", "safe-use.html", "privacy.html"];
 const read = async (request, path) => { const r = await request.get("/" + path); expect(r.status(), path).toBe(200); return r.text(); };
 
 test("each page has its own title and description, one address, and data that can be read", async ({ request }) => {
